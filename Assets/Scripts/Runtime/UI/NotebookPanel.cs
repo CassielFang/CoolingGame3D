@@ -71,6 +71,21 @@ namespace CoolingGame.Runtime.UI
                 backdropButton.onClick.AddListener(Close);
             }
 
+            // 点左页翻上一页、点右页翻下一页（比小按钮直观）
+            Transform book = transform.Find("Root/Notebook");
+            if (book != null && book.TryGetComponent(out Image bookImage))
+            {
+                var bookButton = book.gameObject.GetComponent<Button>();
+                if (bookButton == null)
+                {
+                    bookButton = book.gameObject.AddComponent<Button>();
+                }
+
+                bookButton.targetGraphic = bookImage;
+                bookButton.transition = Selectable.Transition.None;
+                bookButton.onClick.AddListener(OnBookClicked);
+            }
+
             if (Application.isPlaying)
             {
                 // 编辑时这些是半透明的（免得挡住 Scene 视图），运行时恢复
@@ -83,10 +98,10 @@ namespace CoolingGame.Runtime.UI
                     }
                 }
 
-                Transform book = transform.Find("Root/Notebook");
-                if (book != null && book.TryGetComponent(out Image bookImage))
+                if (book != null)
                 {
-                    bookImage.color = Color.white;
+                    Image bookImage2 = book.GetComponent<Image>();
+                    if (bookImage2 != null) bookImage2.color = Color.white;
                 }
 
                 Close();
@@ -124,6 +139,19 @@ namespace CoolingGame.Runtime.UI
             {
                 Open();
             }
+        }
+
+        /// <summary>点左页翻上一页、点右页翻下一页。</summary>
+        private void OnBookClicked()
+        {
+            if (_session == null || _session.QuestionBook.Count <= 1)
+            {
+                return;
+            }
+
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            bool rightHalf = mouse != null && mouse.position.ReadValue().x > Screen.width * 0.5f;
+            ChangePage(rightHalf ? 1 : -1);
         }
 
         private void ChangePage(int delta)
