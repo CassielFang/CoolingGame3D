@@ -1353,6 +1353,59 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1175064753}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1287861629
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1287861631}
+  - component: {fileID: 1287861630}
+  m_Layer: 0
+  m_Name: TalkView
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1287861630
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1287861629}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c5a236993926f14dbe6bf1bafbaa24e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Presentation.TalkView
+  targetCamera: {fileID: 0}
+  keyLight: {fileID: 0}
+  talkCameraPosition: {x: 0, y: 1.15, z: -1.35}
+  talkLookAt: {x: 0, y: 0.45, z: 0.5}
+  portraitPosition: {x: 0, y: -0.35, z: 1.08}
+  portraitHeight: 1.35
+  talkBackground: {r: 0.19, g: 0.19, b: 0.2, a: 1}
+  talkLightIntensity: 0.6
+  transitionDuration: 0.55
+--- !u!4 &1287861631
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1287861629}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1556117053
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1635,6 +1688,90 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dcb0ae11f8fab7b4a9c95fe11ede48ca, type: 3}
+--- !u!1 &1962832932
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1962832934}
+  - component: {fileID: 1962832933}
+  m_Layer: 0
+  m_Name: Environment
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1962832933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1962832932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3546ac54c46b24b4c970181440bd0c04, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Presentation.TableEnvironment
+  keyLight: {fileID: 0}
+  targetCamera: {fileID: 0}
+  deskRenderer: {fileID: 0}
+  places:
+  - SceneId: S00
+    DisplayName: "\u8B66\u5C40\xB7\u6848\u4EF6\u5BA4"
+    LightColor: {r: 1, g: 1, b: 1, a: 1}
+    LightIntensity: 0.9
+    AmbientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
+    BackgroundColor: {r: 0.03, g: 0.03, b: 0.031499997, a: 1}
+    DeskTint: {r: 1, g: 1, b: 1, a: 1}
+  - SceneId: S01
+    DisplayName: "\u73E0\u5B9D\u5E97"
+    LightColor: {r: 1, g: 1, b: 1, a: 1}
+    LightIntensity: 0.68
+    AmbientColor: {r: 0.21, g: 0.21, b: 0.21419999, a: 1}
+    BackgroundColor: {r: 0.024, g: 0.024, b: 0.025199998, a: 1}
+    DeskTint: {r: 1, g: 1, b: 1, a: 1}
+  - SceneId: S02
+    DisplayName: "\u7816\u74E6\u5DF7"
+    LightColor: {r: 1, g: 1, b: 1, a: 1}
+    LightIntensity: 0.46
+    AmbientColor: {r: 0.15, g: 0.15, b: 0.153, a: 1}
+    BackgroundColor: {r: 0.014, g: 0.014, b: 0.0147, a: 1}
+    DeskTint: {r: 1, g: 1, b: 1, a: 1}
+  - SceneId: S03
+    DisplayName: "\u6C99\u9F99"
+    LightColor: {r: 1, g: 1, b: 1, a: 1}
+    LightIntensity: 0.78
+    AmbientColor: {r: 0.23, g: 0.23, b: 0.2346, a: 1}
+    BackgroundColor: {r: 0.028, g: 0.028, b: 0.0294, a: 1}
+    DeskTint: {r: 1, g: 1, b: 1, a: 1}
+  - SceneId: S04
+    DisplayName: "\u8B66\u5C40"
+    LightColor: {r: 1, g: 1, b: 1, a: 1}
+    LightIntensity: 0.9
+    AmbientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
+    BackgroundColor: {r: 0.03, g: 0.03, b: 0.031499997, a: 1}
+    DeskTint: {r: 1, g: 1, b: 1, a: 1}
+  fadeDuration: 0.45
+--- !u!4 &1962832934
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1962832932}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1966778508
 GameObject:
   m_ObjectHideFlags: 0
@@ -1898,3 +2035,5 @@ SceneRoots:
   - {fileID: 1556117053}
   - {fileID: 946761778}
   - {fileID: 260642649}
+  - {fileID: 1962832934}
+  - {fileID: 1287861631}

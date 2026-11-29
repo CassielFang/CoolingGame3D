@@ -65,6 +65,9 @@ namespace CoolingGame.Runtime.Presentation
         private DialogueOverlay _dialogue;
         private NotebookPanel _notebook;
         private NewspaperPanel _newspaper;
+        private TableEnvironment _environment;
+        private TalkView _talkView;
+        private bool _talkPending;
         private TableProp _pressedProp;
 
         private readonly Dictionary<string, CardView> _views = new Dictionary<string, CardView>(StringComparer.Ordinal);
@@ -216,9 +219,17 @@ namespace CoolingGame.Runtime.Presentation
                 if (_notebook != null)
                 {
                     _notebook.Bind(_session);
+                    _notebook.Closed += RestoreProp;
                 }
 
                 _newspaper = FindAnyObjectByType<NewspaperPanel>(FindObjectsInactive.Include);
+                if (_newspaper != null)
+                {
+                    _newspaper.Closed += RestoreProp;
+                }
+
+                _environment = FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
+                _talkView = FindAnyObjectByType<TalkView>(FindObjectsInactive.Include);
 
                 _session.Start();
 
@@ -313,6 +324,21 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 交谈视角：Esc 或点任意处退出（此时桌面被视角挡住、点不到卡牌，必须有出口）
+            if (_talkView != null && _talkView.IsActive)
+            {
+                Keyboard talkKeys = Keyboard.current;
+                bool escape = talkKeys != null && talkKeys.escapeKey.wasPressedThisFrame;
+                bool click = mouse.leftButton.wasPressedThisFrame;
+
+                if (escape || click)
+                {
+                    EndTalk();
+                }
+
+                return;
+            }
+
             Keyboard keys = Keyboard.current;
             if (keys != null && keys.nKey.wasPressedThisFrame && _notebook != null)
             {
@@ -381,6 +407,23 @@ namespace CoolingGame.Runtime.Presentation
             return null;
         }
 
+        /// <summary>
+        /// 人物卡 → 立绘 key。证人卡（P0x）用的是剪影立绘 sp0x，和卡 ID 对不上，需要映射。
+        /// </summary>
+        private static string PortraitKeyOf(string cardId)
+        {
+            switch (cardId)
+            {
+                case "P01": return "char/sp01_default";
+                case "P02": return "char/sp02_default";
+                case "P04": return "char/sp03_default";
+                case "P05": return "char/sp04_default";
+                case "P06": return "char/p06_default";
+                case "P07": return "char/p07_default";
+                default: return "char/" + cardId.ToLowerInvariant() + "_default";
+            }
+        }
+
         private void OnPropClicked(TableProp prop)
         {
             if (prop == null)
@@ -394,12 +437,35 @@ namespace CoolingGame.Runtime.Presentation
             switch (prop.Kind)
             {
                 case TableProp.PropKind.Notebook:
+                    HideProp(prop);
                     _notebook?.Open();
                     break;
 
                 case TableProp.PropKind.Newspaper:
+                    HideProp(prop);
                     OpenNewspaper(prop.NewspaperId);
                     break;
+            }
+        }
+
+        private TableProp _hiddenProp;
+
+        /// <summary>打开界面时把桌面上的那个物件收走，关掉再放回去。</summary>
+        private void HideProp(TableProp prop)
+        {
+            _hiddenProp = prop;
+            if (prop != null)
+            {
+                prop.gameObject.SetActive(false);
+            }
+        }
+
+        private void RestoreProp()
+        {
+            if (_hiddenProp != null)
+            {
+                _hiddenProp.gameObject.SetActive(true);
+                _hiddenProp = null;
             }
         }
 
@@ -602,7 +668,7 @@ namespace CoolingGame.Runtime.Presentation
             }
         }
 
-        private void ClearSelection()
+        private void ClearSelection(bool keepTalkView = false)
         {
             _primaryId = null;
             _selectedAction = null;
@@ -613,6 +679,12 @@ namespace CoolingGame.Runtime.Presentation
             {
                 _panel.Hide();
             }
+
+            // 交谈触发的对白要在这个视角里播完，播放期间不能把镜头放回去
+            if (!keepTalkView && (_dialogue == null || !_dialogue.IsPlaying))
+            {
+                EndTalk();
+            }
         }
 
         private void OnActionSelected(ActionKind action)
@@ -620,6 +692,17 @@ namespace CoolingGame.Runtime.Presentation
             _selectedAction = action;
             _context.Clear();
             _panel.SetActionSelected(action);
+
+            // 选「交谈」只是记下意图；真正抬镜头是在点确认之后
+            if (action == ActionKind.Talk && !string.IsNullOrEmpty(_primaryId))
+            {
+                _talkPending = true;
+            }
+            else
+            {
+                EndTalk();
+            }
+
             RefreshPanel();
         }
 
@@ -688,7 +771,10 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            ActionResult result = _session.Perform(_primaryId, _selectedAction.Value, _context);
+            string primary = _primaryId;
+            bool talking = _selectedAction.Value == ActionKind.Talk && _talkPending;
+
+            ActionResult result = _session.Perform(primary, _selectedAction.Value, _context);
             if (result.Success)
             {
                 // 被消耗的卡要从桌上消失（I00/I01/I02 这些文件夹）
@@ -698,18 +784,50 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 _panel.Hide();
-                ClearSelection();
+
+                // 确认成功、而且是交谈 → 这时才抬镜头、摆对面立绘
+                if (talking)
+                {
+                    EnterTalk(primary);
+                }
+
+                ClearSelection(keepTalkView: _talkPending);
 
                 // 配方的即时对白（VN04/VN05 这种）随 ActionResult 返回，由这里播
                 if (result.ShowDialogueIds.Count > 0)
                 {
                     QueueDialogues(result.ShowDialogueIds);
                 }
+                else if (talking)
+                {
+                    // 没有对白的交谈：停一下就把镜头放回来
+                    StartCoroutine(EndTalkSoon());
+                }
             }
             else
             {
                 _panel.ShowMessage(result.Message);
             }
+        }
+
+        /// <summary>确认交谈后进入：抬镜头 + 对面立绘，普通立绘层收起来。</summary>
+        private void EnterTalk(string cardId)
+        {
+            _talkPending = true;
+
+            if (_portraits != null)
+            {
+                _portraits.HideAll();
+                _portraits.gameObject.SetActive(false);
+            }
+
+            _talkView?.Enter(PortraitKeyOf(cardId), artCatalog);
+        }
+
+        private System.Collections.IEnumerator EndTalkSoon()
+        {
+            yield return new WaitForSeconds(1.2f);
+            EndTalk();
         }
 
         private void OnCancel()
@@ -1078,7 +1196,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 _panel?.Hide();
-                ClearSelection();
+                ClearSelection(keepTalkView: true);
                 SetCardsInteractable(false);
                 _dialogue.Play(script);
                 return;
@@ -1086,6 +1204,25 @@ namespace CoolingGame.Runtime.Presentation
 
             // 队列空了：桌面恢复可操作
             SetCardsInteractable(true);
+
+            // 交谈触发的对白播完，才把镜头放回俯视
+            if (_talkPending)
+            {
+                EndTalk();
+            }
+        }
+
+        /// <summary>结束交谈：镜头落回、普通立绘层重新打开（并清掉残留立绘）。</summary>
+        private void EndTalk()
+        {
+            _talkView?.Exit();
+            _talkPending = false;
+
+            if (_portraits != null)
+            {
+                _portraits.HideAll();
+                _portraits.gameObject.SetActive(true);
+            }
         }
 
         private bool _cardsLocked;
@@ -1128,6 +1265,7 @@ namespace CoolingGame.Runtime.Presentation
         private void OnSceneChanged(string sceneId)
         {
             Debug.Log("[场景] 切换到 " + sceneId);
+            _environment?.ApplyById(sceneId);
         }
     }
 }

@@ -18,6 +18,8 @@ namespace CoolingGame.Runtime.UI
 
         public bool IsOpen => root != null && root.gameObject.activeSelf;
 
+        public event System.Action Closed;
+
         private void Awake()
         {
             if (closeButton != null)
@@ -25,19 +27,29 @@ namespace CoolingGame.Runtime.UI
                 closeButton.onClick.AddListener(Close);
             }
 
-            if (Application.isPlaying)
+            // 点遮罩（报纸范围外）也能收起
+            Transform backdrop = transform.Find("Root/Backdrop");
+            if (backdrop != null)
             {
-                // 编辑时 Backdrop 是淡的（免得挡 Scene 视图），运行时压暗桌面
-                Transform backdrop = transform.Find("Root/Backdrop");
-                if (backdrop != null)
+                backdrop.gameObject.SetActive(true);
+                if (backdrop.TryGetComponent(out Image backdropImage))
                 {
-                    backdrop.gameObject.SetActive(true);
-                    if (backdrop.TryGetComponent(out Image backdropImage))
-                    {
-                        backdropImage.color = new Color(0f, 0f, 0f, 0.55f);
-                    }
+                    backdropImage.color = new Color(0f, 0f, 0f, 0.55f);
                 }
 
+                var backdropButton = backdrop.gameObject.GetComponent<Button>();
+                if (backdropButton == null)
+                {
+                    backdropButton = backdrop.gameObject.AddComponent<Button>();
+                }
+
+                backdropButton.targetGraphic = backdrop.GetComponent<Image>();
+                backdropButton.transition = Selectable.Transition.None;
+                backdropButton.onClick.AddListener(Close);
+            }
+
+            if (Application.isPlaying)
+            {
                 Close();
             }
         }
@@ -60,6 +72,8 @@ namespace CoolingGame.Runtime.UI
             {
                 root.gameObject.SetActive(false);
             }
+
+            Closed?.Invoke();
         }
     }
 }

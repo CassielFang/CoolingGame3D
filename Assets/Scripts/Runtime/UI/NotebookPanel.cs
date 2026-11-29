@@ -33,13 +33,15 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private float slotFontSize = 20f;
         [SerializeField] private Vector2 clueEntrySize = new Vector2(560f, 52f);
         [SerializeField] private Vector2 slotEntrySize = new Vector2(520f, 64f);
-        [SerializeField] private Color ink = new Color(0.16f, 0.14f, 0.11f, 1f);
+        [SerializeField] private Color ink = new Color(0.12f, 0.1f, 0.08f, 1f);
         [SerializeField] private Color inkDim = new Color(0.42f, 0.39f, 0.35f, 1f);
+        [SerializeField] private Color selectedInk = new Color(0.55f, 0.32f, 0.05f, 1f);
         [SerializeField] private Color selectedTint = new Color(0.72f, 0.58f, 0.28f, 0.35f);
 
         private CaseSession _session;
         private int _pageIndex;
         private string _selectedClueId;
+        private RectTransform _clueContent;
         private readonly List<Button> _clueButtons = new List<Button>();
         private readonly List<Button> _slotButtons = new List<Button>();
 
@@ -53,14 +55,29 @@ namespace CoolingGame.Runtime.UI
             if (prevPageButton != null) prevPageButton.onClick.AddListener(() => ChangePage(-1));
             if (nextPageButton != null) nextPageButton.onClick.AddListener(() => ChangePage(1));
 
+            // 点遮罩（笔记本范围外）也能收起
+            Transform backdrop = transform.Find("Root/Backdrop");
+            Image backdropImage = backdrop != null ? backdrop.GetComponent<Image>() : null;
+            if (backdrop != null && backdropImage != null)
+            {
+                var backdropButton = backdrop.gameObject.GetComponent<Button>();
+                if (backdropButton == null)
+                {
+                    backdropButton = backdrop.gameObject.AddComponent<Button>();
+                }
+
+                backdropButton.targetGraphic = backdropImage;
+                backdropButton.transition = Selectable.Transition.None;
+                backdropButton.onClick.AddListener(Close);
+            }
+
             if (Application.isPlaying)
             {
                 // 编辑时这些是半透明的（免得挡住 Scene 视图），运行时恢复
-                Transform backdrop = transform.Find("Root/Backdrop");
                 if (backdrop != null)
                 {
                     backdrop.gameObject.SetActive(true);
-                    if (backdrop.TryGetComponent(out Image backdropImage))
+                    if (backdropImage != null)
                     {
                         backdropImage.color = new Color(0f, 0f, 0f, 0.55f);
                     }
@@ -127,10 +144,70 @@ namespace CoolingGame.Runtime.UI
             RebuildPage();
         }
 
+        /// <summary>
+        /// 线索多了放不下：给线索列表套一个竖向滚动。
+        /// 首次调用时把 ClueList 改成 ScrollRect（Viewport + Content），之后只往 Content 里塞条目。
+        /// </summary>
+        private RectTransform EnsureClueContent()
+        {
+            if (clueList == null)
+            {
+                return null;
+            }
+
+            if (_clueContent != null)
+            {
+                return _clueContent;
+            }
+
+            var scroll = clueList.GetComponent<ScrollRect>();
+            if (scroll == null)
+            {
+                scroll = clueList.gameObject.AddComponent<ScrollRect>();
+                scroll.horizontal = false;
+                scroll.vertical = true;
+                scroll.movementType = ScrollRect.MovementType.Clamped;
+                scroll.scrollSensitivity = 30f;
+
+                var viewportGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+                var viewportRect = viewportGo.GetComponent<RectTransform>();
+                viewportRect.SetParent(clueList, false);
+                viewportRect.anchorMin = Vector2.zero;
+                viewportRect.anchorMax = Vector2.one;
+                viewportRect.offsetMin = Vector2.zero;
+                viewportRect.offsetMax = Vector2.zero;
+
+                var contentGo = new GameObject("Content", typeof(RectTransform));
+                var contentRect = contentGo.GetComponent<RectTransform>();
+                contentRect.SetParent(viewportRect, false);
+                contentRect.anchorMin = new Vector2(0f, 1f);
+                contentRect.anchorMax = new Vector2(1f, 1f);
+                contentRect.pivot = new Vector2(0.5f, 1f);
+                contentRect.anchoredPosition = Vector2.zero;
+                contentRect.sizeDelta = Vector2.zero;
+
+                scroll.viewport = viewportRect;
+                scroll.content = contentRect;
+                _clueContent = contentRect;
+            }
+            else
+            {
+                _clueContent = scroll.content;
+            }
+
+            return _clueContent;
+        }
+
         private void RebuildClues()
         {
             ClearRow(clueList, _clueButtons);
             if (_session == null || clueList == null)
+            {
+                return;
+            }
+
+            RectTransform content = EnsureClueContent();
+            if (content == null)
             {
                 return;
             }
@@ -143,21 +220,26 @@ namespace CoolingGame.Runtime.UI
                                + entry.Text;
 
                 Button button = UIBuilder.Button(
-                    clueList, "Clue_" + entry.Id, label, font, clueFontSize,
+                    content, "Clue_" + entry.Id, label, font, clueFontSize,
                     Color.clear,
                     new Vector2(0f, 1f), new Vector2(0f, 1f),
                     clueEntrySize, new Vector2(0f, -i * (clueEntrySize.y + 4f)),
-                    labelColor: entry.Id == _selectedClueId ? ink : inkDim);
+                    labelColor: entry.Id == _selectedClueId ? selectedInk : ink);
 
                 string clueId = entry.Id;
                 button.onClick.AddListener(() => OnClueClicked(clueId));
                 _clueButtons.Add(button);
             }
 
-            if (clueList.GetComponent<RectTransform>() != null)
+            // 内容高度 = 条目总高，超出视口就滚动
+            content.sizeDelta = new Vector2(
+                content.sizeDelta.x,
+                Mathf.Max(1, entries.Count) * (clueEntrySize.y + 4f));
+
+            if (content.parent is RectTransform viewport
+                && clueList.TryGetComponent(out ScrollRect scrollRect))
             {
-                clueList.sizeDelta = new Vector2(clueList.sizeDelta.x,
-                    Mathf.Max(1, entries.Count) * (clueEntrySize.y + 4f));
+                scrollRect.verticalNormalizedPosition = 1f;
             }
         }
 
