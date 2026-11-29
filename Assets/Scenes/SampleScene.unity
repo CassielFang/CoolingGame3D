@@ -1384,7 +1384,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Presentation.TalkView
   targetCamera: {fileID: 0}
   keyLight: {fileID: 0}
-  talkCameraPosition: {x: 0, y: 1.15, z: -1.35}
+  talkCameraPosition: {x: 0, y: 1.08, z: -1.15}
   talkLookAt: {x: 0, y: 0.45, z: 0.5}
   portraitPosition: {x: 0, y: -0.35, z: 1.08}
   portraitHeight: 1.35

@@ -1266,6 +1266,36 @@ namespace CoolingGame.Runtime.Presentation
         {
             Debug.Log("[场景] 切换到 " + sceneId);
             _environment?.ApplyById(sceneId);
+
+            // 换地点时桌面要"收拾"一遍：旧地点的牌不该原样留在新地点的桌上
+            StartCoroutine(ResettleTable());
+        }
+
+        private System.Collections.IEnumerator ResettleTable()
+        {
+            foreach (CardView view in _views.Values)
+            {
+                if (view != null) view.gameObject.SetActive(false);
+            }
+
+            yield return new WaitForSeconds(0.35f);
+
+            int index = 0;
+            foreach (CardView view in _views.Values)
+            {
+                if (view == null) continue;
+
+                // 重新摆到区域中心附近，错开一点
+                int stack = index % 8;
+                Vector3 position = new Vector3(
+                    playAreaCenter.x + (stack % 4) * 0.035f,
+                    restHeight + 0.02f + stack * 0.002f,
+                    playAreaCenter.y + (stack / 4) * 0.028f);
+
+                view.transform.position = position;
+                view.gameObject.SetActive(true);
+                index++;
+            }
         }
     }
 }

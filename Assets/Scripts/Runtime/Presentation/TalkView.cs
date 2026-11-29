@@ -18,9 +18,9 @@ namespace CoolingGame.Runtime.Presentation
 
         [Header("视角（相对桌面原点）")]
         [Tooltip("交谈时相机的位置：桌子这一侧、人坐着的高度")]
-        [SerializeField] private Vector3 talkCameraPosition = new Vector3(0f, 1.15f, -1.35f);
+        [SerializeField] private Vector3 talkCameraPosition = new Vector3(0f, 1.08f, -1.15f);
         [Tooltip("交谈时相机看向的点：桌子对面")]
-        [SerializeField] private Vector3 talkLookAt = new Vector3(0f, 0.95f, 0.7f);
+        [SerializeField] private Vector3 talkLookAt = new Vector3(0f, 0.45f, 0.5f);
 
         [Header("对面立绘（3D 平面）")]
         [Tooltip("立绘底部中点在桌面后沿的位置")]
@@ -73,6 +73,12 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             _active = true;
+
+            // 交谈视角盯着桌子对面，桌角的笔记本/报纸会入画穿帮，先收起来
+            foreach (var prop in FindObjectsByType<TableProp>(FindObjectsInactive.Include))
+            {
+                prop.gameObject.SetActive(false);
+            }
 
             _savedCameraPosition = targetCamera.transform.position;
             _savedCameraRotation = targetCamera.transform.rotation;
@@ -142,6 +148,12 @@ namespace CoolingGame.Runtime.Presentation
             if (!entering)
             {
                 HidePortrait();
+
+                // 交谈结束，桌角物件放回去
+                foreach (var prop in FindObjectsByType<TableProp>(FindObjectsInactive.Include))
+                {
+                    prop.gameObject.SetActive(true);
+                }
             }
 
             _routine = null;
