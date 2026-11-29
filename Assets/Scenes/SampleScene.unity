@@ -1728,6 +1728,7 @@ MonoBehaviour:
     AmbientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
     BackgroundColor: {r: 0.03, g: 0.03, b: 0.031499997, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
+    DeskTexture: {fileID: 0}
   - SceneId: S01
     DisplayName: "\u73E0\u5B9D\u5E97"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1735,6 +1736,7 @@ MonoBehaviour:
     AmbientColor: {r: 0.21, g: 0.21, b: 0.21419999, a: 1}
     BackgroundColor: {r: 0.024, g: 0.024, b: 0.025199998, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
+    DeskTexture: {fileID: 2800000, guid: a73893a6a94d8f242bac6568d3b3e623, type: 3}
   - SceneId: S02
     DisplayName: "\u7816\u74E6\u5DF7"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1742,6 +1744,7 @@ MonoBehaviour:
     AmbientColor: {r: 0.15, g: 0.15, b: 0.153, a: 1}
     BackgroundColor: {r: 0.014, g: 0.014, b: 0.0147, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
+    DeskTexture: {fileID: 2800000, guid: de1b20f62c0e90f4da1e7b96a6250d5d, type: 3}
   - SceneId: S03
     DisplayName: "\u6C99\u9F99"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1749,6 +1752,7 @@ MonoBehaviour:
     AmbientColor: {r: 0.23, g: 0.23, b: 0.2346, a: 1}
     BackgroundColor: {r: 0.028, g: 0.028, b: 0.0294, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
+    DeskTexture: {fileID: 2800000, guid: 85150261c0a8d53469192152faccf186, type: 3}
   - SceneId: S04
     DisplayName: "\u8B66\u5C40"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
@@ -1756,6 +1760,7 @@ MonoBehaviour:
     AmbientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
     BackgroundColor: {r: 0.03, g: 0.03, b: 0.031499997, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
+    DeskTexture: {fileID: 2800000, guid: a47eb1d5f4e295c4cbe87d69c0ecf894, type: 3}
   fadeDuration: 0.45
 --- !u!4 &1962832934
 Transform:

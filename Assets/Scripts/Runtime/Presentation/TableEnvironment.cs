@@ -35,6 +35,9 @@ namespace CoolingGame.Runtime.Presentation
 
             [Tooltip("桌面木纹色调（乘在桌布材质上）")]
             public Color DeskTint = Color.white;
+
+            [Tooltip("这个地点用的桌面贴图；留空就沿用当前的")]
+            public Texture2D DeskTexture;
         }
 
         [Header("引用")]
@@ -118,6 +121,11 @@ namespace CoolingGame.Runtime.Presentation
             if (_deskMaterial != null)
             {
                 _deskMaterial.SetColor("_BaseColor", config.DeskTint);
+
+                if (config.DeskTexture != null)
+                {
+                    _deskMaterial.SetTexture("_BaseMap", config.DeskTexture);
+                }
             }
         }
 
