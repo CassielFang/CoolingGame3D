@@ -535,7 +535,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.3, g: 0.25, b: 0.2, a: 1}
+  m_fontColor: {r: 0.1, g: 0.08, b: 0.06, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -552,8 +552,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26
-  m_fontSizeBase: 26
+  m_fontSize: 32
+  m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -648,8 +648,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 760, y: 40}
-  m_SizeDelta: {x: 56, y: 44}
+  m_AnchoredPosition: {x: -250, y: -34}
+  m_SizeDelta: {x: 64, y: 44}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &2897500769952976095
 CanvasRenderer:
@@ -844,7 +844,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -40, y: -34}
+  m_AnchoredPosition: {x: -50, y: -34}
   m_SizeDelta: {x: 90, y: 40}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &4532798876671419205
@@ -965,8 +965,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 1230, y: 40}
-  m_SizeDelta: {x: 56, y: 44}
+  m_AnchoredPosition: {x: -170, y: -34}
+  m_SizeDelta: {x: 64, y: 44}
   m_Pivot: {x: 0, y: 0}
 --- !u!222 &4675848510857861244
 CanvasRenderer:
@@ -1181,6 +1181,7 @@ MonoBehaviour:
   slotEntrySize: {x: 520, y: 64}
   ink: {r: 0.16, g: 0.14, b: 0.11, a: 1}
   inkDim: {r: 0.42, g: 0.39, b: 0.35, a: 1}
+  selectedInk: {r: 0.55, g: 0.32, b: 0.05, a: 1}
   selectedTint: {r: 0.72, g: 0.58, b: 0.28, a: 0.35}
 --- !u!1 &5798124862315325536
 GameObject:
@@ -1447,7 +1448,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.3, g: 0.25, b: 0.2, a: 1}
+  m_fontColor: {r: 0.1, g: 0.08, b: 0.06, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1464,8 +1465,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26
-  m_fontSizeBase: 26
+  m_fontSize: 32
+  m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18

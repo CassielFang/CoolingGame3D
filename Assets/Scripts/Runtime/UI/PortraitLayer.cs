@@ -100,6 +100,13 @@ namespace CoolingGame.Runtime.UI
             target.gameObject.SetActive(true);
             target.color = dimmed ? dimmedColor : Color.white;
 
+            // 整层被关掉时（交谈视角会关它）不能启动协程，直接到位
+            if (!gameObject.activeInHierarchy || !isActiveAndEnabled)
+            {
+                target.rectTransform.anchoredPosition = shown;
+                return;
+            }
+
             Coroutine result = StartCoroutine(Slide(target, hidden, shown, instant));
             if (target == left)
             {
