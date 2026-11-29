@@ -1,0 +1,248 @@
+using System;
+using System.Collections;
+using CoolingGame.Core;
+using CoolingGame.Runtime.Art;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CoolingGame.Runtime.UI
+{
+    /// <summary>
+    /// 逐句剧情：底部对话框 + 左右立绘 + 打字机 + 点击继续。
+    ///
+    /// 所有节点来自 Prefab（可拖可缩），脚本只填内容。
+    /// </summary>
+    public sealed class DialogueOverlay : MonoBehaviour
+    {
+        [Header("Prefab 引用")]
+        [SerializeField] private RectTransform root;
+        [SerializeField] private Image scrim;
+        [SerializeField] private RawImage illustration;
+        [SerializeField] private RectTransform box;
+        [SerializeField] private TMP_Text centerText;
+        [SerializeField] private TMP_Text speaker;
+        [SerializeField] private TMP_Text text;
+        [SerializeField] private TMP_Text hint;
+        [SerializeField] private PortraitLayer portraits;
+        [SerializeField] private ArtCatalog artCatalog;
+
+        [Header("节奏")]
+        [SerializeField] private float typeSpeed = 0.028f;
+        [SerializeField] private float illustrationHeight = 620f;
+
+        private DialogueScript _script;
+        private int _index;
+        private Coroutine _typing;
+        private bool _typingNow;
+
+        public bool IsPlaying { get; private set; }
+
+        public event Action Finished;
+
+        private void Awake()
+        {
+            // 立绘层是另一个独立 Prefab，运行时找一下
+            if (portraits == null)
+            {
+                portraits = FindAnyObjectByType<PortraitLayer>(FindObjectsInactive.Include);
+            }
+
+            // 黑幕上盖一层胶片颗粒：主策要"转场黑幕不纯黑、带颗粒"
+            if (scrim != null && scrim.transform.Find("Noise") == null)
+            {
+                var noiseGo = new GameObject("Noise", typeof(RectTransform), typeof(RawImage), typeof(FilmNoise));
+                var noiseRect = (RectTransform)noiseGo.transform;
+                noiseRect.SetParent(scrim.transform, false);
+                noiseRect.anchorMin = Vector2.zero;
+                noiseRect.anchorMax = Vector2.one;
+                noiseRect.offsetMin = Vector2.zero;
+                noiseRect.offsetMax = Vector2.zero;
+            }
+
+            // 编辑模式保持可见（方便在 Scene 里调），运行时才隐藏
+            if (Application.isPlaying)
+            {
+                // 编辑时 Scrim 是半透明的（免得挡住 Scene 视图），运行时恢复成实心黑幕
+                if (scrim != null)
+                {
+                    scrim.color = new Color(0.05f, 0.05f, 0.055f, 0.92f);
+                }
+
+                HideAll();
+            }
+        }
+
+        public void Play(DialogueScript script)
+        {
+            if (script == null || script.Lines == null || script.Lines.Count == 0)
+            {
+                return;
+            }
+
+            _script = script;
+            _index = 0;
+            IsPlaying = true;
+            if (root != null) root.gameObject.SetActive(true);
+            ShowLine(_index);
+        }
+
+        /// <summary>点击 / 空格：没打完就先打完，打完了就下一句。</summary>
+        public void Advance()
+        {
+            if (!IsPlaying)
+            {
+                return;
+            }
+
+            if (_typingNow)
+            {
+                FinishTyping();
+                return;
+            }
+
+            _index++;
+            if (_script == null || _index >= _script.Lines.Count)
+            {
+                Stop();
+                return;
+            }
+
+            ShowLine(_index);
+        }
+
+        private void Stop()
+        {
+            IsPlaying = false;
+            _script = null;
+            HideAll();
+            if (portraits != null) portraits.HideAll();
+            Finished?.Invoke();
+        }
+
+        private void ShowLine(int index)
+        {
+            DialogueLine line = _script.Lines[index];
+
+            SetActive(scrim, false);
+            SetActive(centerText, false);
+            SetActive(illustration, false);
+            SetActive(box, false);
+
+            switch (line.Kind)
+            {
+                case DialogueLineKind.BlackScreen:
+                    SetActive(scrim, true);
+                    SetActive(centerText, true);
+                    if (portraits != null) portraits.HideAll();
+                    if (centerText != null) centerText.text = line.Text ?? "";
+                    break;
+
+                case DialogueLineKind.Image:
+                    SetActive(scrim, true);
+                    SetActive(illustration, true);
+                    ShowIllustration(line.ImageArtKey);
+                    if (portraits != null) portraits.HideAll();
+                    break;
+
+                default:
+                    SetActive(box, true);
+                    if (speaker != null)
+                    {
+                        speaker.text = line.Speaker ?? "";
+                        speaker.gameObject.SetActive(!string.IsNullOrEmpty(line.Speaker));
+                    }
+
+                    if (portraits != null)
+                    {
+                        portraits.ApplyLine(line.LeftArtKey, line.RightArtKey, line.LeftDimmed, line.RightDimmed);
+                    }
+
+                    if (!string.IsNullOrEmpty(line.ImageArtKey) && line.ImageArtKey != "游戏桌面")
+                    {
+                        SetActive(illustration, true);
+                        ShowIllustration(line.ImageArtKey);
+                    }
+
+                    StartTyping(line.Text ?? "");
+                    break;
+            }
+        }
+
+        private void ShowIllustration(string artKey)
+        {
+            Texture2D texture = artCatalog != null ? artCatalog.BackgroundOf(artKey) : null;
+            if (texture == null || illustration == null)
+            {
+                SetActive(illustration, false);
+                return;
+            }
+
+            illustration.texture = texture;
+            float aspect = texture.width / (float)Mathf.Max(1, texture.height);
+            illustration.rectTransform.sizeDelta = new Vector2(illustrationHeight * aspect, illustrationHeight);
+        }
+
+        private void StartTyping(string full)
+        {
+            if (_typing != null)
+            {
+                StopCoroutine(_typing);
+            }
+
+            if (text == null)
+            {
+                return;
+            }
+
+            text.text = full;
+            text.maxVisibleCharacters = 0;
+            _typingNow = true;
+            _typing = StartCoroutine(TypeRoutine(full.Length));
+        }
+
+        private IEnumerator TypeRoutine(int total)
+        {
+            while (text != null && text.maxVisibleCharacters < total)
+            {
+                text.maxVisibleCharacters++;
+                yield return new WaitForSeconds(typeSpeed);
+            }
+
+            _typingNow = false;
+            _typing = null;
+        }
+
+        private void FinishTyping()
+        {
+            if (_typing != null)
+            {
+                StopCoroutine(_typing);
+                _typing = null;
+            }
+
+            if (text != null)
+            {
+                text.maxVisibleCharacters = text.text.Length;
+            }
+
+            _typingNow = false;
+        }
+
+        private static void SetActive(Component target, bool value)
+        {
+            if (target != null)
+            {
+                target.gameObject.SetActive(value);
+            }
+        }
+
+        private void HideAll()
+        {
+            if (root != null)
+            {
+                root.gameObject.SetActive(false);
+            }
+        }
+    }
+}

@@ -1,0 +1,245 @@
+[
+  {
+    "Id": "S00",
+    "DisplayName": "警察局",
+    "Category": "Location",
+    "ArtKey": "",
+    "Description": "推理的主场所\n案件档案所在\n方便玩家回档或回溯剧情\nDizzy建议：有时间的话可以挑几个美丽的剧情照放在里面方便玩家反复品鉴\n焦点建议：可以用白板形式把照片挂在背景上，可点开",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "S01",
+    "DisplayName": "砖瓦巷街道",
+    "Category": "Location",
+    "ArtKey": "",
+    "Description": "斯威克城内砖瓦巷附近的街道\n凶案现场\n受害者均在走夜路时遇害\n比较破旧，街边小楼阻挡月光\n电气灯",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "S02",
+    "DisplayName": "私人俱乐部",
+    "Category": "Location",
+    "ArtKey": "",
+    "Description": "上流人士聚会场所\n第一名受害者（珠宝店店主）死前参加活动\n受害者在此饮酒\n可以调查受害者的活动轨迹和社交关系",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "S03",
+    "DisplayName": "青年读书沙龙",
+    "Category": "Location",
+    "ArtKey": "",
+    "Description": "一个年轻人组成的读书会\n第二名受害者（郡议员之子）日常活动地点\n可以调查受害者的活动轨迹和社交关系",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "S04",
+    "DisplayName": "教堂",
+    "Category": "Location",
+    "ArtKey": "",
+    "Description": "斯威克城东区的一处教堂\n教堂可以调查画师\n嫌疑人是教堂的画师\n案件的第三阶段可以调查出与案件有关的绘画材料",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I00",
+    "DisplayName": "案件档案",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "案件一的档案\n游戏的开端",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I01",
+    "DisplayName": "死者文件一",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "文件夹样式\n包含珠宝店店主的案件信息",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I02",
+    "DisplayName": "死者文件二",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "文件夹样式，与一区分\n包含议员长子的案件信息",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I03",
+    "DisplayName": "现场记录一",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "珠宝店店主死亡现场记录\n可以用珠宝店店主的被杀场景图片作为封面",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I04",
+    "DisplayName": "问话记录一",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "记录珠宝店店主死亡现场附近的人和亲友的问话记录\n颜色和所属文件夹一样",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I05",
+    "DisplayName": "尸检报告一",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "记录珠宝店店主尸体信息\n可以显示尸体照片",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I06",
+    "DisplayName": "现场记录二",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "议员长子死亡现场记录\n可以用议员长子的被杀场景图片作为封面",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I07",
+    "DisplayName": "问话记录二",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "记录议员长子死亡现场附近的人和朋友的问话记录\n颜色和所属文件夹一样",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I08",
+    "DisplayName": "尸检报告二",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "记录议员长子尸体信息\n可以显示尸体照片",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I09",
+    "DisplayName": "血脚印拓印",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "议员长子死亡现场残留的血脚印",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I10",
+    "DisplayName": "染血的衣服",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "根据现场情况，凶手与死者打斗时，衣服一定染了很多血",
+    "ClueId": null,
+    "CrossScene": true
+  },
+  {
+    "Id": "I11",
+    "DisplayName": "祭坛彩绘",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "斯威克东区教堂的祭坛彩绘\n为画师塞德里克所画，尚未完成",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "I13",
+    "DisplayName": "染血的衣服",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "哈罗德神父拿到警局自首的血衣\n血衣上有被人撕扯的痕迹，血迹也比较模糊",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "MP01",
+    "DisplayName": "莫里森",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "男主角，莫里森(Morrison)警长\n原老警长推荐接任东区警局警长\n性格强硬、务实、有点急躁\n善于格斗、追捕和跟踪\n负责案件调查和嫌疑人审讯",
+    "ClueId": null,
+    "CrossScene": true
+  },
+  {
+    "Id": "MP02",
+    "DisplayName": "雪莉",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "女主角，雪莉(Shirley)\n女主角，前任老警长推荐的作家\n受害者均在走夜路时遇害\n比较破旧，街边小楼阻挡月光\n电气灯",
+    "ClueId": null,
+    "CrossScene": true
+  },
+  {
+    "Id": "P01",
+    "DisplayName": "塞德里克",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "教堂的教会画师\n中等身高、稍显瘦弱\n使用的画刀与现场凶器形状相似\n面对警方询问时表现稳定\n最终证实是两起案件的罪犯",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "P02",
+    "DisplayName": "哈罗德神父",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "教堂的神父\n德高望重，颇有善名\n收留塞德里克",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "P04",
+    "DisplayName": "珠宝店店主",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "第一个死者\n为人和善，从不与人结怨，参与慈善",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "P05",
+    "DisplayName": "约翰·卡林顿",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "第二个死者\n郡议员长子，家中富裕\n生活低调，往来的人较为普通\n日常出入读书沙龙、教堂等场所",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "P06",
+    "DisplayName": "舞女",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "私人俱乐部的舞女\n与珠宝店店主有接触",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "P07",
+    "DisplayName": "沙龙女主人",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "私人俱乐部的舞女\n与珠宝店店主有接触",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
+    "Id": "P08",
+    "DisplayName": "监牢中的塞德里克",
+    "Category": "Person",
+    "ArtKey": "",
+    "Description": "教堂的教会画师\n拒绝承认自己的罪名",
+    "ClueId": null,
+    "CrossScene": false
+  }
+]

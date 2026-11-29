@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using CoolingGame.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CoolingGame.Runtime.UI
+{
+    /// <summary>
+    /// 底部操作条（按主策流程图：点主卡 → 选行动 → 填卡槽 → 确认）。
+    ///
+    /// 结构全部来自 Prefab（可在 Scene 视图里拖、缩、改字号），
+    /// 本脚本只负责填内容、生成行动按钮和卡槽。
+    /// </summary>
+    public sealed class ActionPanel : MonoBehaviour
+    {
+        [Header("Prefab 引用")]
+        [SerializeField] private RectTransform root;
+        [SerializeField] private TMP_Text title;
+        [SerializeField] private TMP_Text hint;
+        [SerializeField] private TMP_Text message;
+        [SerializeField] private RectTransform buttonRow;
+        [SerializeField] private RectTransform slotRow;
+        [SerializeField] private Button confirm;
+        [SerializeField] private Button cancel;
+
+        [Header("样式")]
+        [SerializeField] private TMP_FontAsset font;
+        [SerializeField] private Sprite slotSprite;
+        [SerializeField] private Color actionNormal = new Color(0.15f, 0.13f, 0.1f, 1f);
+        [SerializeField] private Color actionDim = new Color(0.33f, 0.3f, 0.26f, 1f);
+        [SerializeField] private Color confirmReady = new Color(0.45f, 0.3f, 0.06f, 1f);
+        [SerializeField] private Color confirmDim = new Color(0.45f, 0.43f, 0.4f, 1f);
+        [SerializeField] private Vector2 actionButtonSize = new Vector2(112f, 42f);
+        [SerializeField] private float actionSpacing = 120f;
+        [SerializeField] private Vector2 slotSize = new Vector2(60f, 96f);
+        [SerializeField] private float slotSpacing = 72f;
+
+        private readonly List<Button> _actionButtons = new List<Button>();
+        private readonly List<Button> _slotButtons = new List<Button>();
+        private ActionKind? _selectedAction;
+
+        public event Action<ActionKind> ActionSelected;
+        public event Action ConfirmClicked;
+        public event Action CancelClicked;
+        public event Action<int> SlotClicked;
+
+        public bool IsVisible => root != null && root.gameObject.activeSelf;
+
+        public ActionKind? SelectedAction => _selectedAction;
+
+        private void Awake()
+        {
+            if (confirm != null)
+            {
+                confirm.onClick.AddListener(() => ConfirmClicked?.Invoke());
+            }
+
+            if (cancel != null)
+            {
+                cancel.onClick.AddListener(() => CancelClicked?.Invoke());
+            }
+
+            // 编辑模式保持可见（方便在 Scene 里调），运行时才收起
+            if (Application.isPlaying)
+            {
+                Hide();
+            }
+        }
+
+        public void Show(string titleText, IReadOnlyList<ActionOption> options)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            root.gameObject.SetActive(true);
+            if (title != null) title.text = titleText;
+            _selectedAction = null;
+
+            if (message != null) message.text = "";
+            if (hint != null) hint.text = "";
+
+            ClearRow(buttonRow, _actionButtons);
+            ClearRow(slotRow, _slotButtons);
+
+            for (int i = 0; i < options.Count; i++)
+            {
+                ActionOption option = options[i];
+
+                Button button = UIBuilder.Button(
+                    buttonRow, "Action_" + option.Action,
+                    ActionLabel(option.Action),
+                    font, 28f, Color.clear,
+                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    actionButtonSize, new Vector2(i * actionSpacing, 0f),
+                    labelColor: option.IsAvailable ? actionNormal : actionDim,
+                    bold: true);
+
+                ActionKind kind = option.Action;
+                button.onClick.AddListener(() => OnActionClicked(kind));
+                _actionButtons.Add(button);
+
+                if (!option.IsAvailable)
+                {
+                    button.interactable = false;
+                }
+            }
+
+            SetConfirmEnabled(false);
+        }
+
+        public void Hide()
+        {
+            if (root != null)
+            {
+                root.gameObject.SetActive(false);
+            }
+        }
+
+        public void SetActionSelected(ActionKind? action)
+        {
+            _selectedAction = action;
+
+            for (int i = 0; i < _actionButtons.Count; i++)
+            {
+                bool selected = action.HasValue
+                                && _actionButtons[i].name == "Action_" + action.Value;
+                TMP_Text label = _actionButtons[i].GetComponentInChildren<TMP_Text>();
+                if (label != null)
+                {
+                    label.color = selected ? actionNormal : actionDim;
+                    label.fontSize = selected ? 30f : 28f;
+                }
+            }
+        }
+
+        public void SetSlots(int count, IReadOnlyList<string> cardNames, int requiredCount = 0)
+        {
+            ClearRow(slotRow, _slotButtons);
+            if (count <= 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                bool filled = cardNames != null && i < cardNames.Count && !string.IsNullOrEmpty(cardNames[i]);
+                string label = filled ? cardNames[i] : "";
+                int index = i;
+
+                Button slot = UIBuilder.Button(
+                    slotRow, "Slot_" + i, label, font, 15f,
+                    filled ? new Color(0.92f, 0.86f, 0.72f, 1f) : new Color(0.6f, 0.57f, 0.52f, 1f),
+                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    slotSize, new Vector2(i * slotSpacing, 0f),
+                    slotSprite);
+
+                slot.onClick.AddListener(() => SlotClicked?.Invoke(index));
+                _slotButtons.Add(slot);
+            }
+        }
+
+        public void SetHint(string value)
+        {
+            if (hint != null) hint.text = value;
+        }
+
+        public void SetConfirmEnabled(bool enabled)
+        {
+            if (confirm == null)
+            {
+                return;
+            }
+
+            confirm.interactable = enabled;
+            TMP_Text label = confirm.GetComponentInChildren<TMP_Text>();
+            if (label != null)
+            {
+                label.color = enabled ? confirmReady : confirmDim;
+            }
+        }
+
+        public void ShowMessage(string value)
+        {
+            if (message != null) message.text = value;
+        }
+
+        public void ClearMessage()
+        {
+            if (message != null) message.text = "";
+        }
+
+        private void OnActionClicked(ActionKind kind)
+        {
+            if (message != null) message.text = "";
+            ActionSelected?.Invoke(kind);
+        }
+
+        private static void ClearRow(RectTransform row, List<Button> cache)
+        {
+            foreach (Button button in cache)
+            {
+                if (button != null)
+                {
+                    Destroy(button.gameObject);
+                }
+            }
+
+            cache.Clear();
+        }
+
+        public static string ActionLabel(ActionKind action)
+        {
+            switch (action)
+            {
+                case ActionKind.Investigate: return "调查";
+                case ActionKind.Talk: return "交谈";
+                case ActionKind.Go: return "前往";
+                default: return action.ToString();
+            }
+        }
+
+        public static string ReasonText(UnavailableReason reason)
+        {
+            switch (reason)
+            {
+                case UnavailableReason.MissingPrerequisite: return "缺前提";
+                case UnavailableReason.WrongDetective: return "换个办案人";
+                default: return "暂不可用";
+            }
+        }
+    }
+}

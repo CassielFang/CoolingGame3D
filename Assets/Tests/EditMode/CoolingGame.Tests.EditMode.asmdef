@@ -1,0 +1,24 @@
+{
+    "name": "CoolingGame.Tests.EditMode",
+    "rootNamespace": "CoolingGame.Tests",
+    "references": [
+        "CoolingGame.Core",
+        "CoolingGame.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Newtonsoft.Json.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

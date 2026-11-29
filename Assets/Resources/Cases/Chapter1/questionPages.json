@@ -1,0 +1,283 @@
+[
+  {
+    "Id": "Q01",
+    "Title": "珠宝店店主被杀页",
+    "Description": "用珠宝店店主死亡场景的简单图案做图片，四个待填写的在周边",
+    "BackgroundArtKey": "",
+    "RequiredClueIds": [],
+    "RequiredClueCount": 0,
+    "Slots": [
+      {
+        "Id": "dead",
+        "Label": "死者",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C04"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "culprit",
+        "Label": "凶手",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C23",
+          "C24",
+          "C25",
+          "C26",
+          "C27"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "weapon",
+        "Label": "凶器",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C28"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "evidence",
+        "Label": "证据",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C34"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      }
+    ],
+    "CompletedDialogueId": null
+  },
+  {
+    "Id": "Q02",
+    "Title": "议员之子被杀页",
+    "Description": "用议员长子死亡场景的简单图案做图片，四个待填写的在周边，在死者处，强调本案麻烦",
+    "BackgroundArtKey": "",
+    "RequiredClueIds": [],
+    "RequiredClueCount": 0,
+    "Slots": [
+      {
+        "Id": "dead",
+        "Label": "死者",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C12"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "culprit",
+        "Label": "凶手",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C23",
+          "C24",
+          "C25",
+          "C26",
+          "C27"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "weapon",
+        "Label": "凶器",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C28"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "evidence",
+        "Label": "证据",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C34"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      }
+    ],
+    "CompletedDialogueId": null
+  },
+  {
+    "Id": "Q03",
+    "Title": "凶手页",
+    "Description": "做一个表示凶手的简单图案为主图\n这三个都填好后，播放效果，自动写出：“随即杀人？疯子？无政府主义者？”随后圈起无政府主义者，然后出现一张记录排查对象信息的纸，第一阶段结束\n排查对象信息的纸：1.外国人2.从事体力劳动3.恶毒凶狠4.中等身高、体重稍轻",
+    "BackgroundArtKey": "",
+    "RequiredClueIds": [],
+    "RequiredClueCount": 0,
+    "Slots": [
+      {
+        "Id": "motive",
+        "Label": "仇杀？情杀？",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C05",
+          "C13"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": true
+      },
+      {
+        "Id": "motive_money",
+        "Label": "劫财？",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C04",
+          "C12"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": true
+      },
+      {
+        "Id": "appearance",
+        "Label": "体貌特征",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C17"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      }
+    ],
+    "CompletedDialogueId": null
+  },
+  {
+    "Id": "Q04",
+    "Title": "寻找嫌疑人页",
+    "Description": "用教堂标志放在中间\n下面写着“线索：0/7\"",
+    "BackgroundArtKey": "",
+    "RequiredClueIds": [
+      "C23",
+      "C24",
+      "C25",
+      "C26",
+      "C27",
+      "C28",
+      "C29",
+      "C30"
+    ],
+    "RequiredClueCount": 8,
+    "Slots": [],
+    "CompletedDialogueId": null
+  },
+  {
+    "Id": "Q05",
+    "Title": "杀人案综合页",
+    "Description": "用两个死者的死亡场景放在中间，四个待填写的在周边",
+    "BackgroundArtKey": "",
+    "RequiredClueIds": [],
+    "RequiredClueCount": 0,
+    "Slots": [
+      {
+        "Id": "dead",
+        "Label": "死者",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": "P04",
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "dead2",
+        "Label": "死者",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": "P05",
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "culprit",
+        "Label": "凶手",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C23",
+          "C24",
+          "C25",
+          "C26",
+          "C27"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "weapon",
+        "Label": "凶器",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C28"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      },
+      {
+        "Id": "evidence",
+        "Label": "证据",
+        "Hint": "",
+        "AcceptedCardIds": [],
+        "AcceptedClueIds": [
+          "C34"
+        ],
+        "AcceptAnyCard": false,
+        "AcceptAnyClue": false,
+        "AutoFilledCardId": null,
+        "StrikeThroughWhenCorrect": false
+      }
+    ],
+    "CompletedDialogueId": null
+  }
+]

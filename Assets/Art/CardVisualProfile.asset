@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e4c0c2377b996d4fa293ee34ed2ba0b, type: 3}
+  m_Name: CardVisualProfile
+  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Art.CardVisualProfile
+  CardWidth: 0.26
+  CardHeight: 0.3
+  Thickness: 0.003
+  ColliderThickness: 0.01
+  GridWidth: 52
+  GridHeight: 58
+  AlphaCutoff: 0.5
+  FaceMaterial: {fileID: 2100000, guid: b5b4f3395e760284d8fce468392d4257, type: 2}
+  BackMaterial: {fileID: 2100000, guid: eaca8d27cbf1709478c88b7b17d4c548, type: 2}
+  FrameTexture: {fileID: 2800000, guid: a12fa60228f26a143b9f56f343f4066f, type: 3}
+  Mass: 0.02
+  SurfacePhysics: {fileID: 13400000, guid: 74e2c7f2a86f0494398b2402f3e73f90, type: 2}

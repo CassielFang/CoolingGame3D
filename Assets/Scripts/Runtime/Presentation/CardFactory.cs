@@ -1,0 +1,187 @@
+using System;
+using CoolingGame.Core;
+using CoolingGame.Runtime.Art;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace CoolingGame.Runtime.Presentation
+{
+    /// <summary>
+    /// 按数据生成一张卡：正面是**按卡面图 alpha 挤出的薄板**，背面是按胶片卡背挤出的薄板。
+    ///
+    /// 为什么不用矩形面片：卡面图（旧档案纸、胶片框）本身带 alpha 轮廓，
+    /// 挤出后才有真实的纸边、厚齿孔和对应的影子。矩形板看着又硬又平。
+    ///
+    /// 这里不决定"谁上桌、什么时候上"——那是发牌流程的事。
+    /// </summary>
+    public static class CardFactory
+    {
+        /// <summary>造一张卡。<paramref name="faceUp"/> = false 时背面朝上。</summary>
+        public static CardView Create(
+            CardData card,
+            ArtCatalog art,
+            CardVisualProfile profile,
+            Transform parent,
+            Vector3 position,
+            Quaternion rotation,
+            bool faceUp = true)
+        {
+            if (card == null)
+            {
+                throw new ArgumentNullException(nameof(card));
+            }
+
+            if (profile == null || profile.FaceMaterial == null || profile.BackMaterial == null)
+            {
+                throw new InvalidOperationException("CardVisualProfile 没配齐正反面材质");
+            }
+
+            Texture2D faceTexture = art != null ? art.FaceOf(card.Id) : null;
+            Texture2D backTexture = ResolveBackTexture(art, profile);
+
+            if (faceTexture == null)
+            {
+                // 没有卡面图：正面也用卡背，等于一张还没翻开的牌
+                faceTexture = backTexture;
+            }
+
+            if (faceTexture == null || backTexture == null)
+            {
+                throw new InvalidOperationException(
+                    "卡 " + card.Id + " 找不到卡面/卡背贴图。检查 ArtCatalog 与 CardVisualProfile.FrameTexture。");
+            }
+
+            EnsureReadable(faceTexture);
+            EnsureReadable(backTexture);
+
+            var go = new GameObject("Card_" + card.Id + "_" + Sanitize(card.DisplayName));
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(position, rotation);
+
+            var view = go.AddComponent<CardView>();
+            view.Bind(card);
+
+            // 正面板：贴在卡的中层偏上
+            Mesh faceMesh = CardMeshBuilder.Build(
+                faceTexture, profile.CardWidth, profile.CardHeight, profile.Thickness,
+                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff);
+            faceMesh.name = "CardFront_" + card.Id;
+
+            GameObject front = CreateQuad(go.transform, "Front", faceMesh,
+                MakeMaterial("M_CardFront_" + card.Id, faceTexture, profile.FaceMaterial),
+                new Vector3(0f, profile.Thickness * 0.5f, 0f), Quaternion.identity);
+
+            // 背面板：同一尺寸，绕横轴翻 180°，贴在下面
+            Mesh backMesh = CardMeshBuilder.Build(
+                backTexture, profile.CardWidth, profile.CardHeight, profile.Thickness,
+                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff);
+            backMesh.name = "CardBack_" + card.Id;
+
+            GameObject back = CreateQuad(go.transform, "Back", backMesh,
+                MakeMaterial("M_CardBack_" + card.Id, backTexture, profile.BackMaterial),
+                new Vector3(0f, -profile.Thickness * 0.5f, 0f), Quaternion.Euler(180f, 0f, 0f));
+
+            view.BindFaces(front, back);
+
+            var body = go.AddComponent<Rigidbody>();
+            body.mass = profile.Mass;
+            body.useGravity = true;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            // 卡平放在桌上，不需要物理翻滚：发牌落地时被邻卡碰一下就会翻面
+            body.constraints = RigidbodyConstraints.FreezeRotation;
+
+            var box = go.AddComponent<BoxCollider>();
+            box.size = new Vector3(profile.CardWidth, profile.ColliderThickness, profile.CardHeight);
+            if (profile.SurfacePhysics != null)
+            {
+                box.sharedMaterial = profile.SurfacePhysics;
+            }
+
+            // 最后加 CardInteract：它的 [RequireComponent] 会确认 Rigidbody/Collider 已就位
+            go.AddComponent<CardInteract>();
+
+            if (!faceUp)
+            {
+                go.transform.rotation = rotation * Quaternion.Euler(180f, 0f, 0f);
+            }
+
+            // 编辑模式没有 Update，这里按最终朝向定一次正反面
+            view.RefreshFace();
+
+            return view;
+        }
+
+        private static GameObject CreateQuad(
+            Transform parent, string name, Mesh mesh, Material material, Vector3 localPosition, Quaternion localRotation)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localRotation = localRotation;
+
+            var filter = go.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+            return go;
+        }
+
+        public static Texture2D ResolveBackTexture(ArtCatalog art, CardVisualProfile profile)
+        {
+            if (profile != null && profile.FrameTexture != null)
+            {
+                return profile.FrameTexture;
+            }
+
+            if (art != null && art.DefaultCardBack != null)
+            {
+                return art.DefaultCardBack;
+            }
+
+            return null;
+        }
+
+        public static Material MakeMaterial(string name, Texture2D texture, Material template)
+        {
+            if (template == null)
+            {
+                throw new InvalidOperationException("材质模板为空，没法生成 " + name);
+            }
+
+            var material = new Material(template) { name = name };
+
+            if (material.HasProperty("_BaseMap"))
+            {
+                material.SetTexture("_BaseMap", texture);
+            }
+
+            if (material.HasProperty("_MainTex"))
+            {
+                material.SetTexture("_MainTex", texture);
+            }
+
+            return material;
+        }
+
+        private static void EnsureReadable(Texture2D texture)
+        {
+            if (texture != null && !texture.isReadable)
+            {
+                throw new InvalidOperationException(
+                    "贴图 " + texture.name + " 没有开 Read/Write，CardMeshBuilder 读不到 alpha。"
+                    + "用菜单 Tools/美术/重新应用导入设置 修一遍。");
+            }
+        }
+
+        private static string Sanitize(string value)
+        {
+            return string.IsNullOrEmpty(value)
+                ? "Unnamed"
+                : value.Replace('/', '_').Replace('\\', '_').Replace(':', '_');
+        }
+    }
+}

@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8107d7f57ac8f6e4f8536087fc926586, type: 3}
+  m_Name: ArtCatalog
+  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Art.ArtCatalog
+  DefaultCardBack: {fileID: 2800000, guid: a12fa60228f26a143b9f56f343f4066f, type: 3}
+  FallbackCardShape: {fileID: 0}
+  FallbackLocationShape: {fileID: 0}
+  FallbackItemShape: {fileID: 0}
+  FallbackPersonShape: {fileID: 0}
+  Cards:
+  - CardId: S00
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: S01
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: S02
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: S03
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: S04
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: I00
+    Face: {fileID: 2800000, guid: cfa13c50512bf0b48a2ae29eecaa37e0, type: 3}
+    Back: {fileID: 0}
+  - CardId: I01
+    Face: {fileID: 2800000, guid: 7c4481f3d78f14444b9cfaddf308e3e1, type: 3}
+    Back: {fileID: 0}
+  - CardId: I02
+    Face: {fileID: 2800000, guid: 7c4481f3d78f14444b9cfaddf308e3e1, type: 3}
+    Back: {fileID: 0}
+  - CardId: I03
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: I04
+    Face: {fileID: 2800000, guid: e1098b1c2a35255478f2ab608b1c1629, type: 3}
+    Back: {fileID: 0}
+  - CardId: I05
+    Face: {fileID: 2800000, guid: 414191d036a8d4a4ca20eb424932f5fa, type: 3}
+    Back: {fileID: 0}
+  - CardId: I06
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: I07
+    Face: {fileID: 2800000, guid: e1098b1c2a35255478f2ab608b1c1629, type: 3}
+    Back: {fileID: 0}
+  - CardId: I08
+    Face: {fileID: 2800000, guid: 414191d036a8d4a4ca20eb424932f5fa, type: 3}
+    Back: {fileID: 0}
+  - CardId: I09
+    Face: {fileID: 2800000, guid: 15806bd808dac2345882734fdd0aebdf, type: 3}
+    Back: {fileID: 0}
+  - CardId: I10
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: I11
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: I13
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: MP01
+    Face: {fileID: 2800000, guid: d5f02041e403adc499d271ead60b169c, type: 3}
+    Back: {fileID: 0}
+  - CardId: MP02
+    Face: {fileID: 2800000, guid: 8d43bb4b03b3cd84688feabf53c2bc91, type: 3}
+    Back: {fileID: 0}
+  - CardId: P01
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: P02
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: P04
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: P05
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: P06
+    Face: {fileID: 2800000, guid: 33871a9927e1548418174845c19303c5, type: 3}
+    Back: {fileID: 0}
+  - CardId: P07
+    Face: {fileID: 2800000, guid: f1717bbcbd2f32a4a93959b809f0ea15, type: 3}
+    Back: {fileID: 0}
+  - CardId: P08
+    Face: {fileID: 0}
+    Back: {fileID: 0}
+  Portraits:
+  - Key: char/mp01_default
+    Texture: {fileID: 2800000, guid: d5f02041e403adc499d271ead60b169c, type: 3}
+  - Key: char/mp01_smile
+    Texture: {fileID: 2800000, guid: 1a3daad9a99102b4e87aec3cc55bf636, type: 3}
+  - Key: char/mp01_question
+    Texture: {fileID: 2800000, guid: 76cff612a01d6b148be6b810f3dab038, type: 3}
+  - Key: char/mp02_default
+    Texture: {fileID: 2800000, guid: 8d43bb4b03b3cd84688feabf53c2bc91, type: 3}
+  - Key: char/mp02_smile
+    Texture: {fileID: 2800000, guid: 7f2b864851d01054dbc9efc8b1782049, type: 3}
+  - Key: char/mp02_question
+    Texture: {fileID: 2800000, guid: f688e5ac8448bb04e83e920585c05721, type: 3}
+  - Key: char/sp01_default
+    Texture: {fileID: 2800000, guid: 70e412fdec4df664280b387c2384b11a, type: 3}
+  - Key: char/sp02_default
+    Texture: {fileID: 2800000, guid: cc9110873d9529f4fad1158e65058827, type: 3}
+  - Key: char/sp03_default
+    Texture: {fileID: 2800000, guid: 14327f2cd582bd4468b2da53c3724e15, type: 3}
+  - Key: char/sp04_default
+    Texture: {fileID: 2800000, guid: 92e68275c4b49644a8a244d9b4a4367d, type: 3}
+  - Key: char/p06_default
+    Texture: {fileID: 2800000, guid: 33871a9927e1548418174845c19303c5, type: 3}
+  - Key: char/p07_default
+    Texture: {fileID: 2800000, guid: f1717bbcbd2f32a4a93959b809f0ea15, type: 3}
+  Backgrounds: []
+  ActionPanelSprite: {fileID: 21300000, guid: 24ba0a0938f90cc41921e255ba4286f0, type: 3}
+  CardSlotSprite: {fileID: 21300000, guid: b4e0a69eb644193418ed2f494d8b1382, type: 3}
+  DialogueBoxSprite: {fileID: 21300000, guid: 999f9a944a858a64fb8d06f1079d9e0e, type: 3}
+  NotebookSprite: {fileID: 21300000, guid: 1fcb326cc3d42b84c8a0c011cf78e2d8, type: 3}
+  NewspaperSprite: {fileID: 21300000, guid: ca42d6f5f577b7e4a9983ee306891f1a, type: 3}

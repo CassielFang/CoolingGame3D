@@ -112,3 +112,9 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+Tools/logic-editor/preview_*.png

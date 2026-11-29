@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+
+namespace CoolingGame.Core
+{
+    /// <summary>卡牌大类。表现层按它选边框 / 卡面模板。</summary>
+    public enum CardCategory
+    {
+        Location,
+        Item,
+        Person,
+    }
+
+    /// <summary>action 枚举：与 recipes.json 的 Action 字符串一一对应。</summary>
+    public enum ActionKind
+    {
+        Investigate,
+        Talk,
+        Go,
+    }
+
+    /// <summary>case.json</summary>
+    [Serializable]
+    public sealed class CaseMeta
+    {
+        public string Id;
+        public string Title;
+        public string Summary = "";
+        public int SchemaVersion = 1;
+        public int TimeBudget = -1;
+        public string StartSceneId;
+        public string StartingDetectiveId;
+        public List<string> StartingCardIds = new List<string>();
+        public string FinalQuestionPageId;
+        public string OpeningDialogueId;
+        public string ClosingDialogueId;
+    }
+
+    /// <summary>cards.json 的一项。</summary>
+    [Serializable]
+    public sealed class CardData
+    {
+        public string Id;
+        public string DisplayName;
+        public CardCategory Category;
+        public string ArtKey = "";
+        public string Description = "";
+        public string ClueId;
+        public bool CrossScene;
+    }
+
+    /// <summary>clues.json 的一项。来源不存，用配方反查。</summary>
+    [Serializable]
+    public sealed class ClueData
+    {
+        public string Id;
+        public string Text;
+        public List<string> Keywords = new List<string>();
+    }
+
+    /// <summary>scenes.json 的一项。显示名 / 说明一律去 cards.json 查。</summary>
+    [Serializable]
+    public sealed class SceneData
+    {
+        public string Id;
+        public string BackgroundArtKey = "";
+    }
+
+    /// <summary>detectives.json 的一项。显示名 / 说明一律去 cards.json 查。</summary>
+    [Serializable]
+    public sealed class DetectiveData
+    {
+        public string Id;
+        public string PortraitArtKey = "";
+        public string PortraitSmileKey = "";
+        public string PortraitQuestionKey = "";
+    }
+
+    /// <summary>newspapers.json 的一项。</summary>
+    [Serializable]
+    public sealed class NewspaperData
+    {
+        public string Id;
+        public string Title;
+        public string Body;
+    }
+}

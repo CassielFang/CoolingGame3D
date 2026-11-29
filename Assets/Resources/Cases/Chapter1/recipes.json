@@ -1,0 +1,786 @@
+[
+  {
+    "Id": "R001",
+    "Note": "[关卡一第一阶段] I01、I02 ← 调查 I00",
+    "Action": "Investigate",
+    "PrimaryCardId": "I00",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "I01",
+      "I02"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": "N01",
+    "ShowDialogueIds": [
+      "VN04",
+      "VN05"
+    ],
+    "ConsumedCardIds": [
+      "I00"
+    ],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R002",
+    "Note": "[关卡一第一阶段] I03、I04、I05 ← 调查 I01",
+    "Action": "Investigate",
+    "PrimaryCardId": "I01",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "I03",
+      "I04",
+      "I05"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [
+      "I01"
+    ],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R003",
+    "Note": "[关卡一第一阶段] I06、I07、I08 ← 调查 I02",
+    "Action": "Investigate",
+    "PrimaryCardId": "I02",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "I06",
+      "I07",
+      "I08"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [
+      "I02"
+    ],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R004",
+    "Note": "[关卡一第一阶段] Q01、C01、C02、C03 ← 调查 I03",
+    "Action": "Investigate",
+    "PrimaryCardId": "I03",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C01",
+      "C02",
+      "C03"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q01"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN06"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R005",
+    "Note": "[关卡一第一阶段] Q01、S02、C04、C05、C06 ← 调查 I04",
+    "Action": "Investigate",
+    "PrimaryCardId": "I04",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C04",
+      "C05",
+      "C06"
+    ],
+    "OutputCardIds": [
+      "S02"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q01"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN07"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R006",
+    "Note": "[关卡一第一阶段] Q01、C07、C08 ← 调查 I05",
+    "Action": "Investigate",
+    "PrimaryCardId": "I05",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C07",
+      "C08"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q01"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN08"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R007",
+    "Note": "[关卡一第一阶段] Q02、I09、C09、C10、C11 ← 调查 I06",
+    "Action": "Investigate",
+    "PrimaryCardId": "I06",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C09",
+      "C10",
+      "C11"
+    ],
+    "OutputCardIds": [
+      "I09"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q02"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN09"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R008",
+    "Note": "[关卡一第一阶段] Q02、S03、C12、C13、C14 ← 调查 I07",
+    "Action": "Investigate",
+    "PrimaryCardId": "I07",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C12",
+      "C13",
+      "C14"
+    ],
+    "OutputCardIds": [
+      "S03"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q02"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN10"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R009",
+    "Note": "[关卡一第一阶段] Q02、C15、C16 ← 调查 I08",
+    "Action": "Investigate",
+    "PrimaryCardId": "I08",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C15",
+      "C16"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q02"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN11"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R010",
+    "Note": "[关卡一第一阶段] 场景切换，S00，P06 ← 前往 S02",
+    "Action": "Go",
+    "PrimaryCardId": "S02",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "P06",
+      "S00"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": "S02",
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN12"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R011",
+    "Note": "[关卡一第一阶段] C18、C19 ← 交谈 P06",
+    "Action": "Talk",
+    "PrimaryCardId": "P06",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C18",
+      "C19"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN13"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R012",
+    "Note": "[关卡一第一阶段] C17 ← 调查 I09",
+    "Action": "Investigate",
+    "PrimaryCardId": "I09",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C17"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [
+      "Q03"
+    ],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN14"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R013",
+    "Note": "[关卡一第一阶段] 场景切换 ← 前往 S00",
+    "Action": "Go",
+    "PrimaryCardId": "S00",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": "S00",
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": "N02",
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R014",
+    "Note": "[关卡一第一阶段] 场景切换，S00，P07 ← 前往 S03",
+    "Action": "Go",
+    "PrimaryCardId": "S03",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "P07",
+      "S00"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": "S03",
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN15"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R015",
+    "Note": "[关卡一第一阶段] C20、C21、C22 ← 交谈 P07",
+    "Action": "Talk",
+    "PrimaryCardId": "P07",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C20",
+      "C21",
+      "C22"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN16"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R016",
+    "Note": "[关卡一第二阶段] 场景切换，P01、P02 ← 前往 S04",
+    "Action": "Go",
+    "PrimaryCardId": "S04",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "P01",
+      "P02",
+      "S00"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": "S04",
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN17"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R017",
+    "Note": "[关卡一第二阶段] 场景切换，P01、P02 ← 前往 S04",
+    "Action": "Go",
+    "PrimaryCardId": "S04",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "P01",
+      "P02",
+      "S00"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": "S04",
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN17"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R018",
+    "Note": "[关卡一第二阶段] C23、C24、I11 ← 交谈 P01",
+    "Action": "Talk",
+    "PrimaryCardId": "P01",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C23",
+      "C24"
+    ],
+    "OutputCardIds": [
+      "I11"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN18"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R019",
+    "Note": "[关卡一第二阶段] C23、C24、C25 ← 交谈 P01",
+    "Action": "Talk",
+    "PrimaryCardId": "P01",
+    "RequiredContextCardIds": [
+      "I10"
+    ],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C23",
+      "C24",
+      "C25"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN19"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R020",
+    "Note": "[关卡一第二阶段] C26、C27、C28 ← 交谈 P02",
+    "Action": "Talk",
+    "PrimaryCardId": "P02",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C26",
+      "C27",
+      "C28"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN20"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R021",
+    "Note": "[关卡一第二阶段] C26、C27、C29 ← 交谈 P02",
+    "Action": "Talk",
+    "PrimaryCardId": "P02",
+    "RequiredContextCardIds": [
+      "I10"
+    ],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C26",
+      "C27",
+      "C29"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN21"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R022",
+    "Note": "[关卡一第二阶段] C26、C27、C30 ← 交谈 P02",
+    "Action": "Talk",
+    "PrimaryCardId": "P02",
+    "RequiredContextCardIds": [
+      "I11"
+    ],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C26",
+      "C27",
+      "C30"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN22"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R023",
+    "Note": "[关卡一第二阶段] C31、I00 ← 交谈 P08",
+    "Action": "Talk",
+    "PrimaryCardId": "P08",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C31"
+    ],
+    "OutputCardIds": [
+      "I00"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN23"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R024",
+    "Note": "[关卡一第二阶段] C31、I00 ← 交谈 P08",
+    "Action": "Talk",
+    "PrimaryCardId": "P08",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C31"
+    ],
+    "OutputCardIds": [
+      "I00"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN23"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R025",
+    "Note": "[关卡一第二阶段] C32 ← 调查 I00",
+    "Action": "Investigate",
+    "PrimaryCardId": "I00",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C32"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN24"
+    ],
+    "ConsumedCardIds": [
+      "I00"
+    ],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R026",
+    "Note": "[关卡一第二阶段] C33 ← 调查 I00",
+    "Action": "Investigate",
+    "PrimaryCardId": "I00",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C33"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN24"
+    ],
+    "ConsumedCardIds": [
+      "I00"
+    ],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R027",
+    "Note": "[关卡一第二阶段] C34 ← 调查 I00",
+    "Action": "Investigate",
+    "PrimaryCardId": "I00",
+    "RequiredContextCardIds": [
+      "I11"
+    ],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [
+      "C34"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN25"
+    ],
+    "ConsumedCardIds": [
+      "I00"
+    ],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R028",
+    "Note": "[关卡一第二阶段] I13 ← 交谈 P02",
+    "Action": "Talk",
+    "PrimaryCardId": "P02",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "I13"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R029",
+    "Note": "[关卡一第二阶段] I13 ← 交谈 P02",
+    "Action": "Talk",
+    "PrimaryCardId": "P02",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [
+      "I13"
+    ],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R030",
+    "Note": "[关卡一第二阶段]  ← 调查 I13",
+    "Action": "Investigate",
+    "PrimaryCardId": "I13",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": null,
+    "RequiredSceneId": null,
+    "OutputClueIds": [],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  }
+]

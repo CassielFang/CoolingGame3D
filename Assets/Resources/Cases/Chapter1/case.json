@@ -1,0 +1,15 @@
+{
+  "Id": "chapter1",
+  "Title": "第一章：斯威克的连环杀手",
+  "Summary": "1895 年秋，斯威克东区。两起手法相同的凶案，一个拒绝认罪的画师。",
+  "SchemaVersion": 1,
+  "TimeBudget": -1,
+  "StartSceneId": "S00",
+  "StartingDetectiveId": "MP01",
+  "StartingCardIds": [
+    "I00"
+  ],
+  "FinalQuestionPageId": "Q05",
+  "OpeningDialogueId": null,
+  "ClosingDialogueId": null
+}

@@ -1,0 +1,9 @@
+{
+  "include": ["Tools/logic-editor"],
+  "exclude": ["**/__pycache__", "**/.pytest_cache"],
+  "extraPaths": ["Tools/logic-editor"],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "standard",
+  "reportMissingTypeStubs": "none",
+  "reportMissingImports": "error"
+}

@@ -1,0 +1,1133 @@
+using System;
+using System.Collections.Generic;
+using CoolingGame.Core;
+using CoolingGame.Runtime.Art;
+using CoolingGame.Runtime.Data;
+using CoolingGame.Runtime.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+namespace CoolingGame.Runtime.Presentation
+{
+    /// <summary>
+    /// 桌面主控：接数据、管卡牌物体、处理点击选中与行动执行。
+    ///
+    /// 交互按主策流程图：点主卡 → 操作面板列行动 → 选行动 → 点别的卡填槽 → 确认。
+    /// 拖放仍然由 <see cref="CardInteract"/> 负责，这里不碰拖拽/整摞逻辑。
+    /// </summary>
+    public sealed class TableInteraction : MonoBehaviour
+    {
+        [Header("引用")]
+        [SerializeField] private ArtCatalog artCatalog;
+        [SerializeField] private CardVisualProfile visualProfile;
+        [SerializeField] private TMP_FontAsset uiFont;
+        [SerializeField] private Transform cardRoot;
+
+        [Header("摆放")]
+        [Tooltip("卡牌中心的 Y。桌面顶面在 0 时用 0.012 左右")]
+        [SerializeField] private float restHeight = 0.012f;
+
+        [Header("桌面可用区域（卡牌只能放进来，发牌也落在这里）")]
+        [Tooltip("区域中心（XZ），发牌位置就是这个点")]
+        [SerializeField] private Vector2 playAreaCenter = new Vector2(0f, 0f);
+        [Tooltip("区域大小（X = 左右宽，Y = 前后深）")]
+        [SerializeField] private Vector2 playAreaSize = new Vector2(2.4f, 1.4f);
+        [Tooltip("在 Game 视图里也画黄色线框（默认关，只在 Scene 视图用 Gizmos 显示）")]
+        [SerializeField] private bool showAreaFrame = false;
+
+        [Header("发牌区（新卡从牌堆一张张飞到这里）")]
+        [Tooltip("牌堆位置（XZ）")]
+        [SerializeField] private Vector2 deckPosition = new Vector2(1.22f, -0.78f);
+        [Tooltip("发牌落点（右上角偏移，0 就是区域正中间）")]
+        [SerializeField] private Vector2 dealStart = new Vector2(0f, 0f);
+        [SerializeField] private Vector2 dealCell = new Vector2(0.34f, 0.38f);
+        [SerializeField, Min(1)] private int dealPerRow = 3;
+        [SerializeField, Min(1)] private int dealMaxRows = 4;
+        [Tooltip("一张卡飞过来的时长")]
+        [SerializeField, Range(0.1f, 1f)] private float dealFlyDuration = 0.32f;
+        [Tooltip("两张卡之间的间隔")]
+        [SerializeField, Range(0f, 0.5f)] private float dealInterval = 0.08f;
+
+        [Header("点击")]
+        [Tooltip("按下到松开移动超过这么多像素就算拖拽，不算点击")]
+        [SerializeField] private float clickTolerance = 8f;
+
+        [Header("卡牌手感（生成时写给 CardInteract）")]
+        [Tooltip("拿起来悬停的高度。太低影子会被卡自己盖住")]
+        [SerializeField, Range(0.01f, 0.3f)] private float hoverHeight = 0.12f;
+        [SerializeField, Range(1f, 60f)] private float followSpeed = 20f;
+        [SerializeField, Range(0.005f, 0.05f)] private float liftClearance = 0.012f;
+        [SerializeField, Range(0.05f, 1f)] private float flipDuration = 0.22f;
+
+        private CaseSession _session;
+        private ActionPanel _panel;
+        private PortraitLayer _portraits;
+        private DialogueOverlay _dialogue;
+        private NotebookPanel _notebook;
+        private NewspaperPanel _newspaper;
+        private TableProp _pressedProp;
+
+        private readonly Dictionary<string, CardView> _views = new Dictionary<string, CardView>(StringComparer.Ordinal);
+        private readonly List<string> _context = new List<string>();
+        private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
+        private readonly Queue<CardView> _dealQueue = new Queue<CardView>();
+
+        private string _primaryId;
+        private ActionKind? _selectedAction;
+        private int _dealIndex;
+        private bool _dealing;
+
+        private bool _pressed;
+        private Vector2 _pressPosition;
+        private string _pressedCardId;
+
+        public CaseSession Session => _session;
+
+        private LineRenderer _areaFrame;
+
+        /// <summary>可见的桌面区域线框（不依赖 Gizmos 开关）。</summary>
+        private void RefreshAreaFrame()
+        {
+            if (!showAreaFrame)
+            {
+                if (_areaFrame != null)
+                {
+                    _areaFrame.enabled = false;
+                }
+
+                return;
+            }
+
+            if (_areaFrame == null)
+            {
+                var go = new GameObject("PlayAreaFrame");
+                go.transform.SetParent(transform, false);
+
+                _areaFrame = go.AddComponent<LineRenderer>();
+                _areaFrame.useWorldSpace = true;
+                _areaFrame.loop = true;
+                _areaFrame.positionCount = 4;
+                _areaFrame.startWidth = 0.01f;
+                _areaFrame.endWidth = 0.01f;
+                _areaFrame.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _areaFrame.receiveShadows = false;
+
+                var material = new Material(Shader.Find("Sprites/Default"))
+                {
+                    color = new Color(1f, 0.82f, 0.25f, 0.9f),
+                };
+                _areaFrame.material = material;
+            }
+
+            _areaFrame.enabled = true;
+
+            const float y = 0.018f;
+            float halfX = playAreaSize.x * 0.5f;
+            float halfZ = playAreaSize.y * 0.5f;
+            float cx = playAreaCenter.x;
+            float cz = playAreaCenter.y;
+
+            _areaFrame.SetPosition(0, new Vector3(cx - halfX, y, cz - halfZ));
+            _areaFrame.SetPosition(1, new Vector3(cx - halfX, y, cz + halfZ));
+            _areaFrame.SetPosition(2, new Vector3(cx + halfX, y, cz + halfZ));
+            _areaFrame.SetPosition(3, new Vector3(cx + halfX, y, cz - halfZ));
+
+            Color color = new Color(1f, 0.82f, 0.25f, 0.9f);
+            _areaFrame.startColor = color;
+            _areaFrame.endColor = color;
+        }
+
+        /// <summary>在 Scene 视图里画出桌面可用区域（常显淡色，选中时加亮）。</summary>
+        private void OnDrawGizmos()
+        {
+            DrawPlayArea(0.25f);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            DrawPlayArea(0.9f);
+        }
+
+        private void DrawPlayArea(float alpha)
+        {
+            Vector3 center = new Vector3(playAreaCenter.x, 0.02f, playAreaCenter.y);
+            Vector3 size = new Vector3(playAreaSize.x, 0.004f, playAreaSize.y);
+
+            Gizmos.color = new Color(1f, 0.82f, 0.25f, alpha);
+            Gizmos.DrawWireCube(center, size);
+
+            // 发牌点
+            Gizmos.color = new Color(0.4f, 0.9f, 1f, alpha);
+            Gizmos.DrawWireSphere(
+                new Vector3(playAreaCenter.x + dealStart.x, 0.03f, playAreaCenter.y + dealStart.y), 0.06f);
+        }
+
+        private bool _initialized;
+
+        private void Start()
+        {
+            Initialize();
+        }
+
+        /// <summary>
+        /// 启动（Start 之外再兜一层：万一 Start 没跑到，第一次 Update 也会初始化）。
+        /// </summary>
+        private void Initialize()
+        {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _initialized = true;
+
+            try
+            {
+                Debug.Log("[桌面] Initialize 开始");
+                CaseBundle bundle = CaseContent.Load();
+                Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
+                _session = new CaseSession(bundle);
+                Debug.Log("[桌面] Session 已建立：" + (_session != null));
+                Subscribe();
+
+                _panel = FindAnyObjectByType<ActionPanel>(FindObjectsInactive.Include);
+                _portraits = FindAnyObjectByType<PortraitLayer>(FindObjectsInactive.Include);
+                _dialogue = FindAnyObjectByType<DialogueOverlay>(FindObjectsInactive.Include);
+
+                if (_panel == null || _portraits == null || _dialogue == null)
+                {
+                    Debug.LogError("[桌面] 场景里没有 GameUI 预制体（缺 ActionPanel / PortraitLayer / DialogueOverlay）");
+                }
+
+                if (_panel != null)
+                {
+                    _panel.ActionSelected += OnActionSelected;
+                    _panel.ConfirmClicked += OnConfirm;
+                    _panel.CancelClicked += OnCancel;
+                    _panel.SlotClicked += OnSlotClicked;
+                }
+
+                if (_dialogue != null)
+                {
+                    _dialogue.Finished += PlayNextDialogue;
+                }
+
+                _notebook = FindAnyObjectByType<NotebookPanel>(FindObjectsInactive.Include);
+                if (_notebook != null)
+                {
+                    _notebook.Bind(_session);
+                }
+
+                _newspaper = FindAnyObjectByType<NewspaperPanel>(FindObjectsInactive.Include);
+
+                _session.Start();
+
+                // 卡牌只能落在桌面区域内（发牌、拖放都受这个限制）
+                CardInteract.PlayArea = new Bounds(
+                    new Vector3(playAreaCenter.x, 0.05f, playAreaCenter.y),
+                    new Vector3(playAreaSize.x, 0.4f, playAreaSize.y));
+
+                RefreshAreaFrame();
+
+                // 开局手牌直接摆到桌上（构造期没有订阅者，靠这里补生成）
+                foreach (CardState card in _session.Cards)
+                {
+                    EnsureView(card);
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[桌面] 启动失败：" + exception);
+            }
+        }
+
+        private void Subscribe()
+        {
+            _session.CardArrived += OnCardArrived;
+            _session.CardsCleared += OnCardsCleared;
+            _session.DialogueRequested += OnDialogueRequested;
+            _session.NewspaperTriggered += OnNewspaper;
+            _session.SceneChanged += OnSceneChanged;
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 输入
+        // ────────────────────────────────────────────────────────────────
+
+        private void Update()
+        {
+            if (!_initialized)
+            {
+                Initialize();
+                return;
+            }
+
+            // 区域数值改了，线框跟着动
+            RefreshAreaFrame();
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null || _session == null)
+            {
+                return;
+            }
+
+            // 前景界面（对白 / 笔记本 / 报纸）打开时：桌面变暗、卡牌不响应鼠标，
+            // 只保留"关闭/推进"的输入
+            bool dialoguePlaying = _dialogue != null && _dialogue.IsPlaying;
+            bool notebookOpen = _notebook != null && _notebook.IsOpen;
+            bool newspaperOpen = _newspaper != null && _newspaper.IsOpen;
+            bool modalOpen = dialoguePlaying || notebookOpen || newspaperOpen;
+
+            SetCardsLocked(modalOpen);
+
+            if (dialoguePlaying)
+            {
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    _dialogue.Advance();
+                }
+
+                return;
+            }
+
+            if (notebookOpen)
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard != null
+                    && (keyboard.nKey.wasPressedThisFrame || keyboard.escapeKey.wasPressedThisFrame))
+                {
+                    _notebook.Close();
+                }
+
+                return;
+            }
+
+            if (newspaperOpen)
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+                {
+                    _newspaper.Close();
+                }
+
+                return;
+            }
+
+            Keyboard keys = Keyboard.current;
+            if (keys != null && keys.nKey.wasPressedThisFrame && _notebook != null)
+            {
+                _panel?.Hide();
+                ClearSelection();
+                _notebook.Open();
+                return;
+            }
+
+            Vector2 screen = mouse.position.ReadValue();
+
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                _pressed = true;
+                _pressPosition = screen;
+                _pressedCardId = PickCardId(screen);
+                _pressedProp = string.IsNullOrEmpty(_pressedCardId) ? PickProp(screen) : null;
+            }
+            else if (_pressed && mouse.leftButton.wasReleasedThisFrame)
+            {
+                _pressed = false;
+                float moved = (screen - _pressPosition).magnitude;
+                if (moved <= clickTolerance && !string.IsNullOrEmpty(_pressedCardId))
+                {
+                    OnCardClicked(_pressedCardId);
+                }
+                else if (moved <= clickTolerance && _pressedProp != null)
+                {
+                    OnPropClicked(_pressedProp);
+                }
+                else if (moved <= clickTolerance && string.IsNullOrEmpty(_pressedCardId))
+                {
+                    ClearSelection();
+                }
+
+                _pressedCardId = null;
+                _pressedProp = null;
+            }
+        }
+
+        /// <summary>射线找桌角物件（笔记本 / 报纸）。</summary>
+        private TableProp PickProp(Vector2 screen)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return null;
+            }
+
+            Ray ray = cam.ScreenPointToRay(screen);
+            RaycastHit[] hits = Physics.RaycastAll(ray, 100f);
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.collider == null)
+                {
+                    continue;
+                }
+
+                var prop = hit.collider.GetComponentInParent<TableProp>();
+                if (prop != null)
+                {
+                    return prop;
+                }
+            }
+
+            return null;
+        }
+
+        private void OnPropClicked(TableProp prop)
+        {
+            if (prop == null)
+            {
+                return;
+            }
+
+            _panel?.Hide();
+            ClearSelection();
+
+            switch (prop.Kind)
+            {
+                case TableProp.PropKind.Notebook:
+                    _notebook?.Open();
+                    break;
+
+                case TableProp.PropKind.Newspaper:
+                    OpenNewspaper(prop.NewspaperId);
+                    break;
+            }
+        }
+
+        private void OpenNewspaper(string newspaperId)
+        {
+            if (_newspaper == null || _session == null)
+            {
+                return;
+            }
+
+            NewspaperData data = null;
+            foreach (NewspaperData candidate in _session.Bundle.Newspapers)
+            {
+                if (string.IsNullOrEmpty(newspaperId) || candidate.Id == newspaperId)
+                {
+                    data = candidate;
+                    break;
+                }
+            }
+
+            if (data != null)
+            {
+                _newspaper.Open(data);
+            }
+        }
+
+        /// <summary>射线找最上面的那张卡（和 CardInteract 的判定一致：取 y 最大的）。</summary>
+        private string PickCardId(Vector2 screen)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return null;
+            }
+
+            Ray ray = cam.ScreenPointToRay(screen);
+            RaycastHit[] hits = Physics.RaycastAll(ray, 100f);
+            CardView best = null;
+            float bestY = float.MinValue;
+
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.collider == null)
+                {
+                    continue;
+                }
+
+                var view = hit.collider.GetComponent<CardView>();
+                if (view == null)
+                {
+                    continue;
+                }
+
+                float y = view.transform.position.y;
+                if (y > bestY)
+                {
+                    bestY = y;
+                    best = view;
+                }
+            }
+
+            return best != null ? best.CardId : null;
+        }
+
+        /// <summary>
+        /// 这张牌是否和别的牌在桌面上重叠（XZ 投影相交）。
+        /// 翻牌前用它拦一下：卡边插进旁边的牌里会穿模。
+        /// </summary>
+        private bool HasCardOverlap(string cardId, float margin = 0.008f)
+        {
+            if (!_views.TryGetValue(cardId, out CardView view) || view == null)
+            {
+                return false;
+            }
+
+            Collider mine = view.GetComponent<Collider>();
+            if (mine == null)
+            {
+                return false;
+            }
+
+            Bounds a = mine.bounds;
+
+            foreach (var pair in _views)
+            {
+                if (pair.Key == cardId || pair.Value == null)
+                {
+                    continue;
+                }
+
+                Collider other = pair.Value.GetComponent<Collider>();
+                if (other == null)
+                {
+                    continue;
+                }
+
+                Bounds b = other.bounds;
+                bool overlapXZ =
+                    a.min.x < b.max.x - margin && a.max.x > b.min.x + margin &&
+                    a.min.z < b.max.z - margin && a.max.z > b.min.z + margin;
+
+                if (overlapXZ && Mathf.Abs(a.center.y - b.center.y) < 0.06f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void OnCardClicked(string cardId)
+        {
+            CardState card = _session.GetCard(cardId);
+            if (card == null)
+            {
+                return;
+            }
+
+            // 背面：先翻开（逻辑 + 视觉一起）
+            if (!card.IsFaceUp)
+            {
+                if (_session.Reveal(cardId)
+                    && _views.TryGetValue(cardId, out CardView view)
+                    && view != null)
+                {
+                    StartCoroutine(FlipCardVisual(view));
+                }
+
+                return;
+            }
+
+            // 正在选附加卡：只有「这个行动确实要附加卡、而且槽还没满」时，点别的卡才是填槽
+            if (_selectedAction.HasValue && _primaryId != null && cardId != _primaryId)
+            {
+                ActionOption? selected = FindOption(_selectedAction.Value);
+                int slots = selected?.ContextSlotCount ?? 0;
+
+                if (slots > 0)
+                {
+                    if (_context.Contains(cardId))
+                    {
+                        _context.Remove(cardId);
+                        RefreshPanel();
+                        return;
+                    }
+
+                    if (_context.Count < slots)
+                    {
+                        _context.Add(cardId);
+                        RefreshPanel();
+                        return;
+                    }
+                }
+
+                // 槽满了 / 这个行动不要附加卡 → 直接改选这张
+                SelectPrimary(cardId);
+                return;
+            }
+
+            // 点同一张主卡 = 取消选中
+            if (_primaryId == cardId && _panel.IsVisible && !_selectedAction.HasValue)
+            {
+                ClearSelection();
+                return;
+            }
+
+            SelectPrimary(cardId);
+
+            // 点人物卡：把这个人物的立绘推出来（不播对白）
+            if (card.Definition.Category == CardCategory.Person && artCatalog != null)
+            {
+                Texture2D portrait = artCatalog.PortraitOf("char/" + cardId.ToLowerInvariant() + "_default");
+                if (portrait != null)
+                {
+                    _portraits.ShowSingle(portrait, leftSide: true);
+                }
+            }
+        }
+
+        private void SelectPrimary(string cardId)
+        {
+            _session.Inspect(cardId);
+            _primaryId = cardId;
+            _context.Clear();
+            _selectedAction = null;
+            _currentOptions.Clear();
+            _currentOptions.AddRange(_session.GetActions(cardId));
+
+            CardState card = _session.GetCard(cardId);
+            string title = card != null ? card.Definition.DisplayName : cardId;
+
+            _panel.Show(title, _currentOptions);
+            _panel.SetSlots(0, null, 0);
+            Highlight(cardId);
+
+            // 只有一个可用行动就直接替玩家选中，少一次点击
+            if (_currentOptions.Count == 1 && _currentOptions[0].IsAvailable)
+            {
+                OnActionSelected(_currentOptions[0].Action);
+            }
+        }
+
+        private void ClearSelection()
+        {
+            _primaryId = null;
+            _selectedAction = null;
+            _context.Clear();
+            _currentOptions.Clear();
+            Highlight(null);
+            if (_panel != null)
+            {
+                _panel.Hide();
+            }
+        }
+
+        private void OnActionSelected(ActionKind action)
+        {
+            _selectedAction = action;
+            _context.Clear();
+            _panel.SetActionSelected(action);
+            RefreshPanel();
+        }
+
+        private void RefreshPanel()
+        {
+            if (!_selectedAction.HasValue)
+            {
+                return;
+            }
+
+            ActionOption? option = FindOption(_selectedAction.Value);
+            if (option == null)
+            {
+                return;
+            }
+
+            ActionOption value = option.Value;
+            var names = new List<string>();
+            foreach (string id in _context)
+            {
+                CardState card = _session.GetCard(id);
+                names.Add(card != null ? card.Definition.DisplayName : id);
+            }
+
+            // 只显示"必须填的"和"已经填了的"槽，不给玩家看一排空框
+            int visibleSlots = Mathf.Max(value.MinContextSlotCount, _context.Count);
+            _panel.SetSlots(visibleSlots, names, value.MinContextSlotCount);
+
+            if (!value.IsAvailable)
+            {
+                _panel.SetHint("现在做不了这件事。");
+                _panel.SetConfirmEnabled(false);
+                return;
+            }
+
+            // 只要存在「不用附加卡」的配方，确认键就该能点
+            if (_context.Count < value.MinContextSlotCount)
+            {
+                int missing = value.MinContextSlotCount - _context.Count;
+                _panel.SetHint(missing == 1 ? "还需要一张牌。" : "还需要 " + missing + " 张牌。");
+                _panel.SetConfirmEnabled(false);
+                return;
+            }
+
+            _panel.SetHint(_context.Count > 0 ? "就这些。" : "");
+            _panel.SetConfirmEnabled(true);
+        }
+
+        private ActionOption? FindOption(ActionKind action)
+        {
+            foreach (ActionOption option in _currentOptions)
+            {
+                if (option.Action == action)
+                {
+                    return option;
+                }
+            }
+
+            return null;
+        }
+
+        private void OnConfirm()
+        {
+            if (!_selectedAction.HasValue || string.IsNullOrEmpty(_primaryId))
+            {
+                return;
+            }
+
+            ActionResult result = _session.Perform(_primaryId, _selectedAction.Value, _context);
+            if (result.Success)
+            {
+                // 被消耗的卡要从桌上消失（I00/I01/I02 这些文件夹）
+                foreach (string consumedId in result.ConsumedCardIds)
+                {
+                    RemoveView(consumedId);
+                }
+
+                _panel.Hide();
+                ClearSelection();
+
+                // 配方的即时对白（VN04/VN05 这种）随 ActionResult 返回，由这里播
+                if (result.ShowDialogueIds.Count > 0)
+                {
+                    QueueDialogues(result.ShowDialogueIds);
+                }
+            }
+            else
+            {
+                _panel.ShowMessage(result.Message);
+            }
+        }
+
+        private void OnCancel()
+        {
+            ClearSelection();
+        }
+
+        private void OnSlotClicked(int index)
+        {
+            if (index < 0 || index >= _context.Count)
+            {
+                return;
+            }
+
+            _context.RemoveAt(index);
+            RefreshPanel();
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 卡牌物体
+        // ────────────────────────────────────────────────────────────────
+
+        private void OnCardArrived(CardState card)
+        {
+            // 新卡先出现在牌堆，再一张张飞过去
+            CardView view = SpawnAt(card, DeckPoint());
+            if (view == null)
+            {
+                return;
+            }
+
+            _dealQueue.Enqueue(view);
+            if (!_dealing)
+            {
+                StartCoroutine(DealLoop());
+            }
+        }
+
+        private void OnCardsCleared()
+        {
+            _dealQueue.Clear();
+            _dealing = false;
+            StopAllCoroutines();
+
+            foreach (CardView view in _views.Values)
+            {
+                if (view != null)
+                {
+                    Destroy(view.gameObject);
+                }
+            }
+
+            _views.Clear();
+            _dealIndex = 0;
+            ClearSelection();
+        }
+
+        private void EnsureView(CardState card)
+        {
+            // 开局手牌摆在桌面中间，不飞
+            int index = _views.Count;
+            SpawnAt(card, new Vector3((index - 0.5f) * 0.34f, restHeight, 0f));
+        }
+
+        private CardView SpawnAt(CardState card, Vector3 position)
+        {
+            if (card == null)
+            {
+                return null;
+            }
+
+            if (_views.TryGetValue(card.Id, out CardView existing) && existing != null)
+            {
+                return existing;
+            }
+
+            CardView view = CardFactory.Create(
+                card.Definition, artCatalog, visualProfile,
+                cardRoot != null ? cardRoot : transform,
+                position, Quaternion.identity, card.IsFaceUp);
+
+            _views[card.Id] = view;
+
+            var interact = view.GetComponent<CardInteract>();
+            if (interact != null)
+            {
+                interact.ApplyConfig(hoverHeight, followSpeed, liftClearance, flipDuration);
+            }
+
+            return view;
+        }
+
+        private Vector3 DeckPoint()
+        {
+            return new Vector3(deckPosition.x, restHeight + 0.004f, deckPosition.y);
+        }
+
+        /// <summary>
+        /// 发牌位：都落在区域中心附近，每张错开一点叠成一摞。
+        /// Y 留出高度，恢复物理后自然落到桌面（不是瞬间贴桌）。
+        /// </summary>
+        private Vector3 DealSlot(int index)
+        {
+            int stack = index % 8;
+
+            // 错开量要大于卡厚的一截，否则物理落定后会被推正、看不出叠边
+            float gapX = (stack % 4) * 0.035f;
+            float gapZ = (stack / 4) * 0.028f;
+
+            return new Vector3(
+                playAreaCenter.x + dealStart.x + gapX,
+                restHeight + 0.05f + stack * 0.004f,
+                playAreaCenter.y + dealStart.y + gapZ);
+        }
+
+        private System.Collections.IEnumerator DealLoop()
+        {
+            _dealing = true;
+
+            while (_dealQueue.Count > 0)
+            {
+                CardView view = _dealQueue.Dequeue();
+                if (view == null || !_views.ContainsKey(view.CardId))
+                {
+                    continue;
+                }
+
+                // 严格按逻辑状态定朝向：逻辑背面朝上，视觉就背面朝上
+                CardState state = _session.GetCard(view.CardId);
+                if (state != null)
+                {
+                    view.transform.rotation = state.IsFaceUp
+                        ? Quaternion.identity
+                        : Quaternion.Euler(180f, 0f, 0f);
+                }
+
+                Vector3 target = DealSlot(_dealIndex++);
+                yield return FlyTo(view, target, dealFlyDuration);
+                yield return new WaitForSeconds(dealInterval);
+            }
+
+            _dealing = false;
+        }
+
+        private System.Collections.IEnumerator FlyTo(CardView view, Vector3 target, float duration)
+        {
+            var body = view.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+
+            Vector3 from = view.transform.position;
+            Quaternion fromRotation = view.transform.rotation;
+
+            float t = 0f;
+            while (t < 1f)
+            {
+                if (view == null)
+                {
+                    yield break;
+                }
+
+                t += Time.deltaTime / Mathf.Max(0.01f, duration);
+                float eased = Mathf.SmoothStep(0f, 1f, t);
+
+                Vector3 position = Vector3.Lerp(from, target, eased);
+                position.y += Mathf.Sin(eased * Mathf.PI) * 0.1f;
+
+                // 只动位置，不动朝向：卡片生成时是"背面朝上"就必须一直背面朝上
+                view.transform.SetPositionAndRotation(position, fromRotation);
+
+                yield return null;
+            }
+
+            if (view == null)
+            {
+                yield break;
+            }
+
+            view.transform.SetPositionAndRotation(target, fromRotation);
+
+            if (body != null)
+            {
+                body.isKinematic = false;
+                body.useGravity = true;
+                body.rotation = fromRotation;
+            }
+        }
+
+        /// <summary>
+        /// 把卡翻过来：先抬离桌面（翻到 90° 时卡边不会插进桌子），转 180°，再落回去。
+        /// CardView 会在 90° 这一刻自动换成正/反面。
+        /// </summary>
+        private System.Collections.IEnumerator FlipCardVisual(CardView view)
+        {
+            var body = view.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+
+            // 翻转动画期间关掉碰撞：卡抬起/落下会扫过旁边那张牌的位置，
+            // kinematic 刚体扫过去会把那张牌顶飞（表现为"另一张卡消失"）。
+            var cardCollider = view.GetComponent<Collider>();
+            if (cardCollider != null)
+            {
+                cardCollider.enabled = false;
+            }
+
+            Vector3 start = view.transform.position;
+            // 抬得高一点：翻到 90° 时卡边不会插进桌子，也不会扫到旁边压着的牌
+            Vector3 lifted = start + Vector3.up * 0.12f;
+            Quaternion fromRotation = view.transform.rotation;
+            Quaternion toRotation = fromRotation * Quaternion.Euler(180f, 0f, 0f);
+
+            const float liftTime = 0.08f;
+            const float flipTime = 0.22f;
+            const float dropTime = 0.08f;
+
+            float t = 0f;
+            while (t < 1f)
+            {
+                if (view == null) yield break;
+                t += Time.deltaTime / liftTime;
+                view.transform.position = Vector3.Lerp(start, lifted, Mathf.SmoothStep(0f, 1f, t));
+                yield return null;
+            }
+
+            t = 0f;
+            while (t < 1f)
+            {
+                if (view == null) yield break;
+                t += Time.deltaTime / flipTime;
+                view.transform.rotation = Quaternion.Slerp(
+                    fromRotation, toRotation, Mathf.SmoothStep(0f, 1f, t));
+                yield return null;
+            }
+
+            t = 0f;
+            while (t < 1f)
+            {
+                if (view == null) yield break;
+                t += Time.deltaTime / dropTime;
+                view.transform.position = Vector3.Lerp(lifted, start, Mathf.SmoothStep(0f, 1f, t));
+                yield return null;
+            }
+
+            if (view == null) yield break;
+
+            // 落回时取"所有重叠牌的顶面"作为落点：
+            // 只落到原位会和压在上面的牌体积重叠，恢复物理时上面那张会被顶飞（y 跑到几百米外）。
+            float groundY = start.y;
+
+            Collider[] overlap = Physics.OverlapBox(
+                new Vector3(start.x, 0.08f, start.z),
+                new Vector3(0.12f, 0.07f, 0.14f),
+                Quaternion.identity,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            foreach (Collider otherCollider in overlap)
+            {
+                if (otherCollider == null)
+                {
+                    continue;
+                }
+
+                var other = otherCollider.GetComponentInParent<CardView>();
+                if (other == null || other == view)
+                {
+                    continue;
+                }
+
+                groundY = Mathf.Max(groundY, otherCollider.bounds.max.y + 0.004f);
+            }
+
+            view.transform.SetPositionAndRotation(new Vector3(start.x, groundY, start.z), toRotation);
+            Physics.SyncTransforms();
+
+            if (cardCollider != null)
+            {
+                cardCollider.enabled = true;
+            }
+
+            if (body != null)
+            {
+                body.isKinematic = false;
+                body.useGravity = true;
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+        }
+
+        private void RemoveView(string cardId)
+        {
+            if (_views.TryGetValue(cardId, out CardView view) && view != null)
+            {
+                // 先隐藏再 Destroy：Destroy 要到帧末才生效，编辑器失焦时帧可能不推进
+                view.gameObject.SetActive(false);
+                Destroy(view.gameObject);
+            }
+
+            _views.Remove(cardId);
+        }
+
+        private void Highlight(string cardId)
+        {
+            foreach (KeyValuePair<string, CardView> pair in _views)
+            {
+                if (pair.Value == null)
+                {
+                    continue;
+                }
+
+                pair.Value.transform.localScale =
+                    pair.Key == cardId ? Vector3.one * 1.06f : Vector3.one;
+            }
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 事件转发（剧情/报纸/场景先做占位，后面接 UI）
+        // ────────────────────────────────────────────────────────────────
+
+        private void OnDialogueRequested(string dialogueId)
+        {
+            QueueDialogues(new[] { dialogueId });
+        }
+
+        private readonly Queue<string> _dialogueQueue = new Queue<string>();
+
+        /// <summary>把要播的剧情段排进队列，一段放完自动接下一段。</summary>
+        private void QueueDialogues(IEnumerable<string> dialogueIds)
+        {
+            foreach (string id in dialogueIds)
+            {
+                if (!string.IsNullOrEmpty(id))
+                {
+                    _dialogueQueue.Enqueue(id);
+                }
+            }
+
+            if (_dialogue != null && !_dialogue.IsPlaying)
+            {
+                PlayNextDialogue();
+            }
+        }
+
+        private void PlayNextDialogue()
+        {
+            if (_dialogue == null)
+            {
+                return;
+            }
+
+            while (_dialogueQueue.Count > 0)
+            {
+                string id = _dialogueQueue.Dequeue();
+                DialogueScript script = _session.Bundle.FindDialogue(id);
+                if (script == null)
+                {
+                    Debug.LogWarning("[剧情] 找不到剧情段：" + id);
+                    continue;
+                }
+
+                _panel?.Hide();
+                ClearSelection();
+                SetCardsInteractable(false);
+                _dialogue.Play(script);
+                return;
+            }
+
+            // 队列空了：桌面恢复可操作
+            SetCardsInteractable(true);
+        }
+
+        private bool _cardsLocked;
+
+        /// <summary>桌面上有前景界面时锁住卡牌（只在状态切换时遍历一次）。</summary>
+        private void SetCardsLocked(bool locked)
+        {
+            if (_cardsLocked == locked)
+            {
+                return;
+            }
+
+            _cardsLocked = locked;
+            SetCardsInteractable(!locked);
+        }
+
+        /// <summary>剧情播放时把桌面卡牌的拖拽关掉，播完再打开。</summary>
+        private void SetCardsInteractable(bool value)
+        {
+            foreach (CardView view in _views.Values)
+            {
+                if (view == null)
+                {
+                    continue;
+                }
+
+                var interact = view.GetComponent<CardInteract>();
+                if (interact != null)
+                {
+                    interact.enabled = value;
+                }
+            }
+        }
+
+        private void OnNewspaper(string newspaperId)
+        {
+            Debug.Log("[报纸] " + newspaperId);
+        }
+
+        private void OnSceneChanged(string sceneId)
+        {
+            Debug.Log("[场景] 切换到 " + sceneId);
+        }
+    }
+}

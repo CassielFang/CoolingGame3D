@@ -1,0 +1,105 @@
+{
+  "StartNodeId": "ST1",
+  "Nodes": [
+    {
+      "Id": "ST1",
+      "Kind": "Stage",
+      "DisplayName": "第一阶段：两起命案",
+      "EnterGates": [],
+      "SwitchToSceneId": "S00",
+      "ClearCards": false,
+      "GrantCardIds": [
+        "I00"
+      ],
+      "AddQuestionPageIds": [],
+      "RemoveQuestionPageIds": [],
+      "SetFlags": [],
+      "EnterDialogueId": null,
+      "EnterNewspaperId": null,
+      "CompletedGate": {
+        "Kind": "QuestionPageCompleted",
+        "TargetId": "Q03",
+        "Count": 1
+      },
+      "CompletedDialogueId": "VN01",
+      "CompletedNewspaperId": null,
+      "NextNodeId": "ST2"
+    },
+    {
+      "Id": "ST2",
+      "Kind": "Stage",
+      "DisplayName": "第二阶段：锁定画师",
+      "EnterGates": [],
+      "SwitchToSceneId": "S04",
+      "ClearCards": true,
+      "GrantCardIds": [
+        "MP01",
+        "MP02",
+        "I10",
+        "S04"
+      ],
+      "AddQuestionPageIds": [
+        "Q04"
+      ],
+      "RemoveQuestionPageIds": [],
+      "SetFlags": [],
+      "EnterDialogueId": null,
+      "EnterNewspaperId": null,
+      "CompletedGate": {
+        "Kind": "QuestionPageCompleted",
+        "TargetId": "Q04",
+        "Count": 1
+      },
+      "CompletedDialogueId": "VN02",
+      "CompletedNewspaperId": "N03",
+      "NextNodeId": "ST3"
+    },
+    {
+      "Id": "ST3",
+      "Kind": "Stage",
+      "DisplayName": "第三阶段：警局结案",
+      "EnterGates": [],
+      "SwitchToSceneId": "S00",
+      "ClearCards": false,
+      "GrantCardIds": [
+        "I00",
+        "P08"
+      ],
+      "AddQuestionPageIds": [
+        "Q05"
+      ],
+      "RemoveQuestionPageIds": [
+        "Q04"
+      ],
+      "SetFlags": [],
+      "EnterDialogueId": null,
+      "EnterNewspaperId": null,
+      "CompletedGate": {
+        "Kind": "QuestionPageCompleted",
+        "TargetId": "Q05",
+        "Count": 1
+      },
+      "CompletedDialogueId": null,
+      "CompletedNewspaperId": null,
+      "NextNodeId": "ST4"
+    },
+    {
+      "Id": "ST4",
+      "Kind": "Ending",
+      "DisplayName": "结案",
+      "EnterGates": [],
+      "SwitchToSceneId": null,
+      "ClearCards": false,
+      "GrantCardIds": [],
+      "AddQuestionPageIds": [],
+      "RemoveQuestionPageIds": [],
+      "SetFlags": [],
+      "EnterDialogueId": "VN26",
+      "EnterNewspaperId": null,
+      "CompletedGate": null,
+      "CompletedDialogueId": null,
+      "CompletedNewspaperId": null,
+      "NextNodeId": null
+    }
+  ]
+}

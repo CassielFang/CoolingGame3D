@@ -1,0 +1,21 @@
+# 《迷城双探》剧情逻辑编辑器 / 内容导入工具的运行环境
+#
+# 创建：conda env create -f Tools/logic-editor/environment.yml
+# 更新：conda env update -f Tools/logic-editor/environment.yml --prune
+#
+# 约定：conda 只负责提供隔离的 python 解释器，第三方依赖全部走 pip。
+# 原因：conda 的 pyqt 包与 pip 的 PyQt6 容易互相覆盖。
+name: cooling-tools
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - pyqt6>=6.11
+      - pydantic>=2.12
+      - openpyxl>=3.1
+      - networkx>=3.5
+      - pillow>=10
+      - pytest>=8
+      - pyright>=1.1

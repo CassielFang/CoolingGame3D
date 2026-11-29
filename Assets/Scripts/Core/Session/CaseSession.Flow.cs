@@ -1,0 +1,254 @@
+using System.Collections.Generic;
+
+namespace CoolingGame.Core
+{
+    /// <summary>流程节点与门控。</summary>
+    public sealed partial class CaseSession
+    {
+        // ────────────────────────────────────────────────────────────────
+        // 门控（纯查询，绝不改状态）
+        // ────────────────────────────────────────────────────────────────
+
+        public bool GateHolds(Gate gate)
+        {
+            if (gate == null)
+            {
+                return true;
+            }
+
+            switch (gate.Kind)
+            {
+                case GateKind.QuestionPageCompleted:
+                {
+                    QuestionPageModel page = QuestionBook.Find(gate.TargetId);
+                    return page != null && page.IsFilled;
+                }
+
+                case GateKind.FlagSet:
+                    return !string.IsNullOrEmpty(gate.TargetId) && _flags.Contains(gate.TargetId);
+
+                case GateKind.ClueRecorded:
+                    return Notebook.Contains(gate.TargetId);
+
+                case GateKind.CardOnDesk:
+                {
+                    CardState card = GetCard(gate.TargetId);
+                    return card != null && card.Zone != CardZone.Consumed;
+                }
+
+                case GateKind.CardInspected:
+                    return !string.IsNullOrEmpty(gate.TargetId) && _inspectedCardIds.Contains(gate.TargetId);
+
+                case GateKind.SceneIs:
+                    return !string.IsNullOrEmpty(gate.TargetId) && gate.TargetId == _currentSceneId;
+
+                case GateKind.SceneEntered:
+                    return !string.IsNullOrEmpty(gate.TargetId) && _enteredSceneIds.Contains(gate.TargetId);
+
+                case GateKind.ClueCount:
+                    return Notebook.Count >= System.Math.Max(1, gate.Count);
+
+                default:
+                    return false;
+            }
+        }
+
+        public bool AllGatesHold(IReadOnlyList<Gate> gates)
+        {
+            if (gates == null)
+            {
+                return true;
+            }
+
+            foreach (Gate gate in gates)
+            {
+                if (!GateHolds(gate))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 进入节点
+        // ────────────────────────────────────────────────────────────────
+
+        private bool EnterNode(FlowNodeData node)
+        {
+            if (node == null)
+            {
+                return false;
+            }
+
+            if (_enteredNodeIds.Contains(node.Id))
+            {
+                AddWarning("流程节点重复进入被忽略：" + node.Id);
+                return false;
+            }
+
+            if (_enteringNode)
+            {
+                return false;
+            }
+
+            _enteringNode = true;
+            try
+            {
+                _enteredNodeIds.Add(node.Id);
+                _currentNodeId = node.Id;
+
+                // 1. 清桌面
+                if (node.ClearCards)
+                {
+                    ClearCards();
+                }
+
+                // 2. 切场景
+                ApplyScene(node.SwitchToSceneId, null);
+
+                // 3. 移除页（先删后加）
+                foreach (string pageId in node.RemoveQuestionPageIds ?? new List<string>())
+                {
+                    if (!QuestionBook.Remove(pageId))
+                    {
+                        AddWarning("要移除的问题页不在场：" + pageId);
+                    }
+                }
+
+                // 4. 加页 + 自动填充
+                foreach (string pageId in node.AddQuestionPageIds ?? new List<string>())
+                {
+                    AddQuestionPage(pageId);
+                }
+
+                // 5. 发牌（正面朝上）
+                foreach (string cardId in node.GrantCardIds ?? new List<string>())
+                {
+                    CardState state = AddCard(cardId, CardZone.Board, isFaceUp: true);
+                    if (state == null)
+                    {
+                        continue;
+                    }
+
+                    RecordCardClue(state);
+                    CardArrived?.Invoke(state);
+                }
+
+                // 6. flag
+                ApplyFlags(node.SetFlags, null);
+
+                // 7. 进入剧情
+                if (!string.IsNullOrEmpty(node.EnterDialogueId))
+                {
+                    DialogueRequested?.Invoke(node.EnterDialogueId);
+                }
+
+                // 8. 进入报纸
+                TriggerNewspaper(node.EnterNewspaperId);
+
+                // 9. 终局
+                if (node.Kind == FlowNodeKind.Ending)
+                {
+                    _ended = true;
+                }
+
+                // 10. 通知表现层
+                FlowNodeEntered?.Invoke(node);
+
+                // 11. 让本轮新增 / 自动填充的页也能立刻判定（不重复推进流程）
+                RunAfterMutation();
+            }
+            finally
+            {
+                _enteringNode = false;
+            }
+
+            return true;
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 推进
+        // ────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 门控满足就进入下一个节点，可能连锁进多个。幂等 + 重入保护 + 步数上限。
+        /// </summary>
+        public void EvaluateFlow()
+        {
+            if (_evaluatingFlow)
+            {
+                return;
+            }
+
+            _evaluatingFlow = true;
+            try
+            {
+                int step = 0;
+                while (step < MaxFlowSteps)
+                {
+                    step++;
+
+                    FlowNodeData node = _bundle.FindFlowNode(_currentNodeId);
+                    if (node == null)
+                    {
+                        break;
+                    }
+
+                    Gate gate = node.CompletedGate;
+                    if (gate == null || !GateHolds(gate))
+                    {
+                        break;
+                    }
+
+                    // 条件满足：先播「离开前」的演出，再看下一节点能不能进
+                    if (string.IsNullOrEmpty(node.NextNodeId))
+                    {
+                        TriggerNewspaper(node.CompletedNewspaperId);
+                        if (!string.IsNullOrEmpty(node.CompletedDialogueId))
+                        {
+                            DialogueRequested?.Invoke(node.CompletedDialogueId);
+                        }
+
+                        if (node.Kind != FlowNodeKind.Ending)
+                        {
+                            AddWarning("节点 " + node.Id + " 没有 NextNodeId，被当作终局");
+                        }
+
+                        break;
+                    }
+
+                    FlowNodeData next = _bundle.FindFlowNode(node.NextNodeId);
+                    if (next == null)
+                    {
+                        AddWarning("NextNodeId 指向不存在的节点：" + node.NextNodeId);
+                        break;
+                    }
+
+                    if (!AllGatesHold(next.EnterGates))
+                    {
+                        break;
+                    }
+
+                    TriggerNewspaper(node.CompletedNewspaperId);
+                    if (!string.IsNullOrEmpty(node.CompletedDialogueId))
+                    {
+                        DialogueRequested?.Invoke(node.CompletedDialogueId);
+                    }
+
+                    EnterNode(next);
+                }
+
+                if (step >= MaxFlowSteps)
+                {
+                    AddWarning("流程推进超过上限，疑似环");
+                }
+            }
+            finally
+            {
+                _evaluatingFlow = false;
+            }
+        }
+    }
+}
