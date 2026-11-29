@@ -33,9 +33,9 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private float slotFontSize = 20f;
         [SerializeField] private Vector2 clueEntrySize = new Vector2(560f, 52f);
         [SerializeField] private Vector2 slotEntrySize = new Vector2(520f, 64f);
-        [SerializeField] private Color ink = new Color(0.12f, 0.1f, 0.08f, 1f);
-        [SerializeField] private Color inkDim = new Color(0.42f, 0.39f, 0.35f, 1f);
-        [SerializeField] private Color selectedInk = new Color(0.55f, 0.32f, 0.05f, 1f);
+        [SerializeField] private Color ink = new Color(0f, 0f, 0f, 1f);
+        [SerializeField] private Color inkDim = new Color(0f, 0f, 0f, 1f);
+        [SerializeField] private Color selectedInk = new Color(0.45f, 0.08f, 0.03f, 1f);
         [SerializeField] private Color selectedTint = new Color(0.72f, 0.58f, 0.28f, 0.35f);
 
         private CaseSession _session;

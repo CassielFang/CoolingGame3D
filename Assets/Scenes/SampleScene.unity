@@ -653,6 +653,54 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: -70
       objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: ink.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: ink.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: ink.r
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: inkDim.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: inkDim.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: inkDim.r
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: selectedInk.b
+      value: 0.03
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: selectedInk.g
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: selectedInk.r
+      value: 0.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794163759628519788, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_fontColor.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794163759628519788, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_fontColor.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1794163759628519788, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_fontColor.r
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1794163759628519788, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
@@ -800,6 +848,18 @@ PrefabInstance:
     - target: {fileID: 5757700599563961383, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_Name
       value: NotebookUI
+      objectReference: {fileID: 0}
+    - target: {fileID: 5780771805540154476, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_fontColor.b
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5780771805540154476, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_fontColor.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5780771805540154476, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_fontColor.r
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5780771805540154476, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_fontColor32.rgba
