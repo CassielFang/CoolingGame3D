@@ -962,6 +962,14 @@ PrefabInstance:
       propertyPath: selectedInk.r
       value: 0.45
       objectReference: {fileID: 0}
+    - target: {fileID: 1598544656275590351, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 1500
+      objectReference: {fileID: 0}
+    - target: {fileID: 1598544656275590351, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 1003
+      objectReference: {fileID: 0}
     - target: {fileID: 1794163759628519788, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_fontColor.b
       value: 0
@@ -1878,6 +1886,14 @@ PrefabInstance:
     - target: {fileID: 657438078369379787, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 2724067067098310306, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 1400
+      objectReference: {fileID: 0}
+    - target: {fileID: 2724067067098310306, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 936.99
       objectReference: {fileID: 0}
     - target: {fileID: 3726600396341676310, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
       propertyPath: m_Pivot.x
