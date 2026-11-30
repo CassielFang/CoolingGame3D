@@ -284,6 +284,13 @@ namespace CoolingGame.Core
             }
 
             page.AutoFill(id => _bundle.FindCard(id) != null);
+
+            // 新页的线索前置必须立刻算一次。
+            // 否则 RequiredCluesMet 还是构造时的默认 true，
+            // 而「进度页」（没有格子，只靠线索门槛，比如 Q04）的 IsFilled 只看这个标志，
+            // 会导致一进阶段就被判定完成、整个 ST2 被跳过。
+            SyncClueRequirements();
+
             return !existed;
         }
     }

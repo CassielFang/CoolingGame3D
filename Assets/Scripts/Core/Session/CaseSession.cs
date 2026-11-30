@@ -29,6 +29,9 @@ namespace CoolingGame.Core
         private readonly HashSet<string> _enteredNodeIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _enteredSceneIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _inspectedCardIds = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>已经执行过的配方：同分时优先选没执行过的。</summary>
+        private readonly HashSet<string> _executedRecipeIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _shownNewspaperIds = new HashSet<string>(StringComparer.Ordinal);
 
         private string _currentNodeId;
@@ -408,6 +411,8 @@ namespace CoolingGame.Core
                 TimeCost = cost,
             };
 
+            _executedRecipeIds.Add(best.Id);
+
             if (best.ShowDialogueIds != null)
             {
                 result.ShowDialogueIds.AddRange(best.ShowDialogueIds);
@@ -608,6 +613,15 @@ namespace CoolingGame.Core
                 }
 
                 int score = recipe.Specificity;
+
+                // 同样匹配的配方里，优先选还没执行过的。
+                // 否则「交谈 P02」这类同一张卡的多条配方会永远选第一条（R020），
+                // 后面的 R028（产出 I13）永远轮不到，ST2 就卡死了。
+                if (!_executedRecipeIds.Contains(recipe.Id))
+                {
+                    score += 100;
+                }
+
                 if (best == null || score > bestScore)
                 {
                     best = recipe;

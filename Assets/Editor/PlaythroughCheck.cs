@@ -30,11 +30,11 @@ namespace CoolingGame.Editor
             {
                 steps++;
 
-                // 新发的卡是背面朝上的，玩家会先翻开再操作，这里跟着翻一下
-                CardState card = session.GetCard(cardId);
-                if (card != null && !card.IsFaceUp && card.Zone != CardZone.Consumed)
+                // 新发的卡是背面朝上的，玩家会先翻开再操作，这里跟着翻一下（主卡和附加卡都要）
+                RevealIfNeeded(cardId);
+                for (int i = 0; i < context.Length; i++)
                 {
-                    session.Reveal(cardId);
+                    RevealIfNeeded(context[i]);
                 }
 
                 ActionResult result = context.Length == 0
@@ -55,6 +55,15 @@ namespace CoolingGame.Editor
             void Reveal(string cardId)
             {
                 session.Reveal(cardId);
+            }
+
+            void RevealIfNeeded(string cardId)
+            {
+                CardState card = session.GetCard(cardId);
+                if (card != null && !card.IsFaceUp && card.Zone != CardZone.Consumed)
+                {
+                    session.Reveal(cardId);
+                }
             }
 
             log.AppendLine("== ST1 ==");
@@ -104,14 +113,34 @@ namespace CoolingGame.Editor
             log.AppendLine("node=" + session.CurrentNodeId + " scene=" + session.CurrentSceneId);
             DumpTable(session, log);
 
-            log.AppendLine("== ST2/ST3 ==");
+            log.AppendLine("== ST2 ==");
             log.AppendLine("node=" + session.CurrentNodeId + " scene=" + session.CurrentSceneId);
 
-            // ST2 可能因为 Q04 的线索门槛已经满足而直接跳过，这里按当前阶段继续
+            if (session.CurrentNodeId == "ST2")
+            {
+                // 按配方数据：莫里森做开门和基本问话，雪莉做带附加卡的深入问话
+                Step("S04", ActionKind.Go);                 // R016 前往教堂 -> P01/P02/S00
+                Step("P01", ActionKind.Talk);               // R018 -> I11 + C23/C24
+                Step("P02", ActionKind.Talk);               // R020 -> C26/C27/C28
+                Step("P02", ActionKind.Talk);               // R028 -> I13
+
+                session.SetDetective("MP02");
+
+                Step("P01", ActionKind.Talk, "I10");        // R019 -> C25
+                Step("P02", ActionKind.Talk, "I10");        // R021 -> C29
+                Step("P02", ActionKind.Talk, "I11");        // R022 -> C30
+
+                log.AppendLine("after ST2 steps: node=" + session.CurrentNodeId);
+            }
+
+            log.AppendLine("== ST3 ==");
+            log.AppendLine("node=" + session.CurrentNodeId + " scene=" + session.CurrentSceneId);
+
             if (session.CurrentNodeId == "ST3")
             {
                 Step("P08", ActionKind.Talk);
                 Step("I00", ActionKind.Investigate, "I11");
+
                 session.PlaceClueAnswer("Q05", "culprit", "C23");
                 session.PlaceClueAnswer("Q05", "weapon", "C28");
                 session.PlaceClueAnswer("Q05", "evidence", "C34");
