@@ -7,12 +7,7 @@
   "StartSceneId": "S00",
   "StartingDetectiveId": "MP01",
   "StartingCardIds": [
-    "I00",
-    "S00",
-    "S01",
-    "S02",
-    "S03",
-    "S04"
+    "I00"
   ],
   "FinalQuestionPageId": "Q05",
   "OpeningDialogueId": null,
