@@ -1231,6 +1231,25 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+--- !u!1 &599123182 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1378320339881478842, guid: dcb0ae11f8fab7b4a9c95fe11ede48ca, type: 3}
+  m_PrefabInstance: {fileID: 1756658807}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &599123186
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 599123182}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
+  m_AspectMode: 2
+  m_AspectRatio: 0.9375
 --- !u!224 &806847632 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 4313042853440933771, guid: 1d83ea2c1e9509749bb2d23ce4dc2590, type: 3}
@@ -1996,6 +2015,25 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
+--- !u!1 &1622499579 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6217828711973811264, guid: dcb0ae11f8fab7b4a9c95fe11ede48ca, type: 3}
+  m_PrefabInstance: {fileID: 1756658807}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1622499583
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1622499579}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
+  m_AspectMode: 2
+  m_AspectRatio: 0.9375
 --- !u!1 &1625613614
 GameObject:
   m_ObjectHideFlags: 0
@@ -2171,7 +2209,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6217828711973811264, guid: dcb0ae11f8fab7b4a9c95fe11ede48ca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1622499583}
+    - targetCorrespondingSourceObject: {fileID: 1378320339881478842, guid: dcb0ae11f8fab7b4a9c95fe11ede48ca, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 599123186}
   m_SourcePrefab: {fileID: 100100000, guid: dcb0ae11f8fab7b4a9c95fe11ede48ca, type: 3}
 --- !u!1 &1962832932
 GameObject:

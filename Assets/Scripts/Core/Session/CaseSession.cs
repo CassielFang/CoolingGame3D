@@ -806,6 +806,12 @@ namespace CoolingGame.Core
                     continue;
                 }
 
+                // 地点卡不参与收起：它本身就是"去哪儿"的按钮，得跟着玩家走
+                if (card.Definition.Category == CardCategory.Location)
+                {
+                    continue;
+                }
+
                 if (home)
                 {
                     if (card.IsParked)

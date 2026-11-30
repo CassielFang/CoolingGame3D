@@ -115,7 +115,11 @@ namespace CoolingGame.Runtime.UI
             // 单行动时：左上角保留卡名，中间放一个大字行动
             bool singleOption = options.Count == 1;
             if (title != null) title.gameObject.SetActive(true);
-            if (hint != null) hint.gameObject.SetActive(false);
+            if (hint != null)
+            {
+                hint.text = "";
+                hint.gameObject.SetActive(false);
+            }
             if (slotRow != null) slotRow.gameObject.SetActive(!singleOption);
 
             // 按钮行铺满整张小卡，方便把大字放在正中

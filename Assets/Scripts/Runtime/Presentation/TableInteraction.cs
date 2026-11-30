@@ -255,6 +255,9 @@ namespace CoolingGame.Runtime.Presentation
                 {
                     EnsureView(card);
                 }
+
+                // 按当前地点摆好地点卡（警局里不该出现"前往警察局"）
+                RefreshCardVisibility();
             }
             catch (Exception exception)
             {
@@ -1301,6 +1304,8 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            bool atHome = _session.CurrentSceneId == CoolingGame.Core.CaseSession.HomeSceneId;
+
             foreach (KeyValuePair<string, CardView> pair in _views)
             {
                 CardView view = pair.Value;
@@ -1310,8 +1315,23 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 CardState card = _session.GetCard(pair.Key);
-                bool visible = card != null && card.Zone != CoolingGame.Core.CardZone.Consumed;
-                view.gameObject.SetActive(visible);
+                if (card == null)
+                {
+                    view.gameObject.SetActive(false);
+                    continue;
+                }
+
+                // 地点卡：在警局显示"去别处"的卡，到了别处只显示"回警局"的卡
+                if (card.Definition.Category == CoolingGame.Core.CardCategory.Location)
+                {
+                    bool show = atHome
+                        ? card.Id != CoolingGame.Core.CaseSession.HomeSceneId
+                        : card.Id == CoolingGame.Core.CaseSession.HomeSceneId;
+                    view.gameObject.SetActive(show);
+                    continue;
+                }
+
+                view.gameObject.SetActive(card.Zone != CoolingGame.Core.CardZone.Consumed);
             }
         }
     }
