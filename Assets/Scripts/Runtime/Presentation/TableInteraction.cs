@@ -187,6 +187,16 @@ namespace CoolingGame.Runtime.Presentation
             try
             {
                 Debug.Log("[桌面] Initialize 开始");
+
+                // 清掉场景里可能残留的卡牌视图（编辑器里调试时留下的空卡）
+                if (cardRoot != null)
+                {
+                    for (int i = cardRoot.childCount - 1; i >= 0; i--)
+                    {
+                        Destroy(cardRoot.GetChild(i).gameObject);
+                    }
+                }
+
                 CaseBundle bundle = CaseContent.Load();
                 Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
                 _session = new CaseSession(bundle);
@@ -1276,8 +1286,33 @@ namespace CoolingGame.Runtime.Presentation
                 _notebook.Close();
             }
 
-            // 只换环境（桌面贴图、灯光、背景），卡牌保持玩家摆好的位置不动
+            // 只换环境（桌面贴图、灯光、背景），卡牌位置不动
             _environment?.ApplyById(sceneId);
+
+            // 但"留在警局"的牌要跟着收起/放回
+            RefreshCardVisibility();
+        }
+
+        /// <summary>让视图跟上卡牌状态：被收起的牌隐藏，回到警局再显示。</summary>
+        private void RefreshCardVisibility()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<string, CardView> pair in _views)
+            {
+                CardView view = pair.Value;
+                if (view == null)
+                {
+                    continue;
+                }
+
+                CardState card = _session.GetCard(pair.Key);
+                bool visible = card != null && card.Zone != CoolingGame.Core.CardZone.Consumed;
+                view.gameObject.SetActive(visible);
+            }
         }
     }
 }

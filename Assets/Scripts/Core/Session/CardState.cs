@@ -34,6 +34,12 @@ namespace CoolingGame.Core
         /// <summary>「新卡」标记：刚到手、还没翻开的才亮。</summary>
         public bool IsNew { get; internal set; }
 
+        /// <summary>
+        /// 临时收起：切到别的地点时，非跨场景卡会暂时离开桌面，
+        /// 回到警局再放回来。和「被配方消耗」不是一回事。
+        /// </summary>
+        public bool IsParked { get; internal set; }
+
         /// <summary>能被拖 / 能被点 / 能当附加卡：正面朝上且未被消耗。</summary>
         public bool IsUsable => IsFaceUp && Zone != CardZone.Consumed;
 

@@ -16,6 +16,9 @@ namespace CoolingGame.Core
     {
         public const int MaxFlowSteps = 64;
 
+        /// <summary>警察局：非跨场景的牌只在这里出现。</summary>
+        public const string HomeSceneId = "S00";
+
         private readonly CaseBundle _bundle;
 
         private readonly Dictionary<string, CardState> _cards = new Dictionary<string, CardState>(StringComparer.Ordinal);
@@ -780,12 +783,44 @@ namespace CoolingGame.Core
             _currentSceneId = sceneId;
             _enteredSceneIds.Add(sceneId);
 
+            // 案卷留在警局：切去别的地点时，非跨场景的牌先收起；
+            // 回到 S00（警察局）再原样放回桌面。
+            ParkOrRestoreCards(sceneId);
+
             if (result != null)
             {
                 result.SceneId = sceneId;
             }
 
             SceneChanged?.Invoke(sceneId);
+        }
+
+        private void ParkOrRestoreCards(string sceneId)
+        {
+            bool home = sceneId == HomeSceneId;
+
+            foreach (CardState card in _cards.Values)
+            {
+                if (card.Definition.CrossScene)
+                {
+                    continue;
+                }
+
+                if (home)
+                {
+                    if (card.IsParked)
+                    {
+                        card.IsParked = false;
+                        card.Zone = CardZone.Board;
+                    }
+                }
+                else if (card.Zone == CardZone.Board || card.Zone == CardZone.Hand)
+                {
+                    // 桌面上的牌、手里还没摆出来的牌，都算"留在警局"
+                    card.IsParked = true;
+                    card.Zone = CardZone.Consumed;
+                }
+            }
         }
 
         private void TriggerNewspaper(string newspaperId)
