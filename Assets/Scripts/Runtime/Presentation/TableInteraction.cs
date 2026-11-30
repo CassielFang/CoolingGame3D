@@ -660,12 +660,6 @@ namespace CoolingGame.Runtime.Presentation
             _panel.Show(title, _currentOptions);
             _panel.SetSlots(0, null, 0);
             Highlight(cardId);
-
-            // 只有一个可用行动就直接替玩家选中，少一次点击
-            if (_currentOptions.Count == 1 && _currentOptions[0].IsAvailable)
-            {
-                OnActionSelected(_currentOptions[0].Action);
-            }
         }
 
         private void ClearSelection(bool keepTalkView = false)
@@ -703,7 +697,9 @@ namespace CoolingGame.Runtime.Presentation
                 EndTalk();
             }
 
-            RefreshPanel();
+            // 点行动方片就是确认。配方里的附加槽可以先空着执行，
+            // 真缺卡时 Perform 会返回原因（面板底部的提示会告诉玩家去点哪张牌）
+            OnConfirm();
         }
 
         private void RefreshPanel()
@@ -1136,17 +1132,27 @@ namespace CoolingGame.Runtime.Presentation
             _views.Remove(cardId);
         }
 
+        /// <summary>被点中的卡：放大一点 + 抬离桌面，和"捏起来"的卡区分开。</summary>
         private void Highlight(string cardId)
         {
             foreach (KeyValuePair<string, CardView> pair in _views)
             {
-                if (pair.Value == null)
+                CardView view = pair.Value;
+                if (view == null)
                 {
                     continue;
                 }
 
-                pair.Value.transform.localScale =
-                    pair.Key == cardId ? Vector3.one * 1.06f : Vector3.one;
+                bool on = pair.Key == cardId;
+                view.transform.localScale = on ? Vector3.one * 1.08f : Vector3.one;
+
+                var body = view.GetComponent<Rigidbody>();
+                if (body != null && !body.isKinematic)
+                {
+                    Vector3 position = view.transform.position;
+                    position.y = on ? restHeight + 0.018f : restHeight;
+                    view.transform.position = position;
+                }
             }
         }
 
@@ -1265,6 +1271,12 @@ namespace CoolingGame.Runtime.Presentation
         private void OnSceneChanged(string sceneId)
         {
             Debug.Log("[场景] 切换到 " + sceneId);
+
+            // 阶段结束时（切场景）玩家可能还开着笔记本，自动合上
+            if (_notebook != null && _notebook.IsOpen)
+            {
+                _notebook.Close();
+            }
 
             // 只换环境（桌面贴图、灯光、背景），卡牌保持玩家摆好的位置不动
             _environment?.ApplyById(sceneId);

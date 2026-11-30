@@ -54,12 +54,13 @@ namespace CoolingGame.Runtime.UI
         {
             if (confirm != null)
             {
-                confirm.onClick.AddListener(() => ConfirmClicked?.Invoke());
+                // 不需要确认按钮了：点行动方片就是确认，点方片外就是取消
+                confirm.gameObject.SetActive(false);
             }
 
             if (cancel != null)
             {
-                cancel.onClick.AddListener(() => CancelClicked?.Invoke());
+                cancel.gameObject.SetActive(false);
             }
 
             // 编辑模式保持可见（方便在 Scene 里调），运行时才收起
@@ -98,6 +99,15 @@ namespace CoolingGame.Runtime.UI
                     actionButtonSize, new Vector2(i * actionSpacing, 0f),
                     labelColor: option.IsAvailable ? actionNormal : actionDim,
                     bold: true);
+
+                // 行动做成桌面上的小纸片，而不是一行纯文字
+                Image buttonBackground = button.GetComponent<Image>();
+                if (buttonBackground != null)
+                {
+                    buttonBackground.color = option.IsAvailable
+                        ? new Color(0.80f, 0.75f, 0.66f, 0.96f)
+                        : new Color(0.42f, 0.40f, 0.36f, 0.55f);
+                }
 
                 ActionKind kind = option.Action;
                 button.onClick.AddListener(() => OnActionClicked(kind));

@@ -172,81 +172,13 @@ public class CardInteract : MonoBehaviour
 
         _dragging = true;
 
-        // 收集整摞：从自己出发，广度优先地把"压在上面的牌"一路找下去。
-        // 必须做传递闭包——三张牌阶梯式叠放时，最上面那张可能只和最下面那张
-        // 间接相连（A 压 B，B 压 C，但 A 和 C 在水平方向不重叠），
-        // 只查一层就会漏掉 C。
+        // 只拿点中的这一张。以前会把"压在上面的牌"整摞带走，
+        // 牌一多就会连带一堆不想动的牌，很难整理。
         _stack.Clear();
         _stack.Add((this, Vector3.zero));
 
-        var others = FindObjectsByType<CardInteract>(FindObjectsInactive.Exclude);
-        var visited = new HashSet<CardInteract> { this };
-        var frontier = new Queue<CardInteract>();
-        frontier.Enqueue(this);
-
-        while (frontier.Count > 0)
-        {
-            CardInteract current = frontier.Dequeue();
-            Collider currentCol = current.Col;
-            if (currentCol == null)
-            {
-                continue;
-            }
-
-            Bounds curBounds = currentCol.bounds;
-
-            foreach (CardInteract other in others)
-            {
-                if (visited.Contains(other))
-                {
-                    continue;
-                }
-
-                Collider otherCol = other.Col;
-                if (otherCol == null)
-                {
-                    continue;
-                }
-
-                Bounds theirs = otherCol.bounds;
-
-                // 包围盒相交就算叠在一起（原始判定）
-                bool overlapXZ =
-                    curBounds.min.x < theirs.max.x && curBounds.max.x > theirs.min.x &&
-                    curBounds.min.z < theirs.max.z && curBounds.max.z > theirs.min.z;
-                if (!overlapXZ)
-                {
-                    continue;
-                }
-
-                // 只收"压在当前这张上面"的。
-                // 卡牌是往上叠的：拿起一张时，压在它上面的会跟着一起走，
-                // 压在它下面的绝不带走。
-                // 容差放宽到 4mm：两张牌贴得很近（只差几毫米）时，
-                // 严格的 1e-4 会漏掉上面那张，剩下的牌就被物理挤开、出现穿模。
-                if (theirs.center.y <= curBounds.center.y + 0.004f)
-                {
-                    continue;
-                }
-
-                visited.Add(other);
-                _stack.Add((other, Vector3.zero));
-                frontier.Enqueue(other);
-            }
-        }
-
-        // 由低到高排序，方便按顺序落回
-        _stack.Sort((a, b) =>
-            a.card.transform.position.y.CompareTo(b.card.transform.position.y));
-
-        // 记录每张相对主牌的偏移，抬起后保持这个形态
         Vector3 basePos = transform.position;
-        for (int i = 0; i < _stack.Count; i++)
-        {
-            CardInteract card = _stack[i].card;
-            _stack[i] = (card, card.transform.position - basePos);
-            card.BeginLift();
-        }
+        BeginLift();
 
         // 抬离桌面，再交给平滑跟随
         transform.position = new Vector3(basePos.x, basePos.y + liftClearance, basePos.z);

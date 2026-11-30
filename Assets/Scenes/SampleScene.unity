@@ -863,7 +863,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5780771805540154476, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4280692275
+      value: 4278190080
       objectReference: {fileID: 0}
     - target: {fileID: 5780771805540154476, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -1592,7 +1592,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 657438078369379787, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
       propertyPath: m_fontColor32.rgba
-      value: 4279901215
+      value: 4278190080
       objectReference: {fileID: 0}
     - target: {fileID: 657438078369379787, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
       propertyPath: m_TextStyleHashCode
