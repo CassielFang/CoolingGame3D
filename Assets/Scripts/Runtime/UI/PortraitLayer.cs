@@ -20,6 +20,9 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private float slideDuration = 0.26f;
         [SerializeField] private Color dimmedColor = new Color(0.45f, 0.45f, 0.47f, 1f);
 
+        [Tooltip("立绘高度（像素）。宽度按贴图宽高比自动算，不会拉伸")]
+        [SerializeField] private float portraitHeight = 940f;
+
         private Coroutine _leftRoutine;
         private Coroutine _rightRoutine;
 
@@ -91,6 +94,11 @@ namespace CoolingGame.Runtime.UI
 
             target.texture = texture;
             target.gameObject.SetActive(true);
+
+            // 按贴图真实宽高算宽度：高度固定，宽度 = 高度 × (宽/高)，
+            // 不靠肉眼看比例，避免立绘被拉伸。
+            float width = portraitHeight * texture.width / texture.height;
+            target.rectTransform.sizeDelta = new Vector2(width, portraitHeight);
 
             // 立绘固定在桌子两侧，不再从屏幕外滑入——按效果图改成淡入
             Color targetColor = dimmed ? dimmedColor : Color.white;
