@@ -259,11 +259,16 @@ namespace CoolingGame.Runtime.UI
 
         private static void ClearRow(RectTransform row, List<Button> cache)
         {
-            foreach (Button button in cache)
+            // 只删缓存列表里的会漏掉旧按钮（列表被清过、或者对象是上一版逻辑建的），
+            // 直接清空这一行的所有子物体更保险。先 SetActive(false)，
+            // 让旧按钮当帧就不可见，Destroy 到帧末才真正执行。
+            if (row != null)
             {
-                if (button != null)
+                for (int i = row.childCount - 1; i >= 0; i--)
                 {
-                    Destroy(button.gameObject);
+                    GameObject child = row.GetChild(i).gameObject;
+                    child.SetActive(false);
+                    Destroy(child);
                 }
             }
 
