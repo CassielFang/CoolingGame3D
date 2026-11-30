@@ -40,6 +40,7 @@ namespace CoolingGame.Runtime.UI
         private readonly List<Button> _actionButtons = new List<Button>();
         private readonly List<Button> _slotButtons = new List<Button>();
         private ActionKind? _selectedAction;
+        private IReadOnlyList<ActionOption> _options;
 
         public event Action<ActionKind> ActionSelected;
         public event Action ConfirmClicked;
@@ -63,11 +64,37 @@ namespace CoolingGame.Runtime.UI
                 cancel.gameObject.SetActive(false);
             }
 
+            // 整张小卡本身就是一个按钮：只有一个可用行动时，点哪儿都算点它
+            if (root != null)
+            {
+                var image = root.GetComponent<Image>();
+                var button = root.gameObject.GetComponent<Button>();
+                if (button == null)
+                {
+                    button = root.gameObject.AddComponent<Button>();
+                }
+
+                button.targetGraphic = image;
+                button.transition = Selectable.Transition.None;
+                button.onClick.AddListener(OnPanelClicked);
+            }
+
             // 编辑模式保持可见（方便在 Scene 里调），运行时才收起
             if (Application.isPlaying)
             {
                 Hide();
             }
+        }
+
+        /// <summary>整块小卡被点：如果卡上只有一个可用行动，就当成点那个行动。</summary>
+        private void OnPanelClicked()
+        {
+            if (_options == null || _options.Count != 1 || !_options[0].IsAvailable)
+            {
+                return;
+            }
+
+            OnActionClicked(_options[0].Action);
         }
 
         public void Show(string titleText, IReadOnlyList<ActionOption> options)
@@ -80,6 +107,7 @@ namespace CoolingGame.Runtime.UI
             root.gameObject.SetActive(true);
             if (title != null) title.text = titleText;
             _selectedAction = null;
+            _options = options;
 
             if (message != null) message.text = "";
             if (hint != null) hint.text = "";
@@ -94,7 +122,7 @@ namespace CoolingGame.Runtime.UI
                 Button button = UIBuilder.Button(
                     buttonRow, "Action_" + option.Action,
                     ActionLabel(option.Action),
-                    font, 28f, Color.clear,
+                    font, 34f, Color.clear,
                     new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                     actionButtonSize, new Vector2(i * actionSpacing, 0f),
                     labelColor: option.IsAvailable ? actionNormal : actionDim,

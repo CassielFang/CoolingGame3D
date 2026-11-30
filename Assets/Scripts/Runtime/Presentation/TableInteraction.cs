@@ -1132,7 +1132,7 @@ namespace CoolingGame.Runtime.Presentation
             _views.Remove(cardId);
         }
 
-        /// <summary>被点中的卡：放大一点 + 抬离桌面，和"捏起来"的卡区分开。</summary>
+        /// <summary>被点中的卡：抬高并关掉碰撞体，和"没选中的卡"分开。</summary>
         private void Highlight(string cardId)
         {
             foreach (KeyValuePair<string, CardView> pair in _views)
@@ -1146,12 +1146,10 @@ namespace CoolingGame.Runtime.Presentation
                 bool on = pair.Key == cardId;
                 view.transform.localScale = on ? Vector3.one * 1.08f : Vector3.one;
 
-                var body = view.GetComponent<Rigidbody>();
-                if (body != null && !body.isKinematic)
+                var interact = view.GetComponent<CardInteract>();
+                if (interact != null)
                 {
-                    Vector3 position = view.transform.position;
-                    position.y = on ? restHeight + 0.018f : restHeight;
-                    view.transform.position = position;
+                    interact.SetSelected(on);
                 }
             }
         }

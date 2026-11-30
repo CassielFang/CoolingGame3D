@@ -37,7 +37,12 @@ public class CardInteract : MonoBehaviour
     [SerializeField] private float flipDuration = 0.22f;
 
     [Tooltip("拿起瞬间先抬离桌面这么多，避免和桌面穿插。")]
-    [SerializeField] private float liftClearance = 0.006f;
+    [SerializeField] private float liftClearance = 0.012f;
+
+    [Tooltip("选中时额外抬高多少米（点中但没拖动的时候）")]
+    [SerializeField] private float selectLift = 0.05f;
+
+    private bool _selected;
 
     [Tooltip("射线最远距离。")]
     [SerializeField] private float rayDistance = 50f;
@@ -155,6 +160,36 @@ public class CardInteract : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 被选中（点中未拖动）时抬高并关掉碰撞体，取消选中时落回并恢复。
+    /// 抬高量在 Inspector 的 Select Lift 上调。
+    /// </summary>
+    public void SetSelected(bool on)
+    {
+        if (_selected == on)
+        {
+            return;
+        }
+
+        _selected = on;
+
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body != null)
+        {
+            body.isKinematic = on;
+        }
+
+        if (Col != null)
+        {
+            Col.enabled = !on;
+        }
+
+        Vector3 position = transform.position;
+        position.y = on ? liftClearance + selectLift : liftClearance;
+        transform.position = position;
+        Physics.SyncTransforms();
+    }
+
     /// <summary>点中自己后，把"自己 + 压在上面的牌"整摞拿起来。</summary>
     private void TryGrab(Vector2 screenPos)
     {
@@ -176,6 +211,10 @@ public class CardInteract : MonoBehaviour
         // 牌一多就会连带一堆不想动的牌，很难整理。
         _stack.Clear();
         _stack.Add((this, Vector3.zero));
+
+        // 拿起来的瞬间就关掉碰撞体：拖动时不再推挤别的牌，
+        // 也不会被别的牌挡住；落下时再打开。
+        Col.enabled = false;
 
         Vector3 basePos = transform.position;
         BeginLift();
@@ -276,6 +315,7 @@ public class CardInteract : MonoBehaviour
             // 朝向不在这里改：正反面由 CardView/翻转逻辑管，硬设 identity 会把背面卡翻正
 
             card.EndLift();
+            card.Col.enabled = true;
         }
 
         // 直接改 transform 不会立刻同步给物理引擎，不同步就会在落地瞬间抖一下
