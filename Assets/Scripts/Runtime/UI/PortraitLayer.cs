@@ -82,32 +82,28 @@ namespace CoolingGame.Runtime.UI
                 StopCoroutine(routine);
             }
 
-            // 用 pivot 判断这一侧是从左边还是右边滑入
-            float side = target.rectTransform.pivot.x > 0.5f ? 1f : -1f;
-            float width = target.rectTransform.sizeDelta.x;
-            Vector2 hidden = new Vector2(side * -width, target.rectTransform.anchoredPosition.y);
-            Vector2 shown = new Vector2(0f, target.rectTransform.anchoredPosition.y);
-
             if (texture == null)
             {
                 target.texture = null;
                 target.gameObject.SetActive(false);
-                target.rectTransform.anchoredPosition = hidden;
                 return;
             }
 
             target.texture = texture;
             target.gameObject.SetActive(true);
-            target.color = dimmed ? dimmedColor : Color.white;
+
+            // 立绘固定在桌子两侧，不再从屏幕外滑入——按效果图改成淡入
+            Color targetColor = dimmed ? dimmedColor : Color.white;
 
             // 整层被关掉时（交谈视角会关它）不能启动协程，直接到位
             if (!gameObject.activeInHierarchy || !isActiveAndEnabled)
             {
-                target.rectTransform.anchoredPosition = shown;
+                target.color = targetColor;
                 return;
             }
 
-            Coroutine result = StartCoroutine(Slide(target, hidden, shown, instant));
+            target.color = new Color(targetColor.r, targetColor.g, targetColor.b, 0f);
+            Coroutine result = StartCoroutine(FadeIn(target, targetColor, instant));
             if (target == left)
             {
                 _leftRoutine = result;
@@ -118,20 +114,14 @@ namespace CoolingGame.Runtime.UI
             }
         }
 
-        private IEnumerator Slide(RawImage target, Vector2 from, Vector2 to, bool instant)
+        private IEnumerator FadeIn(RawImage target, Color targetColor, bool instant)
         {
             if (instant)
             {
-                target.rectTransform.anchoredPosition = to;
+                target.color = targetColor;
                 yield break;
             }
 
-            if (Vector2.Distance(target.rectTransform.anchoredPosition, to) < 1f)
-            {
-                yield break;
-            }
-
-            Vector2 start = target.rectTransform.anchoredPosition;
             float t = 0f;
             while (t < 1f)
             {
@@ -141,14 +131,15 @@ namespace CoolingGame.Runtime.UI
                 }
 
                 t += Time.deltaTime / slideDuration;
-                target.rectTransform.anchoredPosition = Vector2.Lerp(
-                    start, to, 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f));
+                Color color = targetColor;
+                color.a = Mathf.Clamp01(t);
+                target.color = color;
                 yield return null;
             }
 
             if (target != null)
             {
-                target.rectTransform.anchoredPosition = to;
+                target.color = targetColor;
             }
         }
     }
