@@ -75,6 +75,9 @@ namespace CoolingGame.Runtime.Presentation
         private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
         private readonly Queue<CardView> _dealQueue = new Queue<CardView>();
 
+        /// <summary>侦探卡 id（MP01/MP02）：点它们可以切换办案人。</summary>
+        private readonly HashSet<string> _bundleDetectiveIds = new HashSet<string>(StringComparer.Ordinal);
+
         private string _primaryId;
         private ActionKind? _selectedAction;
         private int _dealIndex;
@@ -201,6 +204,15 @@ namespace CoolingGame.Runtime.Presentation
                 // 改了 JSON 之后不清理会拿到上一版剧本。
                 CaseContent.ClearCache();
                 CaseBundle bundle = CaseContent.Load();
+
+                _bundleDetectiveIds.Clear();
+                foreach (DetectiveData detective in bundle.Detectives)
+                {
+                    if (detective != null && !string.IsNullOrEmpty(detective.Id))
+                    {
+                        _bundleDetectiveIds.Add(detective.Id);
+                    }
+                }
                 Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
                 _session = new CaseSession(bundle);
                 Debug.Log("[桌面] Session 已建立：" + (_session != null));
@@ -597,6 +609,23 @@ namespace CoolingGame.Runtime.Presentation
             CardState card = _session.GetCard(cardId);
             if (card == null)
             {
+                return;
+            }
+
+            // 点办案人卡（莫里森 / 雪莉）= 切换当前办案人。
+            // 有些配方必须换人来才能触发（剧本里的「⇄ 切换办案人」）。
+            if (card.Definition.Category == CardCategory.Person
+                && _bundleDetectiveIds.Contains(cardId)
+                && card.IsFaceUp)
+            {
+                if (_session.ActiveDetectiveId != cardId)
+                {
+                    _session.SetDetective(cardId);
+                    _panel.Hide();
+                    ClearSelection();
+                    ShowToast("现在是 " + card.Definition.DisplayName + " 办案");
+                }
+
                 return;
             }
 
@@ -1298,6 +1327,17 @@ namespace CoolingGame.Runtime.Presentation
 
             // 但"留在警局"的牌要跟着收起/放回
             RefreshCardVisibility();
+        }
+
+        /// <summary>临时提示（切换办案人这类轻量反馈）。</summary>
+        private void ShowToast(string message)
+        {
+            Debug.Log("[提示] " + message);
+
+            if (_panel != null)
+            {
+                _panel.ShowMessage(message);
+            }
         }
 
         /// <summary>让视图跟上卡牌状态：被收起的牌隐藏，回到警局再显示。</summary>
