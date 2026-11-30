@@ -112,29 +112,45 @@ namespace CoolingGame.Runtime.UI
             if (message != null) message.text = "";
             if (hint != null) hint.text = "";
 
+            // 单行动时：左上角保留卡名，中间放一个大字行动
+            bool singleOption = options.Count == 1;
+            if (title != null) title.gameObject.SetActive(true);
+            if (hint != null) hint.gameObject.SetActive(false);
+            if (slotRow != null) slotRow.gameObject.SetActive(!singleOption);
+
+            // 按钮行铺满整张小卡，方便把大字放在正中
+            if (buttonRow != null)
+            {
+                buttonRow.anchorMin = Vector2.zero;
+                buttonRow.anchorMax = Vector2.one;
+                buttonRow.offsetMin = Vector2.zero;
+                buttonRow.offsetMax = Vector2.zero;
+            }
+
             ClearRow(buttonRow, _actionButtons);
             ClearRow(slotRow, _slotButtons);
 
             for (int i = 0; i < options.Count; i++)
             {
                 ActionOption option = options[i];
+                bool single = options.Count == 1;
 
+                // 只有一个行动：直接做成整张小卡中间的大字，不要按钮底
                 Button button = UIBuilder.Button(
                     buttonRow, "Action_" + option.Action,
                     ActionLabel(option.Action),
-                    font, 34f, Color.clear,
-                    new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    actionButtonSize, new Vector2(i * actionSpacing, 0f),
+                    font, single ? 56f : 44f, Color.clear,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                    single ? new Vector2(420f, 170f) : actionButtonSize,
+                    single ? Vector2.zero : new Vector2(i * actionSpacing, 0f),
                     labelColor: option.IsAvailable ? actionNormal : actionDim,
                     bold: true);
 
-                // 行动做成桌面上的小纸片，而不是一行纯文字
+                // 大字直接落在纸面上，按钮底完全透明
                 Image buttonBackground = button.GetComponent<Image>();
                 if (buttonBackground != null)
                 {
-                    buttonBackground.color = option.IsAvailable
-                        ? new Color(0.80f, 0.75f, 0.66f, 0.96f)
-                        : new Color(0.42f, 0.40f, 0.36f, 0.55f);
+                    buttonBackground.color = Color.clear;
                 }
 
                 ActionKind kind = option.Action;
