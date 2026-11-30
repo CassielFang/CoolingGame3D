@@ -197,6 +197,9 @@ namespace CoolingGame.Runtime.Presentation
                     }
                 }
 
+                // 每次开局都重新读一遍案例数据：静态缓存会跨 Play 保留，
+                // 改了 JSON 之后不清理会拿到上一版剧本。
+                CaseContent.ClearCache();
                 CaseBundle bundle = CaseContent.Load();
                 Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
                 _session = new CaseSession(bundle);
