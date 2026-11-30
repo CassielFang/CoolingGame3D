@@ -24,7 +24,8 @@ namespace CoolingGame.Runtime.Presentation
             Transform parent,
             Vector3 position,
             Quaternion rotation,
-            bool faceUp = true)
+            bool faceUp = true,
+            TMPro.TMP_FontAsset faceFont = null)
         {
             if (card == null)
             {
@@ -41,7 +42,21 @@ namespace CoolingGame.Runtime.Presentation
 
             if (faceTexture == null)
             {
-                // 没有卡面图：正面也用卡背，等于一张还没翻开的牌
+                // 没有卡面素材：生成一张带卡名的文字卡面占位，
+                // 不要拿卡背充数（那样正面看起来就是一块白的）。
+                try
+                {
+                    faceTexture = CardFaceGenerator.Make(card, faceFont);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[卡面] 生成文字卡面失败（" + card.Id + "）：" + exception.Message);
+                    faceTexture = null;
+                }
+            }
+
+            if (faceTexture == null)
+            {
                 faceTexture = backTexture;
             }
 

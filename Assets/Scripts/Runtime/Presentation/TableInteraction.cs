@@ -919,7 +919,8 @@ namespace CoolingGame.Runtime.Presentation
             CardView view = CardFactory.Create(
                 card.Definition, artCatalog, visualProfile,
                 cardRoot != null ? cardRoot : transform,
-                position, Quaternion.identity, card.IsFaceUp);
+                position, Quaternion.identity, card.IsFaceUp,
+                uiFont);
 
             _views[card.Id] = view;
 
