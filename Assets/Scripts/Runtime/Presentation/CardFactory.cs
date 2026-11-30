@@ -42,11 +42,12 @@ namespace CoolingGame.Runtime.Presentation
 
             if (faceTexture == null)
             {
-                // 没有卡面素材：生成一张带卡名的文字卡面占位，
+                // 没有卡面素材：用同一个胶片框 + 卡名文字生成占位，
                 // 不要拿卡背充数（那样正面看起来就是一块白的）。
                 try
                 {
-                    faceTexture = CardFaceGenerator.Make(card, faceFont);
+                    Texture2D frame = profile != null ? profile.FrameTexture : null;
+                    faceTexture = CardFaceGenerator.Make(card, faceFont, frame);
                 }
                 catch (Exception exception)
                 {

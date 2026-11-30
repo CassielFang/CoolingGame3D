@@ -16,14 +16,15 @@ namespace CoolingGame.Runtime.Presentation
 
         private static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
 
-        public static Texture2D Make(CardData card, TMP_FontAsset font)
+        public static Texture2D Make(CardData card, TMP_FontAsset font, Texture2D frameTexture = null)
         {
             if (card == null)
             {
                 return null;
             }
 
-            if (Cache.TryGetValue(card.Id, out Texture2D cached) && cached != null)
+            string cacheKey = card.Id + "|" + (frameTexture != null ? frameTexture.name : "none");
+            if (Cache.TryGetValue(cacheKey, out Texture2D cached) && cached != null)
             {
                 return cached;
             }
@@ -37,7 +38,7 @@ namespace CoolingGame.Runtime.Presentation
                 camera.orthographic = true;
                 camera.orthographicSize = Height * 0.5f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(0.88f, 0.84f, 0.75f, 1f);
+                camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
                 camera.cullingMask = ~0;
                 camera.transform.position = new Vector3(0f, 0f, -10f);
                 camera.enabled = false;
@@ -52,6 +53,34 @@ namespace CoolingGame.Runtime.Presentation
                 canvasRect.sizeDelta = new Vector2(Width, Height);
                 canvasRect.position = Vector3.zero;
                 canvasRect.localScale = Vector3.one;
+
+                // 底：胶片框（有美术就用美术，没有才退回纯色）
+                if (frameTexture != null)
+                {
+                    var frameGo = new GameObject("Frame", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+                    frameGo.transform.SetParent(canvasRect, false);
+                    var frameRect = frameGo.GetComponent<RectTransform>();
+                    frameRect.anchorMin = Vector2.zero;
+                    frameRect.anchorMax = Vector2.one;
+                    frameRect.offsetMin = Vector2.zero;
+                    frameRect.offsetMax = Vector2.zero;
+                    var raw = frameGo.GetComponent<UnityEngine.UI.RawImage>();
+                    raw.texture = frameTexture;
+                    raw.raycastTarget = false;
+                }
+                else
+                {
+                    var paperGo = new GameObject("Paper", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                    paperGo.transform.SetParent(canvasRect, false);
+                    var paperRect = paperGo.GetComponent<RectTransform>();
+                    paperRect.anchorMin = Vector2.zero;
+                    paperRect.anchorMax = Vector2.one;
+                    paperRect.offsetMin = Vector2.zero;
+                    paperRect.offsetMax = Vector2.zero;
+                    var paper = paperGo.GetComponent<UnityEngine.UI.Image>();
+                    paper.color = new Color(0.88f, 0.84f, 0.75f, 1f);
+                    paper.raycastTarget = false;
+                }
 
                 MakeText(canvasRect, card.DisplayName, font, 34f, new Vector2(0f, 40f), new Color(0.16f, 0.14f, 0.12f));
                 MakeText(canvasRect, CategoryLabel(card.Category), font, 22f, new Vector2(0f, -10f), new Color(0.42f, 0.38f, 0.33f));
@@ -72,7 +101,7 @@ namespace CoolingGame.Runtime.Presentation
                 rt.Release();
                 Object.Destroy(rt);
 
-                Cache[card.Id] = texture;
+                Cache[cacheKey] = texture;
                 return texture;
             }
             finally
