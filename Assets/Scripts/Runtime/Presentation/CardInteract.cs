@@ -104,6 +104,13 @@ public class CardInteract : MonoBehaviour
     /// </summary>
     public System.Func<Vector2, DropDisposition> DropFilter;
 
+    /// <summary>
+    /// 落点位置修正钩子（网格吸附等）：参数是已经 clamp 到桌面区域的落点中心，
+    /// 返回修正后的中心点。XZ 会被采用，Y 之后由叠放计算重新决定。
+    /// 为空就不修正。由 FocusTest 里的网格吸附组件挂上。
+    /// </summary>
+    public System.Func<CardInteract, Vector3, Vector3> DropPositionFilter;
+
     private bool _flipping;
     private Quaternion _flipFrom;
     private Quaternion _flipTo;
@@ -368,6 +375,13 @@ public class CardInteract : MonoBehaviour
         // 限制在桌面可用区域内（区域由 TableInteraction 下发）
         basePos.x = Mathf.Clamp(basePos.x, PlayArea.min.x, PlayArea.max.x);
         basePos.z = Mathf.Clamp(basePos.z, PlayArea.min.z, PlayArea.max.z);
+
+        // 最后一步落点修正（网格吸附）；在算 Y 叠放之前改 XZ，
+        // 这样落在哪一格、会不会压到别的牌都按修正后的位置算。
+        if (DropPositionFilter != null)
+        {
+            basePos = DropPositionFilter(this, basePos);
+        }
 
         // 落点处如果已经压着别的牌，就落在它上面，而不是钻进它下面
         basePos.y = liftClearance;

@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 30902378}
   - component: {fileID: 30902377}
+  - component: {fileID: 30902379}
   m_Layer: 0
   m_Name: Config
   m_TagString: Untagged
@@ -168,6 +169,26 @@ MonoBehaviour:
   flipDuration: 0.22
   cardScale: 1.5
   selectedScale: 1.08
+--- !u!114 &30902379
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 30902376}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e3f9a1c5b2d4e6f8a0b3c5d7e9f1a2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FocusTest.CardGridSnap
+  cardProfile: {fileID: 11400000, guid: 62eff9d8131ad3e44912aee3f654dd46, type: 2}
+  table: {fileID: 1625613616}
+  tableConfig: {fileID: 30902377}
+  cellSizeFactor: 0.5
+  snapEnabled: 1
+  drawGrid: 1
+  gridColor: {r: 0.3, g: 0.9, b: 0.7, a: 0.55}
+  snapDuration: 0.18
 --- !u!4 &30902378
 Transform:
   m_ObjectHideFlags: 0

@@ -93,6 +93,12 @@ namespace CoolingGame.Runtime.Presentation
 
         public CaseSession Session => _session;
 
+        /// <summary>桌面可用区域中心（XZ）。外部工具（如网格吸附）只读。</summary>
+        public Vector2 PlayAreaCenter => playAreaCenter;
+
+        /// <summary>桌面可用区域大小（X = 左右宽，Y = 前后深）。</summary>
+        public Vector2 PlayAreaSize => playAreaSize;
+
         private LineRenderer _areaFrame;
 
         /// <summary>可见的桌面区域线框（不依赖 Gizmos 开关）。</summary>
