@@ -37,6 +37,16 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private Vector2 slotSize = new Vector2(60f, 96f);
         [SerializeField] private float slotSpacing = 72f;
 
+        [Header("确认键两态")]
+        [Tooltip("当前有对应配方时，图标的颜色（乘在图上，白 = 原色）")]
+        [SerializeField] private Color iconLitColor = Color.white;
+
+        [Tooltip("没有对应配方时，图标的颜色（第二态，现在是灰）")]
+        [SerializeField] private Color iconDimColor = new Color(0.45f, 0.45f, 0.45f, 1f);
+
+        private Image _rootImage;
+        private Button _rootButton;
+
         private readonly List<Button> _actionButtons = new List<Button>();
         private readonly List<Button> _slotButtons = new List<Button>();
         private ActionKind? _selectedAction;
@@ -49,7 +59,40 @@ namespace CoolingGame.Runtime.UI
 
         public bool IsVisible => root != null && root.gameObject.activeSelf;
 
+        /// <summary>这个屏幕点是不是落在面板上（面板可见时才算）。</summary>
+        public bool ContainsScreenPoint(Vector2 screenPoint)
+        {
+            if (root == null || !root.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            Canvas canvas = root.GetComponentInParent<Canvas>();
+            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? canvas.worldCamera
+                : null;
+
+            return RectTransformUtility.RectangleContainsScreenPoint(root, screenPoint, camera);
+        }
+
         public ActionKind? SelectedAction => _selectedAction;
+
+        /// <summary>
+        /// 确认键的两态：亮起 = 当前这组选择有对应配方；灰掉 = 没有，同时按钮不可点，
+        /// 免得玩家点了没反应还以为卡住了。
+        /// </summary>
+        public void SetConfirmState(bool lit)
+        {
+            if (_rootImage != null)
+            {
+                _rootImage.color = lit ? iconLitColor : iconDimColor;
+            }
+
+            if (_rootButton != null)
+            {
+                _rootButton.interactable = lit;
+            }
+        }
 
         private void Awake()
         {
@@ -68,6 +111,12 @@ namespace CoolingGame.Runtime.UI
             if (root != null)
             {
                 var image = root.GetComponent<Image>();
+                if (image != null)
+                {
+                    // 图案本身就是按钮，得先能被射线打到
+                    image.raycastTarget = true;
+                }
+
                 var button = root.gameObject.GetComponent<Button>();
                 if (button == null)
                 {
@@ -77,6 +126,9 @@ namespace CoolingGame.Runtime.UI
                 button.targetGraphic = image;
                 button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(OnPanelClicked);
+
+                _rootImage = image;
+                _rootButton = button;
             }
 
             // 编辑模式保持可见（方便在 Scene 里调），运行时才收起

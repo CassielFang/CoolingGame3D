@@ -16,6 +16,19 @@ using UnityEngine.InputSystem;
 /// 拿起时同时禁用 Collider：否则牌贴着桌面被抬起，物理会把"穿透"往竖直方向
 /// 解算，表现就是牌被弹飞。
 /// </summary>
+/// <summary>松手时对落点的裁决（由表现层按"有没有拖进卡槽"决定）。</summary>
+public enum DropDisposition
+{
+    /// <summary>正常落在桌面上。</summary>
+    Place,
+
+    /// <summary>不接受：退回抓起前的位置。</summary>
+    Reject,
+
+    /// <summary>被收进卡槽：不落地，位置保持在抓起的地方。</summary>
+    Consume,
+}
+
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(Collider))]
 public class CardInteract : MonoBehaviour
@@ -41,6 +54,12 @@ public class CardInteract : MonoBehaviour
 
     [Tooltip("选中时额外抬高多少米（点中但没拖动的时候）")]
     [SerializeField] private float selectLift = 0.05f;
+
+    /// <summary>统一缩放，由 <see cref="TableConfig"/> 下发。</summary>
+    [System.NonSerialized] private float _baseScale = 1f;
+
+    /// <summary>选中时在统一缩放上再乘的倍数，同样由 TableConfig 下发。</summary>
+    [System.NonSerialized] private float _selectedScale = 1.08f;
 
     private bool _selected;
 
@@ -68,6 +87,23 @@ public class CardInteract : MonoBehaviour
     private Vector3 _grabOffset;
     private Vector3 _targetPos;
 
+    /// <summary>抓起前的位置。投放被拒时退回这里，卡槽里的卡也按这个位置还原。</summary>
+    private Vector3 _grabOrigin;
+
+    /// <summary>当前正被拖动的卡（同一时间只有一张）。卡槽的悬停高亮靠它判断。</summary>
+    public static CardInteract Dragged { get; private set; }
+
+    /// <summary>抓起前的位置。</summary>
+    /// <summary>抓起前的位置（y 已经贴回桌面，直接赋值不会悬空）。</summary>
+    public Vector3 GrabOrigin => new Vector3(_grabOrigin.x, liftClearance, _grabOrigin.z);
+
+    /// <summary>
+    /// 松手时的裁决钩子：返回 <see cref="DropDisposition.Reject"/> 退回原位，
+    /// 返回 <see cref="DropDisposition.Consume"/> 表示被外部收走、不落地。
+    /// 为空就是普通拖放。
+    /// </summary>
+    public System.Func<Vector2, DropDisposition> DropFilter;
+
     private bool _flipping;
     private Quaternion _flipFrom;
     private Quaternion _flipTo;
@@ -83,6 +119,19 @@ public class CardInteract : MonoBehaviour
         _cam = Camera.main;
     }
 
+    private void OnDisable()
+    {
+        // 被收进卡槽的卡会整块隐藏，这里把拖拽状态清干净，
+        // 否则再拿回桌上时会停在"正在拖动"的状态里。
+        if (Dragged == this)
+        {
+            Dragged = null;
+        }
+
+        _pressing = false;
+        _dragging = false;
+    }
+
     /// <summary>
     /// 由场景里的 <see cref="TableConfig"/> 调用，把手感参数写进来。
     /// 编辑模式下也能立刻生效（TableConfig 在 OnValidate 里调用）。
@@ -93,6 +142,24 @@ public class CardInteract : MonoBehaviour
         followSpeed = follow;
         liftClearance = lift;
         flipDuration = flip;
+    }
+
+    /// <summary>
+    /// 由场景里的 <see cref="TableConfig"/> 调用：统一缩放 + 选中放大倍数。
+    /// 卡牌的 localScale 只在这里和 SetSelected 里写，别的代码不要直接改——
+    /// 以前选中时把 localScale 写死成 1.08，统一缩放一调就会被覆盖。
+    /// </summary>
+    public void ApplyScale(float baseScale, float selectedScale)
+    {
+        _baseScale = Mathf.Max(0.001f, baseScale);
+        _selectedScale = Mathf.Max(1f, selectedScale);
+        RefreshScale(_selected);
+    }
+
+    /// <summary>按"是否选中"把统一缩放写到 transform 上。</summary>
+    private void RefreshScale(bool selected)
+    {
+        transform.localScale = Vector3.one * (_baseScale * (selected ? _selectedScale : 1f));
     }
 
     private void Update()
@@ -173,6 +240,9 @@ public class CardInteract : MonoBehaviour
 
         _selected = on;
 
+        // 选中放大要基于 TableConfig 下发的统一缩放，不能直接写 1 / 1.08
+        RefreshScale(on);
+
         Rigidbody body = GetComponent<Rigidbody>();
         if (body != null)
         {
@@ -217,6 +287,8 @@ public class CardInteract : MonoBehaviour
         Col.enabled = false;
 
         Vector3 basePos = transform.position;
+        _grabOrigin = basePos;
+        Dragged = this;
         BeginLift();
 
         // 抬离桌面，再交给平滑跟随
@@ -268,6 +340,28 @@ public class CardInteract : MonoBehaviour
     private void Drop()
     {
         _dragging = false;
+        if (Dragged == this)
+        {
+            Dragged = null;
+        }
+
+        // 交给表现层裁决（拖到卡槽上，收不收就在这一步定）
+        if (DropFilter != null)
+        {
+            Mouse mouse = Mouse.current;
+            Vector2 screenPos = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+            DropDisposition disposition = DropFilter(screenPos);
+            if (disposition != DropDisposition.Place)
+            {
+                // 放错了或者被卡槽收走：回到抓起前的位置，像没动过一样
+                transform.position = GrabOrigin;
+                EndLift();
+                Col.enabled = true;
+                Physics.SyncTransforms();
+                _stack.Clear();
+                return;
+            }
+        }
 
         Vector3 basePos = transform.position;
 
