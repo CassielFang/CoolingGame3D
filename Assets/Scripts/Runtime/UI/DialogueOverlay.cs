@@ -18,6 +18,7 @@ namespace CoolingGame.Runtime.UI
         [Header("Prefab 引用")]
         [SerializeField] private RectTransform root;
         [SerializeField] private Image scrim;
+        [SerializeField] private Sprite chapterBackground;
         [SerializeField] private RawImage illustration;
         [SerializeField] private RectTransform box;
         [SerializeField] private TMP_Text centerText;
@@ -35,6 +36,7 @@ namespace CoolingGame.Runtime.UI
         private int _index;
         private Coroutine _typing;
         private bool _typingNow;
+        private GameObject _noiseRoot;
 
         public bool IsPlaying { get; private set; }
 
@@ -49,15 +51,23 @@ namespace CoolingGame.Runtime.UI
             }
 
             // 黑幕上盖一层胶片颗粒：主策要"转场黑幕不纯黑、带颗粒"
-            if (scrim != null && scrim.transform.Find("Noise") == null)
+            // 章首/时间地点黑幕改用 chapterBackground 时，这一层会被隐藏。
+            if (scrim != null)
             {
-                var noiseGo = new GameObject("Noise", typeof(RectTransform), typeof(RawImage), typeof(FilmNoise));
-                var noiseRect = (RectTransform)noiseGo.transform;
-                noiseRect.SetParent(scrim.transform, false);
-                noiseRect.anchorMin = Vector2.zero;
-                noiseRect.anchorMax = Vector2.one;
-                noiseRect.offsetMin = Vector2.zero;
-                noiseRect.offsetMax = Vector2.zero;
+                Transform noise = scrim.transform.Find("Noise");
+                if (noise == null)
+                {
+                    var noiseGo = new GameObject("Noise", typeof(RectTransform), typeof(RawImage), typeof(FilmNoise));
+                    var noiseRect = (RectTransform)noiseGo.transform;
+                    noiseRect.SetParent(scrim.transform, false);
+                    noiseRect.anchorMin = Vector2.zero;
+                    noiseRect.anchorMax = Vector2.one;
+                    noiseRect.offsetMin = Vector2.zero;
+                    noiseRect.offsetMax = Vector2.zero;
+                    noise = noiseGo.transform;
+                }
+
+                _noiseRoot = noise.gameObject;
             }
 
             // 编辑模式保持可见（方便在 Scene 里调），运行时才隐藏
@@ -133,6 +143,7 @@ namespace CoolingGame.Runtime.UI
             {
                 case DialogueLineKind.BlackScreen:
                     SetActive(scrim, true);
+                    ShowChapterBackground(true);
                     SetActive(centerText, true);
                     if (portraits != null) portraits.HideAll();
                     if (centerText != null) centerText.text = line.Text ?? "";
@@ -140,6 +151,7 @@ namespace CoolingGame.Runtime.UI
 
                 case DialogueLineKind.Image:
                     SetActive(scrim, true);
+                    ShowChapterBackground(false);
                     SetActive(illustration, true);
                     ShowIllustration(line.ImageArtKey);
                     if (portraits != null) portraits.HideAll();
@@ -166,6 +178,36 @@ namespace CoolingGame.Runtime.UI
 
                     StartTyping(line.Text ?? "");
                     break;
+            }
+        }
+
+        /// <summary>
+        /// 黑幕背景：有 chapterBackground 时用章首背景图并关掉胶片颗粒；
+        /// 否则退回原来的深色黑幕 + 颗粒。
+        /// </summary>
+        private void ShowChapterBackground(bool show)
+        {
+            if (scrim == null)
+            {
+                return;
+            }
+
+            if (show && chapterBackground != null)
+            {
+                scrim.sprite = chapterBackground;
+                scrim.color = new Color(0.95f, 0.95f, 0.95f, 1f);
+                scrim.type = Image.Type.Simple;
+                scrim.preserveAspect = false;
+            }
+            else
+            {
+                scrim.sprite = null;
+                scrim.color = new Color(0.05f, 0.05f, 0.055f, 0.92f);
+            }
+
+            if (_noiseRoot != null)
+            {
+                _noiseRoot.SetActive(!show || chapterBackground == null);
             }
         }
 

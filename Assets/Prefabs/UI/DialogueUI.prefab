@@ -801,6 +801,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.DialogueOverlay
   root: {fileID: 6964658507764141514}
   scrim: {fileID: 8751406309620130901}
+  chapterBackground: {fileID: 21300000, guid: 08dbf0877f0748f48a04d0d4c07e72e3, type: 3}
   illustration: {fileID: 5148895240554902298}
   box: {fileID: 6232369756601649971}
   centerText: {fileID: 7877312541393530266}
