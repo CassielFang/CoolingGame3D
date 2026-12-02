@@ -30,7 +30,8 @@ namespace CoolingGame.EditorTools
                                  || IsLegacyCardTexture(path);
 
             bool isPortrait = path.StartsWith(ArtRoot + "Portraits/");
-            bool isUi = path.StartsWith(ArtRoot + "UI/");
+            bool isUi = path.StartsWith(ArtRoot + "UI/")
+                        || path.StartsWith(ArtRoot + "Test/UI/");
 
             if (isUi)
             {
