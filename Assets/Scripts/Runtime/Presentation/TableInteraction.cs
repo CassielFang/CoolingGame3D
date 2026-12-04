@@ -75,6 +75,9 @@ namespace CoolingGame.Runtime.Presentation
 
         private int _lastClueCount = -1;
         private int _lastPageCount = -1;
+
+        /// <summary>笔记本里有玩家还没看的新内容。</summary>
+        private bool _notebookHasNews;
         private TableProp _pressedProp;
 
         /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
@@ -353,7 +356,7 @@ namespace CoolingGame.Runtime.Presentation
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
 
-            // 笔记本内容有变化（新线索 / 新问题页）→ 桌角笔记本亮感叹号
+            // 笔记本内容有变化（新线索 / 新问题页）→ 亮感叹号，直到玩家打开笔记本
             if (_session != null)
             {
                 int clueCount = _session.Notebook.Entries.Count;
@@ -362,11 +365,14 @@ namespace CoolingGame.Runtime.Presentation
                 if (_lastClueCount >= 0
                     && (clueCount > _lastClueCount || pageCount > _lastPageCount))
                 {
-                    SetPropAlert(TableProp.PropKind.Notebook, true);
+                    _notebookHasNews = true;
                 }
 
                 _lastClueCount = clueCount;
                 _lastPageCount = pageCount;
+
+                // 每帧同步，物件被隐藏（打开笔记本时）再放回来也能正确显示
+                SetPropAlert(TableProp.PropKind.Notebook, _notebookHasNews);
             }
 
             Mouse mouse = Mouse.current;
@@ -550,6 +556,7 @@ namespace CoolingGame.Runtime.Presentation
                 case TableProp.PropKind.Notebook:
                     HideProp(prop);
                     prop.SetAlert(false);
+                    _notebookHasNews = false;   // 玩家已经打开看过了
                     _notebook?.Open();
                     break;
 
