@@ -83,5 +83,16 @@ namespace CoolingGame.Core
         public string Id;
         public string Title;
         public string Body;
+
+        /// <summary>分段（带解锁线索）。为空时退化成按 Body 切行、全部解锁。</summary>
+        public List<NewspaperSectionData> Sections = new List<NewspaperSectionData>();
+    }
+
+    /// <summary>报纸里的一段：UnlockClueId 为空表示一开始就能看。</summary>
+    [Serializable]
+    public sealed class NewspaperSectionData
+    {
+        public string Text;
+        public string UnlockClueId;
     }
 }

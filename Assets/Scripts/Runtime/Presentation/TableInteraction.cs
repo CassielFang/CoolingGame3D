@@ -267,6 +267,10 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 _newspaper = FindAnyObjectByType<NewspaperPanel>(FindObjectsInactive.Include);
+                if (_newspaper != null && _session != null)
+                {
+                    _newspaper.Bind(_session);
+                }
                 if (_newspaper != null)
                 {
                     _newspaper.Closed += RestoreProp;

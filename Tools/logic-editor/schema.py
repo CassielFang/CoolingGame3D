@@ -209,10 +209,18 @@ class DialogueScript(Contract):
     lines: list[DialogueLine] = Field(default_factory=list)
 
 
+class NewspaperSection(Contract):
+    """报纸里的一段。unlock_clue_id 为空表示一开始就能看，
+    否则要拿到这条线索才显示（没拿到时用污渍遮住）。"""
+    text: str
+    unlock_clue_id: str | None = None
+
+
 class Newspaper(Contract):
     id: str
     title: str
     body: str
+    sections: list[NewspaperSection] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
