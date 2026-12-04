@@ -77,8 +77,8 @@ namespace CoolingGame.Runtime.Presentation
                 renderer.sharedMaterial = material;
             }
 
-            // 浮在物件左上角一点，略朝相机（桌角物件本身是平躺的）
-            _alert.transform.localPosition = new Vector3(-0.42f, 0.03f, 0.42f);
+            // 摆在物件自身范围内（别伸出桌子边缘，那样会出画）
+            _alert.transform.localPosition = new Vector3(-0.18f, 0.05f, 0.16f);
             _alert.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             _alert.transform.localScale = new Vector3(0.1f, 0.1f, 1f);
             _alert.SetActive(true);
