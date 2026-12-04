@@ -73,8 +73,7 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>开局第一批发牌不弹感叹号，之后的才算"笔记本有变化"。</summary>
         private bool _gameStarted;
 
-        private int _lastClueCount = -1;
-        private int _lastPageCount = -1;
+        private int _lastNotebookSignature = -1;
 
         /// <summary>笔记本里有玩家还没看的新内容。</summary>
         private bool _notebookHasNews;
@@ -356,20 +355,24 @@ namespace CoolingGame.Runtime.Presentation
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
 
-            // 笔记本内容有变化（新线索 / 新问题页）→ 亮感叹号，直到玩家打开笔记本
+            // 笔记本内容变了就亮感叹号：线索数、问题页数、已填槽数任一变化都算
             if (_session != null)
             {
                 int clueCount = _session.Notebook.Entries.Count;
                 int pageCount = _session.QuestionBook.Count;
+                int filledSlots = 0;
+                for (int i = 0; i < _session.QuestionBook.Count; i++)
+                {
+                    filledSlots += _session.QuestionBook.Pages[i].FilledCount;
+                }
 
-                if (_lastClueCount >= 0
-                    && (clueCount > _lastClueCount || pageCount > _lastPageCount))
+                int signature = clueCount * 10000 + pageCount * 100 + filledSlots;
+                if (_lastNotebookSignature >= 0 && signature != _lastNotebookSignature)
                 {
                     _notebookHasNews = true;
                 }
 
-                _lastClueCount = clueCount;
-                _lastPageCount = pageCount;
+                _lastNotebookSignature = signature;
 
                 // 每帧同步，物件被隐藏（打开笔记本时）再放回来也能正确显示
                 SetPropAlert(TableProp.PropKind.Notebook, _notebookHasNews);
