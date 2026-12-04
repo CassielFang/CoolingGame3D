@@ -57,15 +57,19 @@ namespace CoolingGame.Runtime.Presentation
                 material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 material.renderQueue = 3000;
                 renderer.sharedMaterial = material;
+
+                _stampAspect = texture.width / (float)Mathf.Max(1, texture.height);
             }
 
             // 贴在卡面正上方，尺寸约卡宽一半，倾斜一点更像盖章
             _stamp.transform.localPosition = new Vector3(0f, 0.006f, 0f);
             _stamp.transform.localRotation = Quaternion.Euler(90f, 0f, -12f);
-            // XY 必须等比，否则印章会被拉扁
-            _stamp.transform.localScale = new Vector3(0.13f, 0.13f, 1f);
+            // 平面按贴图真实宽高比缩放，否则 3:1 的印章会被压成横条
+            _stamp.transform.localScale = new Vector3(0.12f * _stampAspect, 0.12f, 1f);
             _stamp.SetActive(true);
         }
+
+        [System.NonSerialized] private float _stampAspect = 3f;
 
         private static Mesh _quadMesh;
 
