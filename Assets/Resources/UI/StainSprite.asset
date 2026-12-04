@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 84a92b25f83d49b9bc132d206b370281, type: 3}
   m_Name: StainSprite
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TMP_SpriteAsset
-  m_Version: 
+  m_Version: 1.1.0
   m_FaceInfo:
     m_FaceIndex: 0
     m_FamilyName: 
@@ -35,30 +35,9 @@ MonoBehaviour:
     m_StrikethroughOffset: 0
     m_StrikethroughThickness: 0
     m_TabWidth: 0
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 2100000, guid: 033afe8e530663c48a79b6221a73b208, type: 2}
   spriteSheet: {fileID: 2800000, guid: 9a2a293ddab077743aea0dd24728df8b, type: 3}
-  m_SpriteCharacterTable:
-  - m_ElementType: 2
-    m_Unicode: 57344
-    m_GlyphIndex: 0
-    m_Scale: 1
-    m_Name: stain
-  m_GlyphTable:
-  - m_Index: 0
-    m_Metrics:
-      m_Width: 512
-      m_Height: 512
-      m_HorizontalBearingX: 0
-      m_HorizontalBearingY: 512
-      m_HorizontalAdvance: 0
-    m_GlyphRect:
-      m_X: 0
-      m_Y: 0
-      m_Width: 512
-      m_Height: 512
-    m_Scale: 1
-    m_AtlasIndex: 0
-    m_ClassDefinitionType: 0
-    sprite: {fileID: 0}
+  m_SpriteCharacterTable: []
+  m_GlyphTable: []
   spriteInfoList: []
   fallbackSpriteAssets: []
