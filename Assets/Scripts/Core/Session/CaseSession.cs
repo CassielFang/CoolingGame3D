@@ -860,10 +860,14 @@ namespace CoolingGame.Core
                     continue;
                 }
 
-                if (home)
+                // 这张卡属于当前场景吗（在警局拿的属于警局，在现场拿的属于那个现场）
+                bool belongsHere = card.AcquiredSceneId == sceneId
+                                   || (home && string.IsNullOrEmpty(card.AcquiredSceneId));
+
+                if (belongsHere)
                 {
-                    // 只有本来就属于警局的卡回来；现场拿到的人物卡留在现场
-                    if (card.IsParked && card.AcquiredSceneId == HomeSceneId)
+                    // 回到它的场景 → 放回桌面
+                    if (card.IsParked)
                     {
                         card.IsParked = false;
                         card.Zone = CardZone.Board;
@@ -871,7 +875,7 @@ namespace CoolingGame.Core
                 }
                 else if (card.Zone == CardZone.Board || card.Zone == CardZone.Hand)
                 {
-                    // 桌面上的牌、手里还没摆出来的牌，都算"留在警局"
+                    // 不属于这里 → 收起，回到它自己的场景再出现
                     card.IsParked = true;
                     card.Zone = CardZone.Consumed;
                 }

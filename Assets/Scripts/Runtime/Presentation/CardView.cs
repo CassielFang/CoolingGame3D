@@ -62,7 +62,8 @@ namespace CoolingGame.Runtime.Presentation
             // 贴在卡面正上方，尺寸约卡宽一半，倾斜一点更像盖章
             _stamp.transform.localPosition = new Vector3(0f, 0.006f, 0f);
             _stamp.transform.localRotation = Quaternion.Euler(90f, 0f, -12f);
-            _stamp.transform.localScale = new Vector3(0.13f, 0.07f, 0.13f);
+            // XY 必须等比，否则印章会被拉扁
+            _stamp.transform.localScale = new Vector3(0.13f, 0.13f, 1f);
             _stamp.SetActive(true);
         }
 
