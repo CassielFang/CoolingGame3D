@@ -527,11 +527,13 @@ namespace CoolingGame.Runtime.Presentation
             {
                 case TableProp.PropKind.Notebook:
                     HideProp(prop);
+                    prop.SetAlert(false);
                     _notebook?.Open();
                     break;
 
                 case TableProp.PropKind.Newspaper:
                     HideProp(prop);
+                    prop.SetAlert(false);
                     OpenNewspaper(prop.NewspaperId);
                     break;
             }
@@ -1070,6 +1072,10 @@ namespace CoolingGame.Runtime.Presentation
         {
             // 新卡先出现在牌堆，再一张张飞过去
             CardView view = SpawnAt(card, DeckPoint());
+
+            // 新牌意味着笔记本里可能有新线索
+            SetPropAlert(TableProp.PropKind.Notebook, true);
+
             if (view == null)
             {
                 return;
@@ -1514,6 +1520,20 @@ namespace CoolingGame.Runtime.Presentation
         private void OnNewspaper(string newspaperId)
         {
             Debug.Log("[报纸] " + newspaperId);
+            SetPropAlert(TableProp.PropKind.Newspaper, true);
+        }
+
+        /// <summary>更新桌角物件上的"有新内容"感叹号。</summary>
+        private void SetPropAlert(TableProp.PropKind kind, bool on)
+        {
+            var props = FindObjectsByType<TableProp>(FindObjectsInactive.Include);
+            for (int i = 0; i < props.Length; i++)
+            {
+                if (props[i] != null && props[i].Kind == kind)
+                {
+                    props[i].SetAlert(on);
+                }
+            }
         }
 
         private void OnSceneChanged(string sceneId)
