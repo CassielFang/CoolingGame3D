@@ -40,6 +40,9 @@ namespace CoolingGame.Core
         /// </summary>
         public bool IsParked { get; internal set; }
 
+        /// <summary>这张卡是在哪个场景拿到的。现场人物卡就属于那个现场。</summary>
+        public string AcquiredSceneId { get; internal set; }
+
         /// <summary>能被拖 / 能被点 / 能当附加卡：正面朝上且未被消耗。</summary>
         public bool IsUsable => IsFaceUp && Zone != CardZone.Consumed;
 

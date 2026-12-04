@@ -771,7 +771,11 @@ namespace CoolingGame.Core
                 return null;
             }
 
-            var state = new CardState(definition, zone, isFaceUp) { IsNew = !isFaceUp };
+            var state = new CardState(definition, zone, isFaceUp)
+            {
+                IsNew = !isFaceUp,
+                AcquiredSceneId = _currentSceneId,
+            };
             _cards[cardId] = state;
             _orderedCards.Add(state);
             return state;
@@ -858,7 +862,8 @@ namespace CoolingGame.Core
 
                 if (home)
                 {
-                    if (card.IsParked)
+                    // 只有本来就属于警局的卡回来；现场拿到的人物卡留在现场
+                    if (card.IsParked && card.AcquiredSceneId == HomeSceneId)
                     {
                         card.IsParked = false;
                         card.Zone = CardZone.Board;

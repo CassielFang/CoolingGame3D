@@ -1579,7 +1579,12 @@ namespace CoolingGame.Runtime.Presentation
                     continue;
                 }
 
-                view.gameObject.SetActive(card.Zone != CoolingGame.Core.CardZone.Consumed);
+                // 现场拿到的人物卡属于那个现场，回警局不带回来
+                bool belongsHere = card.Definition.CrossScene
+                                   || string.IsNullOrEmpty(card.AcquiredSceneId)
+                                   || card.AcquiredSceneId == _session.CurrentSceneId;
+
+                view.gameObject.SetActive(card.Zone != CoolingGame.Core.CardZone.Consumed && belongsHere);
             }
         }
     }
