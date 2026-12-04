@@ -112,7 +112,7 @@ namespace CoolingGame.Runtime.Presentation
 
                 if (i == _tutorIndex)
                 {
-                    TutorHighlight.Attach(view.gameObject, 0.03f);
+                    TutorHighlight.Attach(view.gameObject, 0.008f);
                 }
                 else
                 {
@@ -1230,6 +1230,13 @@ namespace CoolingGame.Runtime.Presentation
             if (!_dealing)
             {
                 StartCoroutine(DealLoop());
+            }
+
+            // 教学还没教满三张 → 新卡直接接上高亮
+            if (_tutorIndex >= 0 && _tutorTargets.Count < tutorCardCount && !_tutorTargets.Contains(view))
+            {
+                _tutorTargets.Add(view);
+                ShowTutorHighlight();
             }
         }
 
