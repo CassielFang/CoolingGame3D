@@ -28,6 +28,9 @@ namespace CoolingGame.Runtime.UI
         [Header("样式")]
         [SerializeField] private TMP_FontAsset font;
         [SerializeField] private Sprite slotSprite;
+
+        [Tooltip("卡牌操作的确认图标（放大镜）。指定后单行动的小卡就用图标代替文字")]
+        [SerializeField] private Sprite confirmIcon;
         [SerializeField] private Color actionNormal = new Color(0.15f, 0.13f, 0.1f, 1f);
         [SerializeField] private Color actionDim = new Color(0.33f, 0.3f, 0.26f, 1f);
         [SerializeField] private Color confirmReady = new Color(0.45f, 0.3f, 0.06f, 1f);
@@ -207,6 +210,30 @@ namespace CoolingGame.Runtime.UI
                 if (buttonBackground != null)
                 {
                     buttonBackground.color = Color.clear;
+                }
+
+                // 单行动 + 配了放大镜图标：确认键直接显示成图标（策划要的"小圈里一个放大镜"）
+                if (single && confirmIcon != null)
+                {
+                    var label = button.GetComponentInChildren<TMP_Text>();
+                    if (label != null)
+                    {
+                        label.gameObject.SetActive(false);
+                    }
+
+                    var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                    iconGo.transform.SetParent(button.transform, false);
+                    var iconRect = iconGo.GetComponent<RectTransform>();
+                    iconRect.anchorMin = Vector2.zero;
+                    iconRect.anchorMax = Vector2.one;
+                    iconRect.offsetMin = Vector2.zero;
+                    iconRect.offsetMax = Vector2.zero;
+
+                    var icon = iconGo.GetComponent<Image>();
+                    icon.sprite = confirmIcon;
+                    icon.color = option.IsAvailable ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                    icon.preserveAspect = true;
+                    icon.raycastTarget = false;
                 }
 
                 ActionKind kind = option.Action;

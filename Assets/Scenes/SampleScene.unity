@@ -166,6 +166,8 @@ MonoBehaviour:
   followSpeed: 20
   liftClearance: 0.006
   flipDuration: 0.22
+  cardScale: 1
+  selectedScale: 1.08
 --- !u!4 &30902378
 Transform:
   m_ObjectHideFlags: 0
@@ -1760,6 +1762,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3652552012648265220, guid: 1d83ea2c1e9509749bb2d23ce4dc2590, type: 3}
+      propertyPath: confirmIcon
+      value: 
+      objectReference: {fileID: 21300000, guid: 54992d2e9dd02a848907c9ffa6bbc1fc, type: 3}
     - target: {fileID: 5217602626128784738, guid: 1d83ea2c1e9509749bb2d23ce4dc2590, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 4279192691
