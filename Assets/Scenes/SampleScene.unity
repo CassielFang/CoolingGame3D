@@ -2186,10 +2186,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1418dadd6d322064d9268d3b127d012c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.GameControls
-  buttonWidth: 344
-  buttonHeight: 160
-  margin: 18
-  gap: 8
+  buttonWidth: 150
+  buttonHeight: 150
+  margin: 30
+  gap: 20
 --- !u!114 &1625613618
 MonoBehaviour:
   m_ObjectHideFlags: 0

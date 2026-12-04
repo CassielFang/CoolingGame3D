@@ -65,7 +65,7 @@ namespace CoolingGame.Runtime.Presentation
             _stamp.transform.localPosition = new Vector3(0f, 0.006f, 0f);
             _stamp.transform.localRotation = Quaternion.Euler(90f, 0f, -12f);
             // 平面按贴图真实宽高比缩放，否则 3:1 的印章会被压成横条
-            _stamp.transform.localScale = new Vector3(0.12f * _stampAspect, 0.12f, 1f);
+            _stamp.transform.localScale = new Vector3(0.085f * _stampAspect, 0.085f, 1f);
             _stamp.SetActive(true);
         }
 

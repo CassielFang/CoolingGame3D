@@ -10,10 +10,10 @@ namespace CoolingGame.Runtime.UI
     /// </summary>
     public sealed class GameControls : MonoBehaviour
     {
-        [SerializeField] private float buttonWidth = 344f;
-        [SerializeField] private float buttonHeight = 160f;
-        [SerializeField] private float margin = 18f;
-        [SerializeField] private float gap = 8f;
+        [SerializeField] private float buttonWidth = 150f;
+        [SerializeField] private float buttonHeight = 150f;
+        [SerializeField] private float margin = 30f;
+        [SerializeField] private float gap = 20f;
 
         private void Start()
         {
