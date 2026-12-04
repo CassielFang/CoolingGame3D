@@ -15,6 +15,8 @@ namespace CoolingGame.Runtime.UI
 
         private GameObject _canvasRoot;
         private bool _entered;
+        private GameObject _deskObject;
+        private GameObject _cardsObject;
 
         private void Start()
         {
@@ -22,6 +24,10 @@ namespace CoolingGame.Runtime.UI
             {
                 return;
             }
+
+            // 先记住桌面/卡牌的引用，避免进出菜单时 Find 不到
+            _deskObject = GameObject.Find("Desk");
+            _cardsObject = GameObject.Find("Cards");
 
             Build();
             SetGameVisible(false);
@@ -206,23 +212,14 @@ namespace CoolingGame.Runtime.UI
 
         private void SetGameVisible(bool visible)
         {
-            // 桌面上的卡牌/物件在菜单期间隐藏，进入后再显示
-            var table = FindAnyObjectByType<CoolingGame.Runtime.Presentation.TableInteraction>();
-            if (table == null)
+            if (_deskObject != null)
             {
-                return;
+                _deskObject.SetActive(visible);
             }
 
-            var cardRoot = GameObject.Find("Cards");
-            if (cardRoot != null)
+            if (_cardsObject != null)
             {
-                cardRoot.SetActive(visible);
-            }
-
-            var desk = GameObject.Find("Desk");
-            if (desk != null)
-            {
-                desk.SetActive(visible);
+                _cardsObject.SetActive(visible);
             }
         }
 
