@@ -694,6 +694,12 @@ namespace CoolingGame.Runtime.Presentation
                     && view != null)
                 {
                     StartCoroutine(FlipCardVisual(view));
+
+                    // 第一阶段：查看过的文件盖 [CHECKED] 章
+                    if (_session.CurrentNodeId == "ST1")
+                    {
+                        view.SetChecked(true);
+                    }
                 }
 
                 return;
@@ -734,6 +740,14 @@ namespace CoolingGame.Runtime.Presentation
 
             _panel.Show(title, _currentOptions);
             Highlight(cardId);
+
+            // 第一阶段：选过（查看过）的文件盖 [CHECKED] 章
+            if (_session.CurrentNodeId == "ST1"
+                && _views.TryGetValue(cardId, out CardView checkedView)
+                && checkedView != null)
+            {
+                checkedView.SetChecked(true);
+            }
 
             if (_popup != null && _views.TryGetValue(cardId, out CardView popupCard) && popupCard != null)
             {

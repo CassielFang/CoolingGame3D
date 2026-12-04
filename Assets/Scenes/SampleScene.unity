@@ -994,6 +994,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueFontSize
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: selectedInk.b
       value: 0.03
       objectReference: {fileID: 0}
@@ -1004,6 +1008,18 @@ PrefabInstance:
     - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: selectedInk.r
       value: 0.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueGroupWidth
+      value: 360
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueEntrySize.x
+      value: 472
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueEntrySize.y
+      value: 48
       objectReference: {fileID: 0}
     - target: {fileID: 1598544656275590351, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_SizeDelta.x
