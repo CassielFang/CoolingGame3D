@@ -54,6 +54,15 @@
     "CrossScene": false
   },
   {
+    "Id": "I00ST3",
+    "DisplayName": "案件档案",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "案件一的档案\n游戏的开端",
+    "ClueId": null,
+    "CrossScene": false
+  },
+  {
     "Id": "I01",
     "DisplayName": "死者文件一",
     "Category": "Item",

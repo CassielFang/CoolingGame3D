@@ -39,6 +39,29 @@ public class TableConfig : MonoBehaviour
     [SerializeField, Range(0.005f, 0.05f)] private float liftClearance = 0.006f;
     [SerializeField, Range(0.05f, 1f)] private float flipDuration = 0.22f;
 
+    [Header("卡牌尺寸")]
+    [Tooltip("所有卡牌统一的 localScale（X/Y/Z 用同一个值）。1 = 卡面原尺寸")]
+    [SerializeField, Range(0.05f, 3f)] private float cardScale = 1f;
+
+    [Tooltip("选中一张卡时，在统一缩放的基础上再放大的倍数")]
+    [SerializeField, Range(1f, 1.5f)] private float selectedScale = 1.08f;
+
+    /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
+    public float CardScale => Mathf.Max(0.001f, cardScale);
+
+    /// <summary>选中时的放大倍数（至少 1，选中只会变大不会变小）。</summary>
+    public float SelectedScale => Mathf.Max(1f, selectedScale);
+
+    /// <summary>
+    /// 某张卡该用的 localScale：未选中 = 统一缩放，选中 = 再乘选中倍数。
+    /// 运行时生成卡牌的代码（CardSpawner / TableInteraction）也调它，
+    /// 保证新生成的卡和 Inspector 里调的值一致。
+    /// </summary>
+    public float ScaleFor(bool selected)
+    {
+        return selected ? CardScale * SelectedScale : CardScale;
+    }
+
     /// <summary>Inspector 里改任何值都会调用，编辑模式下也能立刻看到效果。</summary>
     private void OnValidate()
     {
@@ -121,6 +144,10 @@ public class TableConfig : MonoBehaviour
         foreach (CardInteract card in FindObjectsByType<CardInteract>(FindObjectsInactive.Include))
         {
             card.ApplyConfig(hoverHeight, followSpeed, liftClearance, flipDuration);
+
+            // 统一缩放写在 CardInteract 里：选中放大要基于这个值算，
+            // 否则一选中就把卡缩回 1（之前的写死 1.08 就是这个毛病）。
+            card.ApplyScale(CardScale, SelectedScale);
         }
     }
 }

@@ -61,6 +61,7 @@ namespace CoolingGame.Runtime.Presentation
 
         private CaseSession _session;
         private ActionPanel _panel;
+        private ICardPopup _popup;
         private PortraitLayer _portraits;
         private DialogueOverlay _dialogue;
         private NotebookPanel _notebook;
@@ -70,8 +71,14 @@ namespace CoolingGame.Runtime.Presentation
         private bool _talkPending;
         private TableProp _pressedProp;
 
+        /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
+        private TableConfig _tableConfig;
+
         private readonly Dictionary<string, CardView> _views = new Dictionary<string, CardView>(StringComparer.Ordinal);
         private readonly List<string> _context = new List<string>();
+
+        /// <summary>已经被收进卡槽、暂时从桌上藏起来的卡 → 它原来在桌上的位置。</summary>
+        private readonly Dictionary<string, Vector3> _slotCards = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
         private readonly Queue<CardView> _dealQueue = new Queue<CardView>();
 
@@ -88,6 +95,12 @@ namespace CoolingGame.Runtime.Presentation
         private string _pressedCardId;
 
         public CaseSession Session => _session;
+
+        /// <summary>桌面可用区域中心（XZ）。外部工具（如网格吸附）只读。</summary>
+        public Vector2 PlayAreaCenter => playAreaCenter;
+
+        /// <summary>桌面可用区域大小（X = 左右宽，Y = 前后深）。</summary>
+        public Vector2 PlayAreaSize => playAreaSize;
 
         private LineRenderer _areaFrame;
 
@@ -235,6 +248,12 @@ namespace CoolingGame.Runtime.Presentation
                     _panel.SlotClicked += OnSlotClicked;
                 }
 
+                _popup = FindCardPopup();
+                if (_popup != null)
+                {
+                    _popup.SlotRemoveRequested += OnSlotRemoveRequested;
+                }
+
                 if (_dialogue != null)
                 {
                     _dialogue.Finished += PlayNextDialogue;
@@ -287,6 +306,26 @@ namespace CoolingGame.Runtime.Presentation
             _session.DialogueRequested += OnDialogueRequested;
             _session.NewspaperTriggered += OnNewspaper;
             _session.SceneChanged += OnSceneChanged;
+        }
+
+        /// <summary>
+        /// 场景里实现 <see cref="ICardPopup"/> 的那个组件。
+        /// 实现在 Assembly-CSharp（FocusTest），Runtime 的 asmdef 引用不到，所以按接口找。
+        /// </summary>
+        private ICardPopup FindCardPopup()
+        {
+            MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] is ICardPopup popup)
+                {
+                    return popup;
+                }
+            }
+
+            return null;
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -378,8 +417,26 @@ namespace CoolingGame.Runtime.Presentation
 
             Vector2 screen = mouse.position.ReadValue();
 
+            // 拖着一张牌横穿卡槽时让槽亮起来：告诉玩家"松手就是放进这里"
+            if (_popup != null)
+            {
+                CardInteract dragged = CardInteract.Dragged;
+                _popup.SetSlotHover(dragged != null && _popup.SlotContainsScreenPoint(screen));
+            }
+
             if (mouse.leftButton.wasPressedThisFrame)
             {
+                // 点在操作条 / 卡槽上时，这一下整个交给 UI：
+                // 不然会同时触发行动、又穿过去选中下面的卡牌或清掉选中。
+                if ((_panel != null && _panel.ContainsScreenPoint(screen))
+                    || (_popup != null && _popup.SlotContainsScreenPoint(screen)))
+                {
+                    _pressed = false;
+                    _pressedCardId = null;
+                    _pressedProp = null;
+                    return;
+                }
+
                 _pressed = true;
                 _pressPosition = screen;
                 _pressedCardId = PickCardId(screen);
@@ -642,36 +699,9 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            // 正在选附加卡：只有「这个行动确实要附加卡、而且槽还没满」时，点别的卡才是填槽
-            if (_selectedAction.HasValue && _primaryId != null && cardId != _primaryId)
-            {
-                ActionOption? selected = FindOption(_selectedAction.Value);
-                int slots = selected?.ContextSlotCount ?? 0;
-
-                if (slots > 0)
-                {
-                    if (_context.Contains(cardId))
-                    {
-                        _context.Remove(cardId);
-                        RefreshPanel();
-                        return;
-                    }
-
-                    if (_context.Count < slots)
-                    {
-                        _context.Add(cardId);
-                        RefreshPanel();
-                        return;
-                    }
-                }
-
-                // 槽满了 / 这个行动不要附加卡 → 直接改选这张
-                SelectPrimary(cardId);
-                return;
-            }
-
-            // 点同一张主卡 = 取消选中
-            if (_primaryId == cardId && _panel.IsVisible && !_selectedAction.HasValue)
+            // 点同一张主卡 = 取消选中。
+            // （附加卡不再靠"点一张牌"来填：现在是把牌拖进卡槽，见 HandleCardDrop）
+            if (_primaryId == cardId && _panel.IsVisible)
             {
                 ClearSelection();
                 return;
@@ -703,8 +733,49 @@ namespace CoolingGame.Runtime.Presentation
             string title = card != null ? card.Definition.DisplayName : cardId;
 
             _panel.Show(title, _currentOptions);
-            _panel.SetSlots(0, null, 0);
             Highlight(cardId);
+
+            if (_popup != null && _views.TryGetValue(cardId, out CardView popupCard) && popupCard != null)
+            {
+                _popup.ShowFor(popupCard.transform);
+            }
+
+            // 只有一个行动（本项目每张卡都是这样）：不用"先点方片、再点确认"，
+            // 卡一选中就把这个行动挂上，确认键直接进入"亮起 / 灰掉"两态。
+            if (_currentOptions.Count == 1 && _currentOptions[0].IsAvailable)
+            {
+                SelectAction(_currentOptions[0].Action);
+            }
+            else
+            {
+                _selectedAction = null;
+                _panel.SetConfirmState(false);
+                _popup?.SetSlot(false, false, null);
+            }
+        }
+
+        /// <summary>
+        /// 选定一个行动（只是选中，不执行）：算当前这组选择有没有配方，
+        /// 确认键亮/灰，需要附加卡就把卡槽亮出来。
+        /// </summary>
+        private void SelectAction(ActionKind action)
+        {
+            _selectedAction = action;
+            _context.Clear();
+            RestoreSlotCards();
+            _panel.SetActionSelected(action);
+
+            // 选「交谈」只是记下意图；真正抬镜头是在确认之后
+            if (action == ActionKind.Talk && !string.IsNullOrEmpty(_primaryId))
+            {
+                _talkPending = true;
+            }
+            else
+            {
+                EndTalk();
+            }
+
+            RefreshConfirmState();
         }
 
         private void ClearSelection(bool keepTalkView = false)
@@ -713,11 +784,14 @@ namespace CoolingGame.Runtime.Presentation
             _selectedAction = null;
             _context.Clear();
             _currentOptions.Clear();
+            RestoreSlotCards();
             Highlight(null);
             if (_panel != null)
             {
                 _panel.Hide();
             }
+
+            _popup?.Hide();
 
             // 交谈触发的对白要在这个视角里播完，播放期间不能把镜头放回去
             if (!keepTalkView && (_dialogue == null || !_dialogue.IsPlaying))
@@ -728,68 +802,162 @@ namespace CoolingGame.Runtime.Presentation
 
         private void OnActionSelected(ActionKind action)
         {
-            _selectedAction = action;
-            _context.Clear();
-            _panel.SetActionSelected(action);
-
-            // 选「交谈」只是记下意图；真正抬镜头是在点确认之后
-            if (action == ActionKind.Talk && !string.IsNullOrEmpty(_primaryId))
+            // 点图标：还没选中就选中它；已经选中了，这一下就是确认
+            // （没有对应配方时确认键是灰的、按钮本身就点不动）
+            if (_selectedAction != action)
             {
-                _talkPending = true;
-            }
-            else
-            {
-                EndTalk();
+                SelectAction(action);
+                return;
             }
 
-            // 点行动方片就是确认。配方里的附加槽可以先空着执行，
-            // 真缺卡时 Perform 会返回原因（面板底部的提示会告诉玩家去点哪张牌）
             OnConfirm();
         }
 
-        private void RefreshPanel()
+        /// <summary>
+        /// 重新算"现在这一组选择行不行"：确认键亮/灰、卡槽要不要露、槽里是哪张卡。
+        /// </summary>
+        private void RefreshConfirmState()
         {
-            if (!_selectedAction.HasValue)
+            if (!_selectedAction.HasValue || string.IsNullOrEmpty(_primaryId))
+            {
+                _panel.SetConfirmState(false);
+                _popup?.SetSlot(false, false, null);
+                return;
+            }
+
+            ActionKind action = _selectedAction.Value;
+            ActionOption? found = FindOption(action);
+            // 只有"必须放卡"才露卡槽：MinContextSlotCount > 0。
+            // 一张卡可能同时有「不带附加卡」和「带附加卡」两条配方（例如 I00），
+            // 这时 ContextSlotCount = 1 但 MinContextSlotCount = 0，确认键本来就能点，
+            // 再亮一个卡槽会让人以为必须先放卡。
+            bool wantsContext = found.HasValue && found.Value.MinContextSlotCount > 0;
+
+            // 有对应配方 = 亮起；没有 = 第二态（灰）
+            bool ready = _session.HasRecipeFor(_primaryId, action, _context);
+            _panel.SetConfirmState(ready);
+
+            if (_popup == null)
             {
                 return;
             }
 
-            ActionOption? option = FindOption(_selectedAction.Value);
-            if (option == null)
+            bool filled = _context.Count > 0;
+            string cardName = filled ? DisplayNameOf(_context[_context.Count - 1]) : null;
+
+            // 这个行动确实要附加卡，才亮卡槽；已经填上了也让槽留着（点它能退回来）
+            _popup.SetSlot(wantsContext || filled, filled, cardName);
+        }
+
+        private string DisplayNameOf(string cardId)
+        {
+            CardState card = _session.GetCard(cardId);
+            return card != null ? card.Definition.DisplayName : cardId;
+        }
+
+        // ── 卡槽 ────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// <see cref="CardInteract"/> 松手时问这里：这一下是普通落地，还是被卡槽收走。
+        /// 拖到槽上但配不上 → Reject（牌退回原位，确认键保持灰）。
+        /// </summary>
+        private DropDisposition HandleCardDrop(string cardId, Vector2 screenPoint)
+        {
+            if (_popup == null || !_selectedAction.HasValue || string.IsNullOrEmpty(_primaryId))
+            {
+                return DropDisposition.Place;
+            }
+
+            if (!_popup.SlotContainsScreenPoint(screenPoint))
+            {
+                return DropDisposition.Place;
+            }
+
+            ActionOption? found = FindOption(_selectedAction.Value);
+            int slots = found.HasValue ? found.Value.ContextSlotCount : 0;
+
+            if (cardId == _primaryId
+                || slots <= 0
+                || _context.Count >= slots
+                || _context.Contains(cardId))
+            {
+                return DropDisposition.Reject;
+            }
+
+            var attempt = new List<string>(_context) { cardId };
+            if (!_session.HasRecipeFor(_primaryId, _selectedAction.Value, attempt))
+            {
+                return DropDisposition.Reject;
+            }
+
+            // 配得上：收进槽里，牌从桌上消失（位置记下来，退槽时原样放回）
+            _context.Add(cardId);
+            HideSlotCard(cardId);
+            _popup.SetSlotHover(false);
+            RefreshConfirmState();
+            return DropDisposition.Consume;
+        }
+
+        /// <summary>把拖进卡槽的卡从桌上收起来。</summary>
+        private void HideSlotCard(string cardId)
+        {
+            if (!_views.TryGetValue(cardId, out CardView view) || view == null)
             {
                 return;
             }
 
-            ActionOption value = option.Value;
-            var names = new List<string>();
-            foreach (string id in _context)
-            {
-                CardState card = _session.GetCard(id);
-                names.Add(card != null ? card.Definition.DisplayName : id);
-            }
+            var interact = view.GetComponent<CardInteract>();
+            _slotCards[cardId] = interact != null ? interact.GrabOrigin : view.transform.position;
+            view.gameObject.SetActive(false);
+        }
 
-            // 只显示"必须填的"和"已经填了的"槽，不给玩家看一排空框
-            int visibleSlots = Mathf.Max(value.MinContextSlotCount, _context.Count);
-            _panel.SetSlots(visibleSlots, names, value.MinContextSlotCount);
-
-            if (!value.IsAvailable)
+        /// <summary>把卡槽里的卡原样放回桌上。</summary>
+        private void RestoreSlotCards()
+        {
+            if (_slotCards.Count == 0)
             {
-                _panel.SetHint("现在做不了这件事。");
-                _panel.SetConfirmEnabled(false);
                 return;
             }
 
-            // 只要存在「不用附加卡」的配方，确认键就该能点
-            if (_context.Count < value.MinContextSlotCount)
+            foreach (KeyValuePair<string, Vector3> pair in _slotCards)
             {
-                int missing = value.MinContextSlotCount - _context.Count;
-                _panel.SetHint(missing == 1 ? "还需要一张牌。" : "还需要 " + missing + " 张牌。");
-                _panel.SetConfirmEnabled(false);
+                if (!_views.TryGetValue(pair.Key, out CardView view) || view == null)
+                {
+                    continue;
+                }
+
+                view.gameObject.SetActive(true);
+                view.transform.position = pair.Value;
+            }
+
+            _slotCards.Clear();
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>点了一下卡槽里的卡：退槽，确认键重新按配方算。</summary>
+        private void OnSlotRemoveRequested()
+        {
+            if (_context.Count == 0)
+            {
                 return;
             }
 
-            _panel.SetHint(_context.Count > 0 ? "就这些。" : "");
-            _panel.SetConfirmEnabled(true);
+            int last = _context.Count - 1;
+            string cardId = _context[last];
+            _context.RemoveAt(last);
+
+            if (_slotCards.TryGetValue(cardId, out Vector3 origin))
+            {
+                _slotCards.Remove(cardId);
+                if (_views.TryGetValue(cardId, out CardView view) && view != null)
+                {
+                    view.gameObject.SetActive(true);
+                    view.transform.position = origin;
+                    Physics.SyncTransforms();
+                }
+            }
+
+            RefreshConfirmState();
         }
 
         private ActionOption? FindOption(ActionKind action)
@@ -876,15 +1044,10 @@ namespace CoolingGame.Runtime.Presentation
             ClearSelection();
         }
 
+        /// <summary>旧底部条时代的槽位行，现在统一走卡牌旁边的卡槽。</summary>
         private void OnSlotClicked(int index)
         {
-            if (index < 0 || index >= _context.Count)
-            {
-                return;
-            }
-
-            _context.RemoveAt(index);
-            RefreshPanel();
+            OnSlotRemoveRequested();
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -957,9 +1120,30 @@ namespace CoolingGame.Runtime.Presentation
             if (interact != null)
             {
                 interact.ApplyConfig(hoverHeight, followSpeed, liftClearance, flipDuration);
+
+                // 松手时问一下：这一下是不是拖到卡槽上了（收不收由 HandleCardDrop 定）
+                string droppedId = card.Id;
+                interact.DropFilter = screenPoint => HandleCardDrop(droppedId, screenPoint);
+
+                // 新生成的卡也要立刻跟 TableConfig 的统一缩放对齐
+                TableConfig config = ResolveTableConfig();
+                interact.ApplyScale(
+                    config != null ? config.CardScale : 1f,
+                    config != null ? config.SelectedScale : 1.08f);
             }
 
             return view;
+        }
+
+        /// <summary>场景里的 TableConfig，找不到就返回 null（按 1 倍缩放处理）。</summary>
+        private TableConfig ResolveTableConfig()
+        {
+            if (_tableConfig == null)
+            {
+                _tableConfig = FindAnyObjectByType<TableConfig>(FindObjectsInactive.Include);
+            }
+
+            return _tableConfig;
         }
 
         private Vector3 DeckPoint()
@@ -1190,12 +1374,20 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 bool on = pair.Key == cardId;
-                view.transform.localScale = on ? Vector3.one * 1.08f : Vector3.one;
 
                 var interact = view.GetComponent<CardInteract>();
                 if (interact != null)
                 {
+                    // 缩放和抬高的既有逻辑都在 CardInteract 里，这里不要直接改 localScale，
+                    // 否则会把 TableConfig 的统一缩放覆盖掉
                     interact.SetSelected(on);
+                }
+                else
+                {
+                    // 手摆的、没有 CardInteract 的卡：至少让缩放跟着配置走
+                    TableConfig config = ResolveTableConfig();
+                    view.transform.localScale = Vector3.one
+                        * (config != null ? config.ScaleFor(on) : (on ? 1.08f : 1f));
                 }
             }
         }

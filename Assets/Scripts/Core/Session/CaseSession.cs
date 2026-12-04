@@ -344,6 +344,36 @@ namespace CoolingGame.Core
             return options;
         }
 
+        /// <summary>
+        /// 这组"主卡 + 行动 + 附加卡"到底有没有对应配方（只判能不能配上，不看是否执行过）。
+        /// 确认键亮不亮、拖进卡槽的牌对不对，都问它。
+        /// </summary>
+        public bool HasRecipeFor(string primaryCardId, ActionKind action, IReadOnlyList<string> contextCardIds)
+        {
+            CardState primary = GetCard(primaryCardId);
+            if (primary == null)
+            {
+                return false;
+            }
+
+            var context = new List<CardState>(contextCardIds != null ? contextCardIds.Count : 0);
+            if (contextCardIds != null)
+            {
+                foreach (string id in contextCardIds)
+                {
+                    CardState extra = GetCard(id);
+                    if (extra == null)
+                    {
+                        return false;
+                    }
+
+                    context.Add(extra);
+                }
+            }
+
+            return Select(primary.Definition, action, context) != null;
+        }
+
         // ────────────────────────────────────────────────────────────────
         // 行动
         // ────────────────────────────────────────────────────────────────

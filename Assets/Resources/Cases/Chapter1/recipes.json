@@ -693,9 +693,9 @@
   },
   {
     "Id": "R027",
-    "Note": "[关卡一第二阶段] C34 ← 调查 I00",
+    "Note": "[关卡一第二阶段] C34 ← 调查 I00ST3（与 I00 同卡面，仅用于和 R001/R025/R026 分开）",
     "Action": "Investigate",
-    "PrimaryCardId": "I00",
+    "PrimaryCardId": "I00ST3",
     "RequiredContextCardIds": [
       "I11"
     ],
@@ -714,7 +714,7 @@
       "VN25"
     ],
     "ConsumedCardIds": [
-      "I00"
+      "I00ST3"
     ],
     "ConsumeContextCards": false,
     "TimeCost": 1

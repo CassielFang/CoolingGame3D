@@ -45,9 +45,6 @@ namespace CoolingGame.Runtime.Presentation
         [Tooltip("同帧生成的卡之间留的竖直间隙，防止共面 z-fighting")]
         [SerializeField] private float stackGap = 0.0004f;
 
-        [Tooltip("生成的卡整体缩放。调试铺开 27 张时可以调小")]
-        [SerializeField, Range(0.2f, 2f)] private float cardScale = 1f;
-
         [SerializeField] private int seed = 20251129;
 
         [Header("运行时")]
@@ -58,6 +55,9 @@ namespace CoolingGame.Runtime.Presentation
         [SerializeField] private bool spawnFaceUp = true;
 
         private readonly List<CardView> _spawned = new List<CardView>();
+
+        /// <summary>统一缩放从场景里的 TableConfig 取；没挂就按 1 倍处理。</summary>
+        private TableConfig _tableConfig;
 
         public IReadOnlyList<CardView> Spawned => _spawned;
 
@@ -91,6 +91,9 @@ namespace CoolingGame.Runtime.Presentation
             float cellWidth = Mathf.Max(0.01f, visualProfile.CardWidth * cellSpacing);
             float cellHeight = Mathf.Max(0.01f, visualProfile.CardHeight * cellSpacing);
 
+            // 统一缩放只在 TableConfig 上调，这里取现成的值
+            float cardScale = ResolveCardScale();
+
             for (int i = 0; i < count; i++)
             {
                 CardData card = cards[i];
@@ -108,10 +111,7 @@ namespace CoolingGame.Runtime.Presentation
                 CardView view = CardFactory.Create(
                     card, artCatalog, visualProfile, CardRoot, position, rotation, spawnFaceUp);
 
-                if (!Mathf.Approximately(cardScale, 1f))
-                {
-                    view.transform.localScale = Vector3.one * cardScale;
-                }
+                view.transform.localScale = Vector3.one * cardScale;
 
                 _spawned.Add(view);
                 result.Add(view);
@@ -136,6 +136,20 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             return SpawnCards(cards);
+        }
+
+        /// <summary>
+        /// 统一缩放在 TableConfig 上调（场景里的 Config 物体）。
+        /// 场景没挂 TableConfig 就当 1 倍，不影响原来的默认表现。
+        /// </summary>
+        private float ResolveCardScale()
+        {
+            if (_tableConfig == null)
+            {
+                _tableConfig = FindAnyObjectByType<TableConfig>(FindObjectsInactive.Include);
+            }
+
+            return _tableConfig != null ? _tableConfig.CardScale : 1f;
         }
 
         /// <summary>

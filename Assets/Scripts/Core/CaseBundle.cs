@@ -175,8 +175,9 @@ namespace CoolingGame.Core
         // 校验（契约 §7）。与 Python 侧 validate_bundle() 同语义。
         // ────────────────────────────────────────────────────────────────
 
+        // 允许 ST 后缀：同一张卡在不同阶段需要拆成不同 ID 时用（例如 I00 与 I00ST3 卡面相同）
         private static readonly Regex CardIdPattern =
-            new Regex(@"^(S\d{2}|I\d{2}|MP\d{2}|P\d{2}|SP\d{2})$", RegexOptions.Compiled);
+            new Regex(@"^(S\d{2}|I\d{2}|MP\d{2}|P\d{2}|SP\d{2})(ST\d+)?$", RegexOptions.Compiled);
 
         private static readonly Regex ClueIdPattern = new Regex(@"^C\d{2}$", RegexOptions.Compiled);
         private static readonly Regex PageIdPattern = new Regex(@"^Q\d{2}$", RegexOptions.Compiled);
@@ -247,7 +248,7 @@ namespace CoolingGame.Core
 
                 if (!CardIdPattern.IsMatch(card.Id ?? ""))
                 {
-                    issues.Add(Error("id-format", "cards/" + card.Id, "卡牌 ID 不符合前缀规则（S/I/MP/P/SP + 两位数字）"));
+                    issues.Add(Error("id-format", "cards/" + card.Id, "卡牌 ID 不符合前缀规则（S/I/MP/P/SP + 两位数字，可带 ST 阶段后缀）"));
                 }
             }
 

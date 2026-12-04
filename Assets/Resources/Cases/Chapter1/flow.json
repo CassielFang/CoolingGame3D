@@ -62,7 +62,7 @@
       "SwitchToSceneId": "S00",
       "ClearCards": false,
       "GrantCardIds": [
-        "I00",
+        "I00ST3",
         "P08"
       ],
       "AddQuestionPageIds": [
