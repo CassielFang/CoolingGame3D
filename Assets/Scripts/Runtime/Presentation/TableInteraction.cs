@@ -69,6 +69,9 @@ namespace CoolingGame.Runtime.Presentation
         private TableEnvironment _environment;
         private TalkView _talkView;
         private bool _talkPending;
+
+        /// <summary>开局第一批发牌不弹感叹号，之后的才算"笔记本有变化"。</summary>
+        private bool _gameStarted;
         private TableProp _pressedProp;
 
         /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
@@ -1073,8 +1076,13 @@ namespace CoolingGame.Runtime.Presentation
             // 新卡先出现在牌堆，再一张张飞过去
             CardView view = SpawnAt(card, DeckPoint());
 
-            // 新牌意味着笔记本里可能有新线索
-            SetPropAlert(TableProp.PropKind.Notebook, true);
+            // 只有带线索的新卡才提示"笔记本里有新东西"；开局那批发牌不算
+            if (_gameStarted && !string.IsNullOrEmpty(card.Definition.ClueId))
+            {
+                SetPropAlert(TableProp.PropKind.Notebook, true);
+            }
+
+            _gameStarted = true;
 
             if (view == null)
             {
