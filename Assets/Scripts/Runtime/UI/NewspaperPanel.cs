@@ -18,6 +18,8 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private TMP_Text body;
 
         private CoolingGame.Core.CaseSession _session;
+
+        private TMPro.TMP_SpriteAsset _stainSprite;
         [SerializeField] private Button closeButton;
         [SerializeField] private TMP_FontAsset font;
 
@@ -520,10 +522,24 @@ namespace CoolingGame.Runtime.UI
             if (_headline != null) _headline.text = WrapTitle(data.Title);
             if (_dateLine != null) _dateLine.text = string.IsNullOrEmpty(issue) ? "斯威克邮报" : issue;
             if (_subhead != null) _subhead.text = subhead;
-            if (_article != null) _article.text = article;
+            if (_article != null)
+            {
+                // 正文里的污渍用美术的污渍图（TMP 内嵌 sprite）
+                if (_stainSprite == null)
+                {
+                    _stainSprite = Resources.Load<TMPro.TMP_SpriteAsset>("UI/StainSprite");
+                }
+
+                if (_stainSprite != null)
+                {
+                    _article.spriteAsset = _stainSprite;
+                }
+
+                _article.text = article;
+            }
         }
 
-        /// <summary>未解锁的段落显示成一片被污渍糊住的痕迹。</summary>
+        /// <summary>未解锁的段落显示成一片被污渍糊住的痕迹（用美术的污渍图）。</summary>
         private static string StainLine(int length)
         {
             int count = Mathf.Clamp(length / 2, 8, 42);
