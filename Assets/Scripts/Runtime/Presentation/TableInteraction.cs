@@ -70,6 +70,103 @@ namespace CoolingGame.Runtime.Presentation
         private TalkView _talkView;
         private bool _talkPending;
 
+        /// <summary>开场教学：依次高亮桌上前三张卡，点一下就换下一张。</summary>
+        private void StartTutorial()
+        {
+            _tutorTargets.Clear();
+            _tutorIndex = -1;
+
+            foreach (CardView view in _views.Values)
+            {
+                // 开局时桌面可能被主菜单暂时藏起来，这里不看 active，只看有没有卡
+                if (view != null && view.Card != null)
+                {
+                    _tutorTargets.Add(view);
+                }
+            }
+
+            if (_tutorTargets.Count == 0)
+            {
+                return;
+            }
+
+            _tutorTargets.Sort((a, b) => string.CompareOrdinal(a.CardId, b.CardId));
+            if (_tutorTargets.Count > tutorCardCount)
+            {
+                _tutorTargets.RemoveRange(tutorCardCount, _tutorTargets.Count - tutorCardCount);
+            }
+
+            _tutorIndex = 0;
+            ShowTutorHighlight();
+        }
+
+        private void ShowTutorHighlight()
+        {
+            for (int i = 0; i < _tutorTargets.Count; i++)
+            {
+                CardView view = _tutorTargets[i];
+                if (view == null)
+                {
+                    continue;
+                }
+
+                if (i == _tutorIndex)
+                {
+                    TutorHighlight.Attach(view.gameObject, 0.03f);
+                }
+                else
+                {
+                    var old = view.GetComponentInChildren<TutorHighlight>(true);
+                    if (old != null)
+                    {
+                        old.gameObject.SetActive(false);
+                    }
+                }
+            }
+        }
+
+        /// <summary>玩家点过一张卡，教学挪到下一张；三张都点过就结束。</summary>
+        private void AdvanceTutorial()
+        {
+            if (_tutorIndex < 0)
+            {
+                return;
+            }
+
+            var current = _tutorIndex < _tutorTargets.Count ? _tutorTargets[_tutorIndex] : null;
+            if (current != null)
+            {
+                var old = current.GetComponentInChildren<TutorHighlight>(true);
+                if (old != null)
+                {
+                    Destroy(old.gameObject);
+                }
+            }
+
+            _tutorIndex++;
+            if (_tutorIndex >= _tutorTargets.Count)
+            {
+                // 教学还没满三张、而正好有新卡出现，就继续教下一张
+                if (_tutorTargets.Count < tutorCardCount)
+                {
+                    foreach (CardView view in _views.Values)
+                    {
+                        if (view != null && view.Card != null && !_tutorTargets.Contains(view))
+                        {
+                            _tutorTargets.Add(view);
+                            ShowTutorHighlight();
+                            return;
+                        }
+                    }
+                }
+
+                _tutorIndex = -1;
+                return;
+            }
+
+            ShowTutorHighlight();
+        }
+
         /// <summary>开局第一批发牌不弹感叹号，之后的才算"笔记本有变化"。</summary>
         private bool _gameStarted;
 
@@ -77,6 +174,12 @@ namespace CoolingGame.Runtime.Presentation
 
         /// <summary>笔记本里有玩家还没看的新内容。</summary>
         private bool _notebookHasNews;
+
+        [Tooltip("开场教学高亮几张卡")]
+        [SerializeField] private int tutorCardCount = 3;
+
+        private readonly List<CardView> _tutorTargets = new List<CardView>();
+        private int _tutorIndex = -1;
         private TableProp _pressedProp;
 
         /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
@@ -304,6 +407,9 @@ namespace CoolingGame.Runtime.Presentation
 
                 // 按当前地点摆好地点卡（警局里不该出现"前往警察局"）
                 RefreshCardVisibility();
+
+                // 开场教学：把桌上前几张卡描一圈闪烁的边框，提示玩家去点
+                StartTutorial();
             }
             catch (Exception exception)
             {
@@ -760,6 +866,9 @@ namespace CoolingGame.Runtime.Presentation
 
         private void SelectPrimary(string cardId)
         {
+            // 玩家真的点了卡，教学往下走
+            AdvanceTutorial();
+
             _session.Inspect(cardId);
             _primaryId = cardId;
             _context.Clear();

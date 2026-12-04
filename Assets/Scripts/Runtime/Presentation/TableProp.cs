@@ -78,7 +78,7 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             // 摆在物件自身范围内（别伸出桌子边缘，那样会出画）
-            _alert.transform.localPosition = new Vector3(-0.18f, 0.05f, 0.16f);
+            _alert.transform.localPosition = new Vector3(-0.28f, 0.05f, 0.26f);
             _alert.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             _alert.transform.localScale = new Vector3(0.1f, 0.1f, 1f);
             _alert.SetActive(true);
