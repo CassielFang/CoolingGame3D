@@ -72,6 +72,9 @@ namespace CoolingGame.Runtime.Presentation
 
         /// <summary>开局第一批发牌不弹感叹号，之后的才算"笔记本有变化"。</summary>
         private bool _gameStarted;
+
+        private int _lastClueCount = -1;
+        private int _lastPageCount = -1;
         private TableProp _pressedProp;
 
         /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
@@ -349,6 +352,22 @@ namespace CoolingGame.Runtime.Presentation
 
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
+
+            // 笔记本内容有变化（新线索 / 新问题页）→ 桌角笔记本亮感叹号
+            if (_session != null)
+            {
+                int clueCount = _session.Notebook.Entries.Count;
+                int pageCount = _session.QuestionBook.Count;
+
+                if (_lastClueCount >= 0
+                    && (clueCount > _lastClueCount || pageCount > _lastPageCount))
+                {
+                    SetPropAlert(TableProp.PropKind.Notebook, true);
+                }
+
+                _lastClueCount = clueCount;
+                _lastPageCount = pageCount;
+            }
 
             Mouse mouse = Mouse.current;
             if (mouse == null || _session == null)
@@ -1083,7 +1102,6 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             _gameStarted = true;
-
             if (view == null)
             {
                 return;

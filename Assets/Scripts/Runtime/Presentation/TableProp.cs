@@ -77,11 +77,44 @@ namespace CoolingGame.Runtime.Presentation
                 renderer.sharedMaterial = material;
             }
 
-            // 浮在物件上方一点，略朝相机（桌角物件本身是平躺的）
-            _alert.transform.localPosition = new Vector3(0f, 0.02f, -0.28f);
+            // 浮在物件左上角一点，略朝相机（桌角物件本身是平躺的）
+            _alert.transform.localPosition = new Vector3(-0.42f, 0.03f, 0.42f);
             _alert.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            _alert.transform.localScale = new Vector3(0.12f, 0.12f, 1f);
+            _alert.transform.localScale = new Vector3(0.1f, 0.1f, 1f);
             _alert.SetActive(true);
+
+            // 弹出来（不要硬切）
+            if (_alertAnim != null)
+            {
+                StopCoroutine(_alertAnim);
+            }
+
+            _alertAnim = StartCoroutine(PopIn(_alert.transform));
+        }
+
+        private Coroutine _alertAnim;
+
+        private System.Collections.IEnumerator PopIn(Transform target)
+        {
+            Vector3 full = new Vector3(0.1f, 0.1f, 1f);
+            float t = 0f;
+            while (t < 1f)
+            {
+                if (target == null)
+                {
+                    yield break;
+                }
+
+                t += Time.deltaTime / 0.18f;
+                float eased = 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
+                target.localScale = Vector3.Lerp(full * 0.4f, full * 1.08f, eased);
+                yield return null;
+            }
+
+            if (target != null)
+            {
+                target.localScale = full;
+            }
         }
     }
 }
