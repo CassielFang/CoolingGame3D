@@ -102,6 +102,7 @@ namespace CoolingGame.Runtime.Presentation
 
         private void ShowTutorHighlight()
         {
+            // 教学期间，桌上还没点过的教学卡一起闪，玩家一眼能看出"这几张都要点"
             for (int i = 0; i < _tutorTargets.Count; i++)
             {
                 CardView view = _tutorTargets[i];
@@ -110,18 +111,7 @@ namespace CoolingGame.Runtime.Presentation
                     continue;
                 }
 
-                if (i == _tutorIndex)
-                {
-                    TutorHighlight.Attach(view.gameObject, 0.008f);
-                }
-                else
-                {
-                    var old = view.GetComponentInChildren<TutorHighlight>(true);
-                    if (old != null)
-                    {
-                        old.gameObject.SetActive(false);
-                    }
-                }
+                TutorHighlight.Attach(view.gameObject, 0.008f);
             }
         }
 
