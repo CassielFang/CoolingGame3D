@@ -4,6 +4,7 @@ using CoolingGame.Runtime.Data;
 using CoolingGame.Runtime.UI;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -15,6 +16,7 @@ namespace FocusTest
     /// VN01 是 ST1 完成、进入 ST2 之前播放的那一段（flow.json 里 ST1.CompletedDialogueId）。
     ///
     /// 不往场景里放任何对象：进入 Play 且当前场景是 FocusLab 时自动创建。
+    /// 按钮默认隐藏，运行时同时按下 G+M 切换显示/隐藏。
     /// 删除测试项时，直接删掉本文件即可。
     /// </summary>
     public sealed class TestSt2VnButton : MonoBehaviour
@@ -32,6 +34,12 @@ namespace FocusTest
         private const int CanvasSortingOrder = 21;
 
         private DialogueOverlay _overlay;
+
+        /// <summary>默认隐藏；同时按下 G+M 切换显示/隐藏。</summary>
+        private GameObject _buttonObject;
+
+        /// <summary>上一帧 G+M 是否同时按住，用于只在按下沿切换一次。</summary>
+        private bool _chordWasPressed;
 
 #if UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -92,6 +100,29 @@ namespace FocusTest
             }
 
             BuildButton();
+        }
+
+        private void Update()
+        {
+            var keyboard = Keyboard.current;
+            var chordPressed = keyboard != null && keyboard.gKey.isPressed && keyboard.mKey.isPressed;
+
+            // 只在“刚同时按下”的那一帧切换，按住不放不会反复开合。
+            if (chordPressed && !_chordWasPressed && _buttonObject != null)
+            {
+                SetButtonVisible(!_buttonObject.activeSelf);
+            }
+
+            _chordWasPressed = chordPressed;
+        }
+
+        private void SetButtonVisible(bool visible)
+        {
+            _buttonObject.SetActive(visible);
+            if (visible)
+            {
+                _buttonObject.transform.SetAsLastSibling();
+            }
         }
 
         private void BuildButton()
@@ -158,6 +189,10 @@ namespace FocusTest
             label.alignment = TextAlignmentOptions.Left;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;
+
+            // 默认隐藏，避免正常游戏时误触；运行时同时按下 G+M 切换。
+            _buttonObject = buttonObject;
+            buttonObject.SetActive(false);
         }
 
         private static TMP_FontAsset LoadFont()
