@@ -69,6 +69,107 @@ namespace CoolingGame.Runtime.Presentation
         private TableEnvironment _environment;
         private TalkView _talkView;
         private bool _talkPending;
+
+        /// <summary>开场教学：依次高亮桌上前三张卡，点一下就换下一张。</summary>
+        private void StartTutorial()
+        {
+            _tutorTargets.Clear();
+            _tutorIndex = -1;
+
+            foreach (CardView view in _views.Values)
+            {
+                // 开局时桌面可能被主菜单暂时藏起来，这里不看 active，只看有没有卡
+                if (view != null && view.Card != null)
+                {
+                    _tutorTargets.Add(view);
+                }
+            }
+
+            if (_tutorTargets.Count == 0)
+            {
+                return;
+            }
+
+            _tutorTargets.Sort((a, b) => string.CompareOrdinal(a.CardId, b.CardId));
+            if (_tutorTargets.Count > tutorCardCount)
+            {
+                _tutorTargets.RemoveRange(tutorCardCount, _tutorTargets.Count - tutorCardCount);
+            }
+
+            _tutorIndex = 0;
+            ShowTutorHighlight();
+        }
+
+        private void ShowTutorHighlight()
+        {
+            // 教学期间，桌上还没点过的教学卡一起闪，玩家一眼能看出"这几张都要点"
+            for (int i = 0; i < _tutorTargets.Count; i++)
+            {
+                CardView view = _tutorTargets[i];
+                if (view == null)
+                {
+                    continue;
+                }
+
+                TutorHighlight.Attach(view.gameObject, 0.008f);
+            }
+        }
+
+        /// <summary>玩家点过一张卡，教学挪到下一张；三张都点过就结束。</summary>
+        private void AdvanceTutorial()
+        {
+            if (_tutorIndex < 0)
+            {
+                return;
+            }
+
+            var current = _tutorIndex < _tutorTargets.Count ? _tutorTargets[_tutorIndex] : null;
+            if (current != null)
+            {
+                var old = current.GetComponentInChildren<TutorHighlight>(true);
+                if (old != null)
+                {
+                    Destroy(old.gameObject);
+                }
+            }
+
+            _tutorIndex++;
+            if (_tutorIndex >= _tutorTargets.Count)
+            {
+                // 教学还没满三张、而正好有新卡出现，就继续教下一张
+                if (_tutorTargets.Count < tutorCardCount)
+                {
+                    foreach (CardView view in _views.Values)
+                    {
+                        if (view != null && view.Card != null && !_tutorTargets.Contains(view))
+                        {
+                            _tutorTargets.Add(view);
+                            ShowTutorHighlight();
+                            return;
+                        }
+                    }
+                }
+
+                _tutorIndex = -1;
+                return;
+            }
+
+            ShowTutorHighlight();
+        }
+
+        /// <summary>开局第一批发牌不弹感叹号，之后的才算"笔记本有变化"。</summary>
+        private bool _gameStarted;
+
+        private int _lastNotebookSignature = -1;
+
+        /// <summary>笔记本里有玩家还没看的新内容。</summary>
+        private bool _notebookHasNews;
+
+        [Tooltip("开场教学高亮几张卡")]
+        [SerializeField] private int tutorCardCount = 3;
+
+        private readonly List<CardView> _tutorTargets = new List<CardView>();
+        private int _tutorIndex = -1;
         private TableProp _pressedProp;
 
         /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
@@ -81,6 +182,9 @@ namespace CoolingGame.Runtime.Presentation
         private readonly Dictionary<string, Vector3> _slotCards = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
         private readonly Queue<CardView> _dealQueue = new Queue<CardView>();
+
+        /// <summary>侦探卡 id（MP01/MP02）：点它们可以切换办案人。</summary>
+        private readonly HashSet<string> _bundleDetectiveIds = new HashSet<string>(StringComparer.Ordinal);
 
         private string _primaryId;
         private ActionKind? _selectedAction;
@@ -214,6 +318,15 @@ namespace CoolingGame.Runtime.Presentation
                 // 改了 JSON 之后不清理会拿到上一版剧本。
                 CaseContent.ClearCache();
                 CaseBundle bundle = CaseContent.Load();
+
+                _bundleDetectiveIds.Clear();
+                foreach (DetectiveData detective in bundle.Detectives)
+                {
+                    if (detective != null && !string.IsNullOrEmpty(detective.Id))
+                    {
+                        _bundleDetectiveIds.Add(detective.Id);
+                    }
+                }
                 Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
                 _session = new CaseSession(bundle);
                 Debug.Log("[桌面] Session 已建立：" + (_session != null));
@@ -255,6 +368,10 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 _newspaper = FindAnyObjectByType<NewspaperPanel>(FindObjectsInactive.Include);
+                if (_newspaper != null && _session != null)
+                {
+                    _newspaper.Bind(_session);
+                }
                 if (_newspaper != null)
                 {
                     _newspaper.Closed += RestoreProp;
@@ -280,6 +397,9 @@ namespace CoolingGame.Runtime.Presentation
 
                 // 按当前地点摆好地点卡（警局里不该出现"前往警察局"）
                 RefreshCardVisibility();
+
+                // 开场教学：把桌上前几张卡描一圈闪烁的边框，提示玩家去点
+                StartTutorial();
             }
             catch (Exception exception)
             {
@@ -330,6 +450,29 @@ namespace CoolingGame.Runtime.Presentation
 
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
+
+            // 笔记本内容变了就亮感叹号：线索数、问题页数、已填槽数任一变化都算
+            if (_session != null)
+            {
+                int clueCount = _session.Notebook.Entries.Count;
+                int pageCount = _session.QuestionBook.Count;
+                int filledSlots = 0;
+                for (int i = 0; i < _session.QuestionBook.Count; i++)
+                {
+                    filledSlots += _session.QuestionBook.Pages[i].FilledCount;
+                }
+
+                int signature = clueCount * 10000 + pageCount * 100 + filledSlots;
+                if (_lastNotebookSignature >= 0 && signature != _lastNotebookSignature)
+                {
+                    _notebookHasNews = true;
+                }
+
+                _lastNotebookSignature = signature;
+
+                // 每帧同步，物件被隐藏（打开笔记本时）再放回来也能正确显示
+                SetPropAlert(TableProp.PropKind.Notebook, _notebookHasNews);
+            }
 
             Mouse mouse = Mouse.current;
             if (mouse == null || _session == null)
@@ -511,11 +654,14 @@ namespace CoolingGame.Runtime.Presentation
             {
                 case TableProp.PropKind.Notebook:
                     HideProp(prop);
+                    prop.SetAlert(false);
+                    _notebookHasNews = false;   // 玩家已经打开看过了
                     _notebook?.Open();
                     break;
 
                 case TableProp.PropKind.Newspaper:
                     HideProp(prop);
+                    prop.SetAlert(false);
                     OpenNewspaper(prop.NewspaperId);
                     break;
             }
@@ -657,6 +803,23 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 点办案人卡（莫里森 / 雪莉）= 切换当前办案人。
+            // 有些配方必须换人来才能触发（剧本里的「⇄ 切换办案人」）。
+            if (card.Definition.Category == CardCategory.Person
+                && _bundleDetectiveIds.Contains(cardId)
+                && card.IsFaceUp)
+            {
+                if (_session.ActiveDetectiveId != cardId)
+                {
+                    _session.SetDetective(cardId);
+                    _panel.Hide();
+                    ClearSelection();
+                    ShowToast("现在是 " + card.Definition.DisplayName + " 办案");
+                }
+
+                return;
+            }
+
             // 背面：先翻开（逻辑 + 视觉一起）
             if (!card.IsFaceUp)
             {
@@ -693,6 +856,9 @@ namespace CoolingGame.Runtime.Presentation
 
         private void SelectPrimary(string cardId)
         {
+            // 玩家真的点了卡，教学往下走
+            AdvanceTutorial();
+
             _session.Inspect(cardId);
             _primaryId = cardId;
             _context.Clear();
@@ -965,6 +1131,14 @@ namespace CoolingGame.Runtime.Presentation
 
                 _panel.Hide();
 
+                // 第一阶段：真正用放大镜查过之后才盖 [CHECKED] 章
+                if (_session.CurrentNodeId == "ST1"
+                    && _views.TryGetValue(primary, out CardView checkedView)
+                    && checkedView != null)
+                {
+                    checkedView.SetChecked(true);
+                }
+
                 // 确认成功、而且是交谈 → 这时才抬镜头、摆对面立绘
                 if (talking)
                 {
@@ -1029,6 +1203,14 @@ namespace CoolingGame.Runtime.Presentation
         {
             // 新卡先出现在牌堆，再一张张飞过去
             CardView view = SpawnAt(card, DeckPoint());
+
+            // 只有带线索的新卡才提示"笔记本里有新东西"；开局那批发牌不算
+            if (_gameStarted && !string.IsNullOrEmpty(card.Definition.ClueId))
+            {
+                SetPropAlert(TableProp.PropKind.Notebook, true);
+            }
+
+            _gameStarted = true;
             if (view == null)
             {
                 return;
@@ -1038,6 +1220,13 @@ namespace CoolingGame.Runtime.Presentation
             if (!_dealing)
             {
                 StartCoroutine(DealLoop());
+            }
+
+            // 教学还没教满三张 → 新卡直接接上高亮
+            if (_tutorIndex >= 0 && _tutorTargets.Count < tutorCardCount && !_tutorTargets.Contains(view))
+            {
+                _tutorTargets.Add(view);
+                ShowTutorHighlight();
             }
         }
 
@@ -1473,6 +1662,20 @@ namespace CoolingGame.Runtime.Presentation
         private void OnNewspaper(string newspaperId)
         {
             Debug.Log("[报纸] " + newspaperId);
+            SetPropAlert(TableProp.PropKind.Newspaper, true);
+        }
+
+        /// <summary>更新桌角物件上的"有新内容"感叹号。</summary>
+        private void SetPropAlert(TableProp.PropKind kind, bool on)
+        {
+            var props = FindObjectsByType<TableProp>(FindObjectsInactive.Include);
+            for (int i = 0; i < props.Length; i++)
+            {
+                if (props[i] != null && props[i].Kind == kind)
+                {
+                    props[i].SetAlert(on);
+                }
+            }
         }
 
         private void OnSceneChanged(string sceneId)
@@ -1490,6 +1693,17 @@ namespace CoolingGame.Runtime.Presentation
 
             // 但"留在警局"的牌要跟着收起/放回
             RefreshCardVisibility();
+        }
+
+        /// <summary>临时提示（切换办案人这类轻量反馈）。</summary>
+        private void ShowToast(string message)
+        {
+            Debug.Log("[提示] " + message);
+
+            if (_panel != null)
+            {
+                _panel.ShowMessage(message);
+            }
         }
 
         /// <summary>让视图跟上卡牌状态：被收起的牌隐藏，回到警局再显示。</summary>
@@ -1527,7 +1741,12 @@ namespace CoolingGame.Runtime.Presentation
                     continue;
                 }
 
-                view.gameObject.SetActive(card.Zone != CoolingGame.Core.CardZone.Consumed);
+                // 现场拿到的人物卡属于那个现场，回警局不带回来
+                bool belongsHere = card.Definition.CrossScene
+                                   || string.IsNullOrEmpty(card.AcquiredSceneId)
+                                   || card.AcquiredSceneId == _session.CurrentSceneId;
+
+                view.gameObject.SetActive(card.Zone != CoolingGame.Core.CardZone.Consumed && belongsHere);
             }
         }
     }

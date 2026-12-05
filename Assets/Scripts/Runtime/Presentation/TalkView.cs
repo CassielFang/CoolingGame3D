@@ -177,6 +177,22 @@ namespace CoolingGame.Runtime.Presentation
                 // Unlit + AlphaClip：立绘的实体部分写深度，桌子才能挡住它的下半身
                 // （纯透明混合 ZWrite=0 会让立绘盖在桌子上）
                 Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+
+                if (shader == null)
+                {
+                    // 构建版里 URP Unlit 有可能被 strip 掉（Shader.Find 返回 null）。
+                    // 退一步用 Lit —— 卡面用的就是它，一定在包里；再加自发光，
+                    // 免得交谈时灯被压暗之后立绘变成一片黑。
+                    shader = Shader.Find("Universal Render Pipeline/Lit");
+                    Debug.LogWarning("[交谈] URP Unlit 找不到，改用 Lit");
+                }
+
+                if (shader == null)
+                {
+                    Debug.LogError("[交谈] 找不到可用 shader，立绘无法显示");
+                    return;
+                }
+
                 _portraitMaterial = new Material(shader);
                 _portraitMaterial.SetFloat("_Surface", 0f);      // Opaque
                 _portraitMaterial.SetFloat("_Blend", 0f);
@@ -187,10 +203,18 @@ namespace CoolingGame.Runtime.Presentation
                 _portraitMaterial.SetFloat("_Cutoff", 0.5f);
                 _portraitMaterial.EnableKeyword("_ALPHATEST_ON");
                 _portraitMaterial.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                _portraitMaterial.EnableKeyword("_EMISSION");
+                _portraitMaterial.SetColor("_EmissionColor", new Color(0.9f, 0.88f, 0.84f, 1f));
                 _portraitMaterial.renderQueue = 2450;
 
                 var renderer = _portraitRoot.GetComponent<Renderer>();
                 renderer.sharedMaterial = _portraitMaterial;
+            }
+
+            if (_portraitMaterial == null)
+            {
+                Debug.LogError("[交谈] 立绘材质没建起来，跳过显示");
+                return;
             }
 
             float aspect = texture.width / (float)Mathf.Max(1, texture.height);

@@ -16,6 +16,10 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private RectTransform root;
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text body;
+
+        private CoolingGame.Core.CaseSession _session;
+
+        private TMPro.TMP_SpriteAsset _stainSprite;
         [SerializeField] private Button closeButton;
         [SerializeField] private TMP_FontAsset font;
 
@@ -495,10 +499,57 @@ namespace CoolingGame.Runtime.UI
             string subhead = lines.Length > 1 ? lines[1].Trim() : "";
             string article = lines.Length > 2 ? string.Join("\n", lines, 2, lines.Length - 2).Trim() : "";
 
+            // 有分段数据：未解锁的段落用污渍遮住（策划后续改 json 的 UnlockClueId 即可）
+            if (data.Sections != null && data.Sections.Count > 0)
+            {
+                var builder = new System.Text.StringBuilder();
+                foreach (NewspaperSectionData section in data.Sections)
+                {
+                    if (section == null || string.IsNullOrEmpty(section.Text))
+                    {
+                        continue;
+                    }
+
+                    bool unlocked = string.IsNullOrEmpty(section.UnlockClueId)
+                                    || (_session != null && _session.Notebook.Contains(section.UnlockClueId));
+
+                    builder.AppendLine(unlocked ? section.Text : StainLine(section.Text.Length));
+                }
+
+                article = builder.ToString().Trim();
+            }
+
             if (_headline != null) _headline.text = WrapTitle(data.Title);
             if (_dateLine != null) _dateLine.text = string.IsNullOrEmpty(issue) ? "斯威克邮报" : issue;
             if (_subhead != null) _subhead.text = subhead;
-            if (_article != null) _article.text = article;
+            if (_article != null)
+            {
+                // 正文里的污渍用美术的污渍图（TMP 内嵌 sprite）
+                if (_stainSprite == null)
+                {
+                    _stainSprite = Resources.Load<TMPro.TMP_SpriteAsset>("UI/StainSprite");
+                }
+
+                if (_stainSprite != null)
+                {
+                    _article.spriteAsset = _stainSprite;
+                }
+
+                _article.text = article;
+            }
+        }
+
+        /// <summary>未解锁的段落显示成一片被污渍糊住的痕迹（用美术的污渍图）。</summary>
+        private static string StainLine(int length)
+        {
+            int count = Mathf.Clamp(length / 2, 8, 42);
+            return new string('▓', count);
+        }
+
+        /// <summary>绑定案件会话，用于判断报纸段落是否解锁。</summary>
+        public void Bind(CoolingGame.Core.CaseSession session)
+        {
+            _session = session;
         }
 
         private static string WrapTitle(string value)

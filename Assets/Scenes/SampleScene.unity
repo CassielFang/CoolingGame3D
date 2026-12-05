@@ -166,6 +166,8 @@ MonoBehaviour:
   followSpeed: 20
   liftClearance: 0.006
   flipDuration: 0.22
+  cardScale: 1
+  selectedScale: 1.08
 --- !u!4 &30902378
 Transform:
   m_ObjectHideFlags: 0
@@ -992,6 +994,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueFontSize
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: selectedInk.b
       value: 0.03
       objectReference: {fileID: 0}
@@ -1002,6 +1008,18 @@ PrefabInstance:
     - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: selectedInk.r
       value: 0.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueGroupWidth
+      value: 360
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueEntrySize.x
+      value: 472
+      objectReference: {fileID: 0}
+    - target: {fileID: 765748914239735899, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: clueEntrySize.y
+      value: 48
       objectReference: {fileID: 0}
     - target: {fileID: 1598544656275590351, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_SizeDelta.x
@@ -1760,6 +1778,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3652552012648265220, guid: 1d83ea2c1e9509749bb2d23ce4dc2590, type: 3}
+      propertyPath: confirmIcon
+      value: 
+      objectReference: {fileID: 21300000, guid: 54992d2e9dd02a848907c9ffa6bbc1fc, type: 3}
     - target: {fileID: 5217602626128784738, guid: 1d83ea2c1e9509749bb2d23ce4dc2590, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 4279192691
@@ -2097,6 +2119,7 @@ GameObject:
   - component: {fileID: 1625613615}
   - component: {fileID: 1625613616}
   - component: {fileID: 1625613617}
+  - component: {fileID: 1625613618}
   m_Layer: 0
   m_Name: Table
   m_TagString: Untagged
@@ -2163,10 +2186,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1418dadd6d322064d9268d3b127d012c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.GameControls
-  buttonWidth: 86
-  buttonHeight: 40
-  margin: 18
-  gap: 8
+  buttonWidth: 150
+  buttonHeight: 150
+  margin: 30
+  gap: 20
+--- !u!114 &1625613618
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625613614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8abf539fa468c7044ac7ec88901127da, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.MainMenuPanel
+  background: {fileID: 0}
 --- !u!1001 &1756658807
 PrefabInstance:
   m_ObjectHideFlags: 0

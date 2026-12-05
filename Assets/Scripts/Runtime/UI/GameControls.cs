@@ -10,10 +10,10 @@ namespace CoolingGame.Runtime.UI
     /// </summary>
     public sealed class GameControls : MonoBehaviour
     {
-        [SerializeField] private float buttonWidth = 86f;
-        [SerializeField] private float buttonHeight = 40f;
-        [SerializeField] private float margin = 18f;
-        [SerializeField] private float gap = 8f;
+        [SerializeField] private float buttonWidth = 150f;
+        [SerializeField] private float buttonHeight = 150f;
+        [SerializeField] private float margin = 30f;
+        [SerializeField] private float gap = 20f;
 
         private void Start()
         {
@@ -33,8 +33,37 @@ namespace CoolingGame.Runtime.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            BuildButton("退出", new Vector2(margin, margin), Quit, canvasGo.transform);
-            BuildButton("重新开始", new Vector2(margin + buttonWidth + gap, margin), Restart, canvasGo.transform);
+            BuildIconButton("UI/ExitIcon", "退出", new Vector2(margin, margin), Quit, canvasGo.transform);
+            BuildIconButton("UI/RestartIcon", "重新开始", new Vector2(margin + buttonWidth + gap, margin), Restart, canvasGo.transform);
+        }
+
+        private void BuildIconButton(string resourcePath, string label, Vector2 anchoredPosition, UnityEngine.Events.UnityAction onClick, Transform parent)
+        {
+            var texture = Resources.Load<Texture2D>(resourcePath);
+            if (texture == null)
+            {
+                BuildButton(label, anchoredPosition, onClick, parent);
+                return;
+            }
+
+            var go = new GameObject("GameControl_" + label, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(1f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(1f, 0f);
+            rect.sizeDelta = new Vector2(buttonWidth, buttonHeight);
+            rect.anchoredPosition = new Vector2(-anchoredPosition.x, anchoredPosition.y);
+
+            var image = go.GetComponent<Image>();
+            image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            image.color = Color.white;
+            image.preserveAspect = true;
+
+            var button = go.GetComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(onClick);
         }
 
         private void BuildButton(string label, Vector2 anchoredPosition, UnityEngine.Events.UnityAction onClick, Transform parent)
