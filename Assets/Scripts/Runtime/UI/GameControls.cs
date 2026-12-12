@@ -7,13 +7,25 @@ namespace CoolingGame.Runtime.UI
     /// <summary>
     /// 屏幕右下角的两个小按钮：退出、重新开始。
     /// 都在代码里生成，不依赖任何 Prefab，免得调试时还要去场景里拖。
+    ///
+    /// 尺寸 / 边距 / 间距不在这里存：统一由场景里的 TableConfig 推过来
+    /// （见 ApplyLayout），这样在 Inspector 里改完立刻就能看到按钮变化，
+    /// 不用改脚本、也不用重进 Play。
     /// </summary>
     public sealed class GameControls : MonoBehaviour
     {
-        [SerializeField] private float buttonWidth = 150f;
-        [SerializeField] private float buttonHeight = 150f;
-        [SerializeField] private float margin = 30f;
-        [SerializeField] private float gap = 20f;
+        private const float DefaultButtonWidth = 150f;
+        private const float DefaultButtonHeight = 150f;
+        private const float DefaultMargin = 30f;
+        private const float DefaultGap = 20f;
+
+        private float buttonWidth = DefaultButtonWidth;
+        private float buttonHeight = DefaultButtonHeight;
+        private float buttonMargin = DefaultMargin;
+        private float buttonGap = DefaultGap;
+
+        private RectTransform exitButton;
+        private RectTransform restartButton;
 
         private void Start()
         {
@@ -33,40 +45,43 @@ namespace CoolingGame.Runtime.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            BuildIconButton("UI/ExitIcon", "退出", new Vector2(margin, margin), Quit, canvasGo.transform);
-            BuildIconButton("UI/RestartIcon", "重新开始", new Vector2(margin + buttonWidth + gap, margin), Restart, canvasGo.transform);
+            exitButton = BuildButton("UI/ExitIcon", "退出", Quit, canvasGo.transform);
+            restartButton = BuildButton("UI/RestartIcon", "重新开始", Restart, canvasGo.transform);
+            LayoutButtons();
         }
 
-        private void BuildIconButton(string resourcePath, string label, Vector2 anchoredPosition, UnityEngine.Events.UnityAction onClick, Transform parent)
+        /// <summary>
+        /// 由 TableConfig 调用（Awake 一次，之后 Inspector 每次改动再调一次）：
+        /// 改尺寸/边距/间距，已建好的按钮立刻重排。
+        /// </summary>
+        public void ApplyLayout(float width, float height, float margin, float gap)
         {
-            var texture = Resources.Load<Texture2D>(resourcePath);
-            if (texture == null)
+            buttonWidth = Mathf.Max(1f, width);
+            buttonHeight = Mathf.Max(1f, height);
+            buttonMargin = Mathf.Max(0f, margin);
+            buttonGap = Mathf.Max(0f, gap);
+            LayoutButtons();
+        }
+
+        /// <summary>把当前尺寸/边距/间距套到两个按钮上。按钮还没建好（编辑模式）时什么也不做。</summary>
+        private void LayoutButtons()
+        {
+            if (exitButton == null || restartButton == null)
             {
-                BuildButton(label, anchoredPosition, onClick, parent);
                 return;
             }
 
-            var go = new GameObject("GameControl_" + label, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
+            var size = new Vector2(buttonWidth, buttonHeight);
+            exitButton.sizeDelta = size;
+            restartButton.sizeDelta = size;
 
-            var rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(1f, 0f);
-            rect.anchorMax = new Vector2(1f, 0f);
-            rect.pivot = new Vector2(1f, 0f);
-            rect.sizeDelta = new Vector2(buttonWidth, buttonHeight);
-            rect.anchoredPosition = new Vector2(-anchoredPosition.x, anchoredPosition.y);
-
-            var image = go.GetComponent<Image>();
-            image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
-            image.color = Color.white;
-            image.preserveAspect = true;
-
-            var button = go.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(onClick);
+            // 锚点/轴心都挂在屏幕右下角：第一个按钮只吃边距，
+            // 第二个再往左让出一个按钮宽 + 间距。
+            exitButton.anchoredPosition = new Vector2(-buttonMargin, buttonMargin);
+            restartButton.anchoredPosition = new Vector2(-(buttonMargin + buttonWidth + buttonGap), buttonMargin);
         }
 
-        private void BuildButton(string label, Vector2 anchoredPosition, UnityEngine.Events.UnityAction onClick, Transform parent)
+        private RectTransform BuildButton(string resourcePath, string label, UnityEngine.Events.UnityAction onClick, Transform parent)
         {
             var go = new GameObject("GameControl_" + label, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
@@ -75,20 +90,36 @@ namespace CoolingGame.Runtime.UI
             rect.anchorMin = new Vector2(1f, 0f);
             rect.anchorMax = new Vector2(1f, 0f);
             rect.pivot = new Vector2(1f, 0f);
-            rect.sizeDelta = new Vector2(buttonWidth, buttonHeight);
-            rect.anchoredPosition = new Vector2(-anchoredPosition.x, anchoredPosition.y);
 
             var image = go.GetComponent<Image>();
-            image.color = new Color(0.12f, 0.11f, 0.10f, 0.82f);
-            image.raycastTarget = true;
-
             var button = go.GetComponent<Button>();
             button.targetGraphic = image;
-            button.transition = Selectable.Transition.None;
             button.onClick.AddListener(onClick);
 
+            // 有图标就用图标（保持比例），没有图标就退回到深色底板 + 文字
+            var texture = string.IsNullOrEmpty(resourcePath) ? null : Resources.Load<Texture2D>(resourcePath);
+            if (texture != null)
+            {
+                image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+                image.color = Color.white;
+                image.preserveAspect = true;
+            }
+            else
+            {
+                image.color = new Color(0.12f, 0.11f, 0.10f, 0.82f);
+                image.raycastTarget = true;
+                button.transition = Selectable.Transition.None;
+                AddLabel(go.transform, label);
+            }
+
+            return rect;
+        }
+
+        private static void AddLabel(Transform parent, string label)
+        {
             var textGo = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-            textGo.transform.SetParent(go.transform, false);
+            textGo.transform.SetParent(parent, false);
+
             var textRect = textGo.GetComponent<RectTransform>();
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;

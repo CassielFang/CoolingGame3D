@@ -1,3 +1,4 @@
+using CoolingGame.Runtime.UI;
 using UnityEngine;
 
 /// <summary>
@@ -46,6 +47,17 @@ public class TableConfig : MonoBehaviour
     [Tooltip("选中一张卡时，在统一缩放的基础上再放大的倍数")]
     [SerializeField, Range(1f, 1.5f)] private float selectedScale = 1.08f;
 
+    [Header("右下角按钮（退出 / 重开）")]
+    [Tooltip("按钮宽高，单位是参考分辨率 1920×1080 下的像素；图标按原比例显示")]
+    [SerializeField, Range(20f, 400f)] private float buttonWidth = 150f;
+    [SerializeField, Range(20f, 400f)] private float buttonHeight = 150f;
+
+    [Tooltip("按钮距屏幕右边 / 下边的边距")]
+    [SerializeField, Range(0f, 200f)] private float buttonMargin = 30f;
+
+    [Tooltip("两个按钮之间的间距")]
+    [SerializeField, Range(0f, 200f)] private float buttonGap = 20f;
+
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);
 
@@ -73,13 +85,14 @@ public class TableConfig : MonoBehaviour
         Apply();
     }
 
-    /// <summary>把当前配置推给场景里的灯、环境和所有卡牌。</summary>
+    /// <summary>把当前配置推给场景里的灯、环境、所有卡牌和右下角按钮。</summary>
     public void Apply()
     {
         ResolveRefs();
         ApplyLighting();
         ApplyEnvironment();
         ApplyCards();
+        ApplyGameControls();
     }
 
     private void ResolveRefs()
@@ -149,5 +162,27 @@ public class TableConfig : MonoBehaviour
             // 否则一选中就把卡缩回 1（之前的写死 1.08 就是这个毛病）。
             card.ApplyScale(CardScale, SelectedScale);
         }
+    }
+
+    private GameControls gameControls;
+
+    /// <summary>
+    /// 右下角两个按钮（退出 / 重开）的尺寸。GameControls 是自己建 Canvas 的，
+    /// 所以只能由 Config 把参数推过去；Inspector 里一改就走 OnValidate → Apply，
+    /// Play 中也能立刻看到按钮变大变小。
+    /// </summary>
+    private void ApplyGameControls()
+    {
+        if (gameControls == null)
+        {
+            gameControls = FindFirstObjectByType<GameControls>(FindObjectsInactive.Include);
+        }
+
+        if (gameControls == null)
+        {
+            return;
+        }
+
+        gameControls.ApplyLayout(buttonWidth, buttonHeight, buttonMargin, buttonGap);
     }
 }
