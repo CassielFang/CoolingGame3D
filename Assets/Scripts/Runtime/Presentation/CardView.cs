@@ -103,6 +103,16 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>正面朝上（法线朝上）为 true。</summary>
         public bool IsFaceUp => Vector3.Dot(transform.up, Vector3.up) > 0f;
 
+        /// <summary>当前真正显示的那一面（正面或背面）的渲染器，用于取贴图生成边缘光。</summary>
+        public Renderer VisibleFaceRenderer
+        {
+            get
+            {
+                GameObject face = IsFaceUp ? _front : _back;
+                return face != null ? face.GetComponent<Renderer>() : null;
+            }
+        }
+
         public void Bind(CardData card)
         {
             _card = card;

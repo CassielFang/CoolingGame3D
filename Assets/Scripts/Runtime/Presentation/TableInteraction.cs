@@ -111,7 +111,7 @@ namespace CoolingGame.Runtime.Presentation
                     continue;
                 }
 
-                TutorHighlight.Attach(view.gameObject, 0.008f);
+                TutorHighlight.Attach(view.gameObject, 0.018f);
             }
         }
 

@@ -28,20 +28,7 @@ public static class CardMeshBuilder
         int gridH = 54,
         float alphaCutoff = 0.5f)
     {
-        Color32[] pixels = tex.GetPixels32();
-        int tw = tex.width;
-        int th = tex.height;
-
-        bool[,] solid = new bool[gridW, gridH];
-        for (int gy = 0; gy < gridH; gy++)
-        {
-            for (int gx = 0; gx < gridW; gx++)
-            {
-                int sx = Mathf.Clamp((int)((gx + 0.5f) / gridW * tw), 0, tw - 1);
-                int sy = Mathf.Clamp((int)((gy + 0.5f) / gridH * th), 0, th - 1);
-                solid[gx, gy] = pixels[sy * tw + sx].a > alphaCutoff * 255f;
-            }
-        }
+        bool[,] solid = SampleSolidMask(tex, gridW, gridH, alphaCutoff);
 
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
@@ -138,6 +125,26 @@ public static class CardMeshBuilder
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateBounds();
         return mesh;
+    }
+
+    private static bool[,] SampleSolidMask(Texture2D tex, int gridW, int gridH, float alphaCutoff)
+    {
+        Color32[] pixels = tex.GetPixels32();
+        int tw = tex.width;
+        int th = tex.height;
+
+        var solid = new bool[gridW, gridH];
+        for (int gy = 0; gy < gridH; gy++)
+        {
+            for (int gx = 0; gx < gridW; gx++)
+            {
+                int sx = Mathf.Clamp((int)((gx + 0.5f) / gridW * tw), 0, tw - 1);
+                int sy = Mathf.Clamp((int)((gy + 0.5f) / gridH * th), 0, th - 1);
+                solid[gx, gy] = pixels[sy * tw + sx].a > alphaCutoff * 255f;
+            }
+        }
+
+        return solid;
     }
 
     private static bool Neighbor(bool[,] solid, int x, int y, int w, int h)
