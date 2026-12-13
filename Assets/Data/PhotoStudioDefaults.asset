@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8ba560041bb7f304d8017add0ba3c8ab, type: 3}
   m_Name: PhotoStudioDefaults
   m_EditorClassIdentifier: Assembly-CSharp::FocusTest.PhotoStudioDefaults
-  frame: {fileID: 2800000, guid: a12fa60228f26a143b9f56f343f4066f, type: 3}
+  frame: {fileID: 2800000, guid: f1f09130d5c5b274bb84e94c855f5f85, type: 3}
   windowRect:
     serializedVersion: 2
     x: 0

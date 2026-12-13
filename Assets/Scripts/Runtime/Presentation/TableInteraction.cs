@@ -102,6 +102,9 @@ namespace CoolingGame.Runtime.Presentation
 
         private void ShowTutorHighlight()
         {
+            TableConfig config = ResolveTableConfig();
+            TutorGlowSettings glow = config != null ? config.TutorGlow : TutorGlowSettings.Default;
+
             // 教学期间，桌上还没点过的教学卡一起闪，玩家一眼能看出"这几张都要点"
             for (int i = 0; i < _tutorTargets.Count; i++)
             {
@@ -111,7 +114,7 @@ namespace CoolingGame.Runtime.Presentation
                     continue;
                 }
 
-                TutorHighlight.Attach(view.gameObject, 0.018f);
+                TutorHighlight.Attach(view.gameObject, glow);
             }
         }
 

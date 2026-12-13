@@ -1,3 +1,4 @@
+using CoolingGame.Runtime.Presentation;
 using CoolingGame.Runtime.UI;
 using UnityEngine;
 
@@ -47,6 +48,13 @@ public class TableConfig : MonoBehaviour
     [Tooltip("选中一张卡时，在统一缩放的基础上再放大的倍数")]
     [SerializeField, Range(1f, 1.5f)] private float selectedScale = 1.08f;
 
+    [Header("开局教学高亮")]
+    [Tooltip("光晕的全部可调参数；Play 中改会立即重建或刷新")]
+    [SerializeField] private TutorGlowSettings tutorGlow = TutorGlowSettings.Default;
+
+    [Tooltip("保存后的预设资产。Play 开始时自动加载；编辑器的「保存当前光晕设置」按钮会写入它")]
+    [SerializeField] private TutorGlowProfile tutorGlowProfile;
+
     [Header("右下角按钮（退出 / 重开）")]
     [Tooltip("按钮宽高，单位是参考分辨率 1920×1080 下的像素；图标按原比例显示")]
     [SerializeField, Range(20f, 400f)] private float buttonWidth = 150f;
@@ -60,6 +68,29 @@ public class TableConfig : MonoBehaviour
 
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);
+
+    /// <summary>开局教学卡边缘光晕的全部参数。</summary>
+    public TutorGlowSettings TutorGlow => tutorGlow.Clamped();
+
+    /// <summary>编辑器按钮用：把单次闪烁曲线重置成默认的正弦脉冲。</summary>
+    public void ResetBlinkCurve()
+    {
+        tutorGlow.BlinkCurve = TutorGlowSettings.CreatePulseCurve();
+        ApplyTutorGlow();
+    }
+
+    /// <summary>保存光晕预设用的资产（可能为空，Awake 时会自动找）。</summary>
+    public TutorGlowProfile TutorGlowProfile => tutorGlowProfile;
+
+    /// <summary>供编辑器保存按钮把新建的预设挂回来。</summary>
+    public void AssignTutorGlowProfile(TutorGlowProfile profile)
+    {
+        tutorGlowProfile = profile;
+        if (profile != null)
+        {
+            tutorGlow = profile.Settings;
+        }
+    }
 
     /// <summary>选中时的放大倍数（至少 1，选中只会变大不会变小）。</summary>
     public float SelectedScale => Mathf.Max(1f, selectedScale);
@@ -82,17 +113,52 @@ public class TableConfig : MonoBehaviour
 
     private void Awake()
     {
+        LoadTutorGlowPreset();
         Apply();
+    }
+
+    /// <summary>
+    /// 进 Play 时优先用保存下来的预设；场景里没挂资产时在编辑器里自动找
+    /// Assets/Data 下的 TutorGlowProfile，保证"点一次保存，下次直接生效"。
+    /// </summary>
+    private void LoadTutorGlowPreset()
+    {
+#if UNITY_EDITOR
+        if (tutorGlowProfile == null)
+        {
+            string[] guids = UnityEditor.AssetDatabase.FindAssets("t:TutorGlowProfile");
+            if (guids.Length > 0)
+            {
+                tutorGlowProfile = UnityEditor.AssetDatabase.LoadAssetAtPath<TutorGlowProfile>(
+                    UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
+        }
+#endif
+        if (tutorGlowProfile != null)
+        {
+            tutorGlow = tutorGlowProfile.Settings;
+        }
     }
 
     /// <summary>把当前配置推给场景里的灯、环境、所有卡牌和右下角按钮。</summary>
     public void Apply()
     {
+        EnsureBlinkCurve();
         ResolveRefs();
         ApplyLighting();
         ApplyEnvironment();
         ApplyCards();
+        ApplyTutorGlow();
         ApplyGameControls();
+    }
+
+    /// <summary>旧场景/旧预设里没有曲线字段时，补一条默认的正弦脉冲。</summary>
+    private void EnsureBlinkCurve()
+    {
+        if (tutorGlow.BlinkCurve == null || tutorGlow.BlinkCurve.length == 0)
+        {
+            tutorGlow.BlinkCurve = TutorGlowSettings.CreatePulseCurve();
+        }
     }
 
     private void ResolveRefs()
@@ -165,6 +231,15 @@ public class TableConfig : MonoBehaviour
     }
 
     private GameControls gameControls;
+
+    /// <summary>把整组光晕参数推给场上所有教学高亮；Play 中调滑条会立刻重建或刷新。</summary>
+    private void ApplyTutorGlow()
+    {
+        foreach (TutorHighlight highlight in FindObjectsByType<TutorHighlight>(FindObjectsInactive.Include))
+        {
+            highlight.SetSettings(tutorGlow);
+        }
+    }
 
     /// <summary>
     /// 右下角两个按钮（退出 / 重开）的尺寸。GameControls 是自己建 Canvas 的，

@@ -8,24 +8,17 @@ namespace CoolingGame.Runtime.Presentation
     /// 离剪影越远 alpha 越低，用距离场做衰减。
     ///
     /// 和走网格的方案相比，这里按**像素**计算：
-    ///  - 光晕精度由贴图分辨率决定（自动缩到 320 长边），不再受卡牌挤出网格 52×58 的限制；
+    ///  - 光晕精度由贴图分辨率决定（默认 320 长边，可在 TutorGlowSettings 调），不再受卡牌挤出网格 52×58 的限制；
     ///  - 采样网格可以向外扩出贴图边界，所以卡面顶到图像边缘、甚至整张图完全不透明，
     ///    也一定能生成完整的一圈光；
     ///  - 生成一次即可，翻面时换贴图就行，不用重建网格。
     /// </summary>
     internal static class TutorGlowTexture
     {
-        /// <summary>生成贴图时长边上限。光晕本身是软过渡，320 足够，再高只是浪费内存。</summary>
-        private const int MaxResolution = 320;
-
-        /// <summary>衰减指数：越大越"贴边"，越小越散。</summary>
-        private const float FalloffPower = 1.6f;
-
-        /// <summary>
-        /// 生成一张边缘光晕贴图。贴图不可读/全透明时自动退回"整卡矩形"的光晕，
-        /// 所以调用方拿到的纹理一定能用；只在内存分配失败时返回 null。
-        /// </summary>
+        /// <summary>生成贴图时用到的参数：长边上限、衰减指数都来自 TutorGlowSettings。</summary>
         /// <param name="source">卡面贴图；null 表示直接按矩形生成。</param>
+        /// <param name="maxResolution">贴图长边上限（像素）。</param>
+        /// <param name="falloffPower">衰减指数，越大越贴边。</param>
         /// <param name="padX">返回：光晕在卡牌宽度方向外扩的米数。</param>
         /// <param name="padY">返回：光晕在卡牌高度方向外扩的米数。</param>
         public static Texture2D Generate(
@@ -34,21 +27,25 @@ namespace CoolingGame.Runtime.Presentation
             float cardHeight,
             float glowWidth,
             float alphaCutoff,
+            int maxResolution,
+            float falloffPower,
             out float padX,
             out float padY)
         {
             float safeWidth = Mathf.Max(0.001f, cardWidth);
             float safeHeight = Mathf.Max(0.001f, cardHeight);
+            int maxRes = Mathf.Clamp(maxResolution, 64, 1024);
+            float falloff = Mathf.Clamp(falloffPower, 0.2f, 6f);
 
-            int srcW = MaxResolution;
-            int srcH = Mathf.Max(1, Mathf.RoundToInt(MaxResolution * safeHeight / safeWidth));
+            int srcW = maxRes;
+            int srcH = Mathf.Max(1, Mathf.RoundToInt(maxRes * safeHeight / safeWidth));
             if (source != null)
             {
                 srcW = Mathf.Max(1, source.width);
                 srcH = Mathf.Max(1, source.height);
             }
 
-            float scale = Mathf.Min(1f, MaxResolution / (float)Mathf.Max(srcW, srcH));
+            float scale = Mathf.Min(1f, maxRes / (float)Mathf.Max(srcW, srcH));
             int innerW = Mathf.Max(32, Mathf.RoundToInt(srcW * scale));
             int innerH = Mathf.Max(32, Mathf.RoundToInt(srcH * scale));
 
@@ -67,7 +64,7 @@ namespace CoolingGame.Runtime.Presentation
             {
                 try
                 {
-                    texture = Build(source, innerW, innerH, pad, alphaCutoff);
+                    texture = Build(source, innerW, innerH, pad, alphaCutoff, falloff);
                 }
                 catch (UnityException)
                 {
@@ -78,13 +75,19 @@ namespace CoolingGame.Runtime.Presentation
 
             if (texture == null)
             {
-                texture = Build(null, innerW, innerH, pad, alphaCutoff);
+                texture = Build(null, innerW, innerH, pad, alphaCutoff, falloff);
             }
 
             return texture;
         }
 
-        private static Texture2D Build(Texture2D source, int innerW, int innerH, int pad, float alphaCutoff)
+        private static Texture2D Build(
+            Texture2D source,
+            int innerW,
+            int innerH,
+            int pad,
+            float alphaCutoff,
+            float falloffPower)
         {
             int width = innerW + pad * 2;
             int height = innerH + pad * 2;
@@ -140,7 +143,7 @@ namespace CoolingGame.Runtime.Presentation
                     else if (outside[x, y])
                     {
                         float t = 1f - distance[x, y] / pad;
-                        alpha = t <= 0f ? 0f : Mathf.Pow(t, FalloffPower);
+                        alpha = t <= 0f ? 0f : Mathf.Pow(t, falloffPower);
                     }
                     else
                     {

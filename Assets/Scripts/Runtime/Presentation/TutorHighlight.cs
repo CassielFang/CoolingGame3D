@@ -8,18 +8,16 @@ namespace CoolingGame.Runtime.Presentation
     /// <summary>
     /// 教学高亮：按卡面 alpha 剪影做一圈**边缘光晕**，并做正弦呼吸。
     ///
-    /// 以前是在卡牌下面垫一张比卡大的矩形 Quad，露出来的四边就是"描边"，
-    /// 但矩形对不上胶片框/档案夹的异形轮廓。后来改成网格光晕，又受限于
-    /// 卡牌挤出网格 52×58 的分辨率，边缘会台阶化、且贴图顶边或整张不透明时
-    /// 会退回"整块亮板"。
-    ///
-    /// 现在把当前可见那一面的贴图交给 <see cref="TutorGlowTexture"/> 生成一张
+    /// 把当前可见那一面的贴图交给 <see cref="TutorGlowTexture"/> 生成一张
     /// 带向外衰减的 RGBA 光晕图（按像素计算、带 padding），只用一个略大于卡面的
     /// 四边形贴在卡牌中面：
     ///  - 光晕形状逐像素贴合 alpha 剪影，不受卡牌网格分辨率限制；
     ///  - 卡面顶到图像边界、或整张图完全不透明，也一定能生成完整的一圈光；
     ///  - 翻面时只换一张贴图，不用重建网格。
     /// 贴图不可读时仍会生成矩形光晕，视觉上仍是边缘发光，不会退回实心亮板。
+    ///
+    /// 全部可调参数收在 <see cref="TutorGlowSettings"/>：TableConfig 在 Inspector
+    /// 里推过来，Play 中改任何一项都会立刻重建或刷新。
     /// </summary>
     public sealed class TutorHighlight : MonoBehaviour
     {
@@ -27,18 +25,9 @@ namespace CoolingGame.Runtime.Presentation
         private const float DefaultHeight = 0.30f;
         private const float DefaultAlphaCutoff = 0.5f;
 
-        [SerializeField] private Color color = new Color(1f, 0.82f, 0.34f, 1f);
+        private TutorGlowSettings _settings = TutorGlowSettings.Default;
 
-        [Tooltip("闪烁频率（次/秒）")]
-        [SerializeField] private float blinkSpeed = 1.6f;
-
-        [Tooltip("光晕从卡牌边缘向外的宽度（米）")]
-        [SerializeField] private float glowWidth = 0.018f;
-
-        [Tooltip("光晕最亮时的颜色强度；大于 1 会吃到场景 Bloom，更像真正的光")]
-        [SerializeField] private float intensity = 1.8f;
-
-        /// <summary>每个可见面一张光晕贴图；按贴图 InstanceID 缓存，翻面回来不用重算。</summary>
+        /// <summary>每个可见面一张光晕贴图；按面缓存，翻面回来不用重算。</summary>
         private struct GlowEntry
         {
             public Texture2D Texture;
@@ -60,8 +49,8 @@ namespace CoolingGame.Runtime.Presentation
         private bool _builtFaceUp;
         private float _time;
 
-        /// <summary>给某个卡牌套上沿轮廓的光晕（宽度单位：米）。</summary>
-        public static TutorHighlight Attach(GameObject target, float extra = 0.018f)
+        /// <summary>给某个卡牌套上沿轮廓的光晕；参数由 TableConfig 提供。</summary>
+        public static TutorHighlight Attach(GameObject target, TutorGlowSettings settings)
         {
             if (target == null)
             {
@@ -76,9 +65,64 @@ namespace CoolingGame.Runtime.Presentation
                 highlight = host.AddComponent<TutorHighlight>();
             }
 
-            highlight.glowWidth = extra;
+            highlight.SetSettings(settings, rebuild: false);
             highlight.Build();
             return highlight;
+        }
+
+        /// <summary>
+        /// 整组替换光晕参数。宽度/分辨率/衰减变了才重建贴图；
+        /// 只改颜色/亮度/闪烁时下一帧直接生效，不重算纹理。
+        /// </summary>
+        public void SetSettings(TutorGlowSettings settings, bool rebuild = true)
+        {
+            TutorGlowSettings clamped = settings.Clamped();
+
+            bool textureChanged =
+                !Mathf.Approximately(clamped.Width, _settings.Width) ||
+                clamped.MaxResolution != _settings.MaxResolution ||
+                !Mathf.Approximately(clamped.FalloffPower, _settings.FalloffPower);
+
+            _settings = clamped;
+
+            if (!textureChanged)
+            {
+                return;
+            }
+
+            InvalidateGlow();
+
+            if (rebuild && Application.isPlaying)
+            {
+                Build();
+            }
+        }
+
+        private void InvalidateGlow()
+        {
+            ReleaseGlowTexture(ref _frontGlow);
+            ReleaseGlowTexture(ref _backGlow);
+            _hasFrontGlow = false;
+            _hasBackGlow = false;
+        }
+
+        private static void ReleaseGlowTexture(ref GlowEntry entry)
+        {
+            if (entry.Texture == null)
+            {
+                return;
+            }
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                DestroyImmediate(entry.Texture);
+                entry = default;
+                return;
+            }
+#endif
+            Destroy(entry.Texture);
+            entry = default;
         }
 
         private void Build()
@@ -128,6 +172,9 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 颜色/亮度是每帧刷的，这里先写一次，避免改完参数闪一帧旧色
+            ApplyMaterialColor();
+
             if (_glow == null)
             {
                 _glow = new GameObject("Glow", typeof(MeshFilter), typeof(MeshRenderer));
@@ -167,14 +214,22 @@ namespace CoolingGame.Runtime.Presentation
             float padX;
             float padY;
             Texture2D texture = TutorGlowTexture.Generate(
-                face, width, height, glowWidth, alphaCutoff, out padX, out padY);
+                face,
+                width,
+                height,
+                _settings.Width,
+                alphaCutoff,
+                _settings.MaxResolution,
+                _settings.FalloffPower,
+                out padX,
+                out padY);
 
             // 贴图不可读/全透明时 Generate 会给矩形光晕；只有内存分配失败才会是 null
             var entry = new GlowEntry
             {
                 Texture = texture,
-                PadX = texture != null ? padX : glowWidth,
-                PadY = texture != null ? padY : glowWidth,
+                PadX = texture != null ? padX : _settings.Width,
+                PadY = texture != null ? padY : _settings.Width,
             };
 
             if (texture != null)
@@ -242,7 +297,6 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             _material = new Material(shader) { name = "TutorEdgeGlow" };
-            _material.SetColor("_BaseColor", color);
             _material.SetFloat("_Surface", 1f);
             _material.SetFloat("_Blend", 0f);
             _material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
@@ -283,6 +337,23 @@ namespace CoolingGame.Runtime.Presentation
             return mesh;
         }
 
+        private void ApplyMaterialColor()
+        {
+            if (_material == null)
+            {
+                return;
+            }
+
+            _time += Time.deltaTime;
+
+            float pulse = _settings.EvaluateBlink(_time);
+            float alpha = _settings.AlphaMin + pulse * (_settings.AlphaMax - _settings.AlphaMin);
+
+            Color c = _settings.Color * _settings.Intensity;
+            c.a = alpha;
+            _material.SetColor("_BaseColor", c);
+        }
+
         private void Update()
         {
             // 翻面后可见面的剪影换了，换一张对应面的光晕贴图
@@ -291,17 +362,7 @@ namespace CoolingGame.Runtime.Presentation
                 Build();
             }
 
-            if (_material == null)
-            {
-                return;
-            }
-
-            _time += Time.deltaTime * blinkSpeed;
-            float alpha = 0.22f + Mathf.Abs(Mathf.Sin(_time * Mathf.PI)) * 0.6f;
-
-            Color c = color * intensity;
-            c.a = alpha;
-            _material.SetColor("_BaseColor", c);
+            ApplyMaterialColor();
         }
 
         private void OnDestroy()
