@@ -19,6 +19,10 @@ public static class CardMeshBuilder
     /// <param name="height">世界尺寸的高（对应贴图的纵向）。</param>
     /// <param name="thickness">厚度。</param>
     /// <param name="alphaCutoff">透明度阈值（0–1）。</param>
+    /// <param name="smoothSilhouette">
+    /// 是否用双线性采样 + 低通把轮廓取到亚格子精度。默认关闭以保持卡牌原有行为；
+    /// 美术拍摄这类需要平滑边缘的场景打开它，并把 gridW/gridH 提到接近贴图分辨率。
+    /// </param>
     public static Mesh Build(
         Texture2D tex,
         float width,
@@ -26,9 +30,10 @@ public static class CardMeshBuilder
         float thickness,
         int gridW = 48,
         int gridH = 54,
-        float alphaCutoff = 0.5f)
+        float alphaCutoff = 0.5f,
+        bool smoothSilhouette = false)
     {
-        bool[,] solid = SampleSolidMask(tex, gridW, gridH, alphaCutoff);
+        bool[,] solid = SampleSolidMask(tex, gridW, gridH, alphaCutoff, smoothSilhouette);
 
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
@@ -127,24 +132,99 @@ public static class CardMeshBuilder
         return mesh;
     }
 
-    private static bool[,] SampleSolidMask(Texture2D tex, int gridW, int gridH, float alphaCutoff)
+    private static bool[,] SampleSolidMask(
+        Texture2D tex,
+        int gridW,
+        int gridH,
+        float alphaCutoff,
+        bool smooth)
     {
         Color32[] pixels = tex.GetPixels32();
         int tw = tex.width;
         int th = tex.height;
 
         var solid = new bool[gridW, gridH];
+
+        if (!smooth)
+        {
+            for (int gy = 0; gy < gridH; gy++)
+            {
+                for (int gx = 0; gx < gridW; gx++)
+                {
+                    int sx = Mathf.Clamp((int)((gx + 0.5f) / gridW * tw), 0, tw - 1);
+                    int sy = Mathf.Clamp((int)((gy + 0.5f) / gridH * th), 0, th - 1);
+                    solid[gx, gy] = pixels[sy * tw + sx].a > alphaCutoff * 255f;
+                }
+            }
+
+            return solid;
+        }
+
+        // 平滑路径：先双线性采样出浮点 alpha（贴图自身的抗锯齿过渡带被保下来），
+        // 再跑一遍 3x3 低通，最后按阈值二值化。这样边界落在双线性过渡带里，
+        // 不再被吸附到格子边界，挤出后的侧墙就看不到“楼梯”。
+        var alpha = new float[gridW, gridH];
+        for (int gy = 0; gy < gridH; gy++)
+        {
+            float v = (gy + 0.5f) / gridH;
+            for (int gx = 0; gx < gridW; gx++)
+            {
+                float u = (gx + 0.5f) / gridW;
+                alpha[gx, gy] = SampleAlphaBilinear(pixels, tw, th, u, v);
+            }
+        }
+
+        var blurred = new float[gridW, gridH];
         for (int gy = 0; gy < gridH; gy++)
         {
             for (int gx = 0; gx < gridW; gx++)
             {
-                int sx = Mathf.Clamp((int)((gx + 0.5f) / gridW * tw), 0, tw - 1);
-                int sy = Mathf.Clamp((int)((gy + 0.5f) / gridH * th), 0, th - 1);
-                solid[gx, gy] = pixels[sy * tw + sx].a > alphaCutoff * 255f;
+                float sum = 0f;
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    int y = Mathf.Clamp(gy + dy, 0, gridH - 1);
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int x = Mathf.Clamp(gx + dx, 0, gridW - 1);
+                        sum += alpha[x, y];
+                    }
+                }
+
+                blurred[gx, gy] = sum / 9f;
+            }
+        }
+
+        float cutoff = Mathf.Clamp(alphaCutoff, 0.02f, 0.98f);
+        for (int gy = 0; gy < gridH; gy++)
+        {
+            for (int gx = 0; gx < gridW; gx++)
+            {
+                solid[gx, gy] = blurred[gx, gy] > cutoff;
             }
         }
 
         return solid;
+    }
+
+    private static float SampleAlphaBilinear(Color32[] pixels, int tw, int th, float u, float v)
+    {
+        float x = Mathf.Clamp(u * tw - 0.5f, 0f, tw - 1f);
+        float y = Mathf.Clamp(v * th - 0.5f, 0f, th - 1f);
+        int x0 = (int)x;
+        int y0 = (int)y;
+        int x1 = Mathf.Min(x0 + 1, tw - 1);
+        int y1 = Mathf.Min(y0 + 1, th - 1);
+        float fx = x - x0;
+        float fy = y - y0;
+
+        float a00 = pixels[y0 * tw + x0].a;
+        float a10 = pixels[y0 * tw + x1].a;
+        float a01 = pixels[y1 * tw + x0].a;
+        float a11 = pixels[y1 * tw + x1].a;
+
+        float top = Mathf.Lerp(a00, a10, fx);
+        float bottom = Mathf.Lerp(a01, a11, fx);
+        return Mathf.Lerp(top, bottom, fy) / 255f;
     }
 
     private static bool Neighbor(bool[,] solid, int x, int y, int w, int h)
