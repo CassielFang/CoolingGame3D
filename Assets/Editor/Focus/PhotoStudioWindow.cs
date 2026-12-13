@@ -15,11 +15,21 @@ namespace FocusTest
         private const string DefaultPropPath = "Assets/Art/Cards/裁布刀.png";
 
         private PhotoStudioProfile profile;
+        private PhotoStudioDefaults defaultsAsset;
         private Texture2D prop;
         private Texture2D preview;
         private Vector2 leftScroll;
         private Vector2 rightScroll;
+        private Vector2 frameScroll;
         private bool rememberProp = true;
+        private int tabIndex;
+
+        private RectInt windowCache;
+        private Texture2D windowCacheFrame;
+        private Vector4 windowCacheRect;
+
+        private RectInt detectedCache;
+        private Texture2D detectedCacheFrame;
 
         private bool autoCapture = true;
         private bool pendingRecapture;
@@ -54,9 +64,18 @@ namespace FocusTest
             Open();
         }
 
+        [MenuItem("Tools/Focus/照片工坊原始设定")]
+        private static void SelectDefaults()
+        {
+            PhotoStudioDefaults defaults = PhotoStudioIO.LoadOrCreateDefaults();
+            EditorGUIUtility.PingObject(defaults);
+            Selection.activeObject = defaults;
+        }
+
         private void OnEnable()
         {
             profile = PhotoStudioIO.LoadOrCreateProfile();
+            defaultsAsset = PhotoStudioIO.LoadOrCreateDefaults();
             if (prop == null && rememberProp)
             {
                 prop = AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultPropPath);
@@ -94,25 +113,247 @@ namespace FocusTest
                 return;
             }
 
-            float leftWidth = Mathf.Clamp(position.width * 0.36f, 320f, 460f);
+            tabIndex = GUILayout.Toolbar(tabIndex, new[] { "拍摄", "画幅 / 胶片" }, GUILayout.Height(24f));
+            EditorGUILayout.Space(2f);
 
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.BeginVertical(GUILayout.Width(leftWidth), GUILayout.ExpandHeight(true));
-            DrawLeftColumn();
-            EditorGUILayout.EndVertical();
+            if (tabIndex == 1)
+            {
+                frameScroll = EditorGUILayout.BeginScrollView(frameScroll);
+                DrawFrameTab();
+                EditorGUILayout.EndScrollView();
+            }
+            else
+            {
+                float leftWidth = Mathf.Clamp(position.width * 0.36f, 320f, 460f);
 
-            Rect divider = GUILayoutUtility.GetRect(1f, 1f, GUILayout.Width(1f), GUILayout.ExpandHeight(true));
-            EditorGUI.DrawRect(divider, new Color(0.15f, 0.15f, 0.15f, 0.6f));
+                EditorGUILayout.BeginHorizontal();
+                EditorGUILayout.BeginVertical(GUILayout.Width(leftWidth), GUILayout.ExpandHeight(true));
+                DrawLeftColumn();
+                EditorGUILayout.EndVertical();
 
-            EditorGUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-            DrawParameters();
-            EditorGUILayout.EndVertical();
-            EditorGUILayout.EndHorizontal();
+                Rect divider = GUILayoutUtility.GetRect(1f, 1f, GUILayout.Width(1f), GUILayout.ExpandHeight(true));
+                EditorGUI.DrawRect(divider, new Color(0.15f, 0.15f, 0.15f, 0.6f));
+
+                EditorGUILayout.BeginVertical(GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+                DrawParameters();
+                EditorGUILayout.EndVertical();
+                EditorGUILayout.EndHorizontal();
+            }
 
             if (pendingRecapture && autoCapture && commitEvent)
             {
                 pendingRecapture = false;
                 QueueAutoCapture();
+            }
+        }
+
+        // ── 画幅页：换底图 + 预览 / 配置照片窗口 ──────────────────────
+
+        private void DrawFrameTab()
+        {
+            EditorGUILayout.BeginHorizontal();
+
+            EditorGUILayout.BeginVertical(GUILayout.Width(Mathf.Clamp(position.width * 0.5f, 380f, 560f)));
+            DrawFramePreview();
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.Space(6f);
+
+            EditorGUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+            DrawFrameSettings();
+            EditorGUILayout.EndVertical();
+
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private void DrawFramePreview()
+        {
+            Texture2D frame = profile.filmFrame;
+            if (frame == null)
+            {
+                EditorGUILayout.HelpBox("还没有底图。在右侧指定一张，或点「复原默认」。", MessageType.Info);
+                return;
+            }
+
+            EditorGUILayout.LabelField($"底图预览　{frame.width} × {frame.height}", EditorStyles.boldLabel);
+
+            float maxWidth = Mathf.Clamp(position.width * 0.5f - 60f, 240f, 500f);
+            float maxHeight = Mathf.Clamp(position.height - 220f, 240f, 540f);
+            float aspect = frame.width / (float)frame.height;
+            float width = maxWidth;
+            float height = width / aspect;
+            if (height > maxHeight)
+            {
+                height = maxHeight;
+                width = height * aspect;
+            }
+
+            Rect imageRect = GUILayoutUtility.GetRect(width, height);
+            EditorGUI.DrawRect(imageRect, new Color(0.08f, 0.08f, 0.08f, 1f));
+            EditorGUI.DrawTextureTransparent(imageRect, frame, ScaleMode.ScaleToFit);
+
+            RectInt window = GetWindow(frame);
+            RectInt detected = GetDetected(frame);
+            bool hasWindow = window.width >= 8 && window.height >= 8;
+            if (hasWindow)
+            {
+                DrawWindowOverlay(imageRect, frame.width, frame.height, window, new Color(0.35f, 1f, 0.7f, 0.95f));
+            }
+
+            if (detected.width >= 8 && detected.height >= 8 && detected != window)
+            {
+                DrawWindowOverlay(imageRect, frame.width, frame.height, detected, new Color(1f, 0.62f, 0.2f, 0.9f));
+            }
+
+            if (hasWindow)
+            {
+                EditorGUILayout.LabelField(
+                    $"画幅 {window.width} × {window.height} px　起点 ({window.x}, {window.y})　" +
+                    $"占比 {window.width / (float)frame.width:P1} × {window.height / (float)frame.height:P1}",
+                    EditorStyles.miniLabel);
+            }
+            else
+            {
+                EditorGUILayout.LabelField("没检测到照片窗口，请在右侧手动填写画幅范围。", EditorStyles.miniLabel);
+            }
+
+            if (detected.width >= 8 && detected.height >= 8)
+            {
+                EditorGUILayout.LabelField(
+                    $"橙框 = 自动检测到的窗口 {detected.width} × {detected.height} px　起点 ({detected.x}, {detected.y})",
+                    EditorStyles.miniLabel);
+            }
+
+            EditorGUILayout.LabelField($"输出尺寸 {frame.width} × {frame.height}", EditorStyles.miniLabel);
+        }
+
+        private static void DrawWindowOverlay(Rect imageRect, int textureWidth, int textureHeight, RectInt window, Color edge)
+        {
+            float x = imageRect.x + window.x / (float)textureWidth * imageRect.width;
+            float w = window.width / (float)textureWidth * imageRect.width;
+            float h = window.height / (float)textureHeight * imageRect.height;
+            float y = imageRect.y + (1f - (window.y + window.height) / (float)textureHeight) * imageRect.height;
+            var rect = new Rect(x, y, Mathf.Max(1f, w), Mathf.Max(1f, h));
+
+            EditorGUI.DrawRect(rect, new Color(edge.r, edge.g, edge.b, 0.10f));
+            EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 1.5f), edge);
+            EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 1.5f, rect.width, 1.5f), edge);
+            EditorGUI.DrawRect(new Rect(rect.x, rect.y, 1.5f, rect.height), edge);
+            EditorGUI.DrawRect(new Rect(rect.xMax - 1.5f, rect.y, 1.5f, rect.height), edge);
+        }
+
+        private void DrawFrameSettings()
+        {
+            RectInt detected = GetDetected(profile.filmFrame);
+
+            EditorGUILayout.LabelField("底图", EditorStyles.boldLabel);
+
+            EditorGUI.BeginChangeCheck();
+            var frame = (Texture2D)EditorGUILayout.ObjectField(
+                new GUIContent("背景贴图", "任意底图：胶片框、纸卡、票据、广告版式。输出尺寸 = 这张贴图的尺寸。"),
+                profile.filmFrame,
+                typeof(Texture2D),
+                false);
+            if (EditorGUI.EndChangeCheck())
+            {
+                profile.filmFrame = EnsureFrameReadable(frame);
+                EditorUtility.SetDirty(profile);
+                ScheduleCapture();
+            }
+
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button(new GUIContent("用选中的贴图", "在 Project 里点选一张贴图，再点这里。"), GUILayout.Height(22f)))
+            {
+                var selected = Selection.activeObject as Texture2D;
+                if (selected != null)
+                {
+                    profile.filmFrame = EnsureFrameReadable(selected);
+                    EditorUtility.SetDirty(profile);
+                    ScheduleCapture();
+                }
+            }
+
+            if (GUILayout.Button(new GUIContent("在 Project 里定位", "选中当前底图。"), GUILayout.Height(22f)) && profile.filmFrame != null)
+            {
+                EditorGUIUtility.PingObject(profile.filmFrame);
+                Selection.activeObject = profile.filmFrame;
+            }
+
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(8f);
+            EditorGUILayout.LabelField("画幅范围（照片窗口）", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox("窗口坐标是底图像素、左下原点；宽或高填 0 表示自动检测中间的白色区域。", MessageType.None);
+
+            EditorGUI.BeginChangeCheck();
+            Rect rect = EditorGUILayout.RectField(new GUIContent("窗口 Rect"), profile.windowRect);
+            if (EditorGUI.EndChangeCheck())
+            {
+                profile.windowRect = rect;
+                EditorUtility.SetDirty(profile);
+                ScheduleCapture();
+            }
+
+            RectInt configured = PhotoFilmCompositor.ResolveWindow(profile, profile.filmFrame);
+            if (detected.width >= 8 && detected.height >= 8 &&
+                configured.width >= 8 && configured.height >= 8 &&
+                configured != detected)
+            {
+                EditorGUILayout.HelpBox(
+                    "当前画幅和自动检测到的窗口不一致：照片可能只盖住一部分窗口（露边），或盖到胶片边框上。",
+                    MessageType.Warning);
+            }
+
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("自动检测白色窗口", GUILayout.Height(24f)))
+            {
+                profile.windowRect = new Rect(0f, 0f, 0f, 0f);
+                EditorUtility.SetDirty(profile);
+                pendingRecapture = false;
+                Capture(true);
+                Repaint();
+            }
+
+            if (GUILayout.Button(new GUIContent("复原默认", "从「原始设定」资产恢复底图与画幅。"), GUILayout.Height(24f)))
+            {
+                PhotoStudioDefaults defaults = defaultsAsset != null ? defaultsAsset : PhotoStudioIO.LoadOrCreateDefaults();
+                profile.filmFrame = EnsureFrameReadable(defaults.frame);
+                profile.windowRect = defaults.windowRect;
+                EditorUtility.SetDirty(profile);
+                pendingRecapture = false;
+                Capture(true);
+                Repaint();
+            }
+
+            EditorGUILayout.EndHorizontal();
+
+            if (detected.width >= 8 && detected.height >= 8)
+            {
+                if (GUILayout.Button($"填入自动检测到的窗口（{detected.width} × {detected.height}）", GUILayout.Height(24f)))
+                {
+                    profile.windowRect = new Rect(detected.x, detected.y, detected.width, detected.height);
+                    EditorUtility.SetDirty(profile);
+                    pendingRecapture = false;
+                    Capture(true);
+                    Repaint();
+                }
+            }
+
+            EditorGUILayout.Space(8f);
+            EditorGUILayout.LabelField("原始设定（只读）", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox(
+                "默认值保存在 " + PhotoStudioIO.DefaultsPath + "。工具只读取它、不会改写；只有直接编辑该资产，才会改变「复原默认」的结果。",
+                MessageType.Info);
+
+            PhotoStudioDefaults asset = defaultsAsset != null ? defaultsAsset : PhotoStudioIO.LoadOrCreateDefaults();
+            EditorGUI.BeginDisabledGroup(true);
+            EditorGUILayout.ObjectField("原始设定资产", asset, typeof(PhotoStudioDefaults), false);
+            EditorGUI.EndDisabledGroup();
+
+            if (GUILayout.Button("选中原始设定资产（要改默认就改它）") && asset != null)
+            {
+                EditorGUIUtility.PingObject(asset);
+                Selection.activeObject = asset;
             }
         }
 
@@ -263,8 +504,17 @@ namespace FocusTest
                 "预览  " + preview.width + " × " + preview.height,
                 EditorStyles.boldLabel);
 
-            float width = Mathf.Min(position.width * 0.36f - 28f, 460f);
-            float height = Mathf.Min(width * preview.height / Mathf.Max(1f, preview.width), 420f);
+            float maxWidth = Mathf.Min(position.width * 0.36f - 28f, 460f);
+            float maxHeight = Mathf.Clamp(position.height - 240f, 320f, 560f);
+            float aspect = preview.width / (float)Mathf.Max(1, preview.height);
+            float width = maxWidth;
+            float height = width / aspect;
+            if (height > maxHeight)
+            {
+                height = maxHeight;
+                width = height * aspect;
+            }
+
             Rect rect = GUILayoutUtility.GetRect(width, height);
             EditorGUI.DrawRect(rect, new Color(0.13f, 0.13f, 0.13f));
             EditorGUI.DrawTextureTransparent(rect, preview, ScaleMode.ScaleToFit);
@@ -630,6 +880,60 @@ namespace FocusTest
         }
 
         // ── 工具方法 ───────────────────────────────────────────────────
+
+        /// <summary>底图必须可读才能合成；顺手把导入设置补上，并返回重新导入后的贴图。</summary>
+        private static Texture2D EnsureFrameReadable(Texture2D texture)
+        {
+            if (texture == null)
+            {
+                return null;
+            }
+
+            string path = AssetDatabase.GetAssetPath(texture);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null || importer.isReadable)
+            {
+                return texture;
+            }
+
+            importer.isReadable = true;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.alphaIsTransparency = true;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>预览用：ResolveWindow 要读整张贴图，缓存到参数变化为止。</summary>
+        private RectInt GetWindow(Texture2D frame)
+        {
+            Rect source = profile.windowRect;
+            var rect = new Vector4(source.x, source.y, source.width, source.height);
+            if (windowCacheFrame != frame || windowCacheRect != rect)
+            {
+                windowCache = PhotoFilmCompositor.ResolveWindow(profile, frame);
+                windowCacheFrame = frame;
+                windowCacheRect = rect;
+            }
+
+            return windowCache;
+        }
+
+        /// <summary>预览用：自动检测结果按底图缓存。</summary>
+        private RectInt GetDetected(Texture2D frame)
+        {
+            if (frame == null)
+            {
+                return new RectInt(0, 0, 0, 0);
+            }
+
+            if (detectedCacheFrame != frame)
+            {
+                detectedCache = PhotoFilmCompositor.DetectWindow(frame);
+                detectedCacheFrame = frame;
+            }
+
+            return detectedCache;
+        }
 
         private void ScheduleCapture()
         {

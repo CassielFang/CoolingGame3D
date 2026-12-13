@@ -12,6 +12,7 @@ namespace FocusTest
     public static class PhotoFilmCompositor
     {
         private const byte WhiteMin = 232;
+        private const byte TransparentMax = 96;
         private const int MinWindow = 8;
 
         /// <summary>取照片窗口：Profile 里填了就用填的，否则自动检测胶片框中间的白色曝光窗。</summary>
@@ -34,8 +35,9 @@ namespace FocusTest
         }
 
         /// <summary>
-        /// 从胶片框中心向四周扩，找到中间那块连续白色区域。
-        /// 只扩连续白色，所以不会把齿孔算进来（齿孔与窗口之间隔着黑边）。
+        /// 从中心向四周扫，找到中间那块连续区域：
+        /// 白色曝光窗（胶片卡背）或透明镂空窗（镂空版胶片卡背）都支持。
+        /// 只扫连续区域，所以不会把齿孔算进来（齿孔与窗口之间隔着黑边）。
         /// </summary>
         public static RectInt DetectWindow(Texture2D frame)
         {
@@ -49,8 +51,24 @@ namespace FocusTest
             Color32[] pixels = frame.GetPixels32();
             int cx = w / 2;
             int cy = h / 2;
+            Color32 center = pixels[cy * w + cx];
 
-            if (!IsWhite(pixels[cy * w + cx]))
+            if (IsWhite(center))
+            {
+                return Scan(pixels, w, h, cx, cy, IsWhite);
+            }
+
+            if (center.a <= TransparentMax)
+            {
+                return Scan(pixels, w, h, cx, cy, IsTransparent);
+            }
+
+            return new RectInt(0, 0, 0, 0);
+        }
+
+        private static RectInt Scan(Color32[] pixels, int width, int height, int cx, int cy, System.Func<Color32, bool> accept)
+        {
+            if (!accept(pixels[cy * width + cx]))
             {
                 return new RectInt(0, 0, 0, 0);
             }
@@ -60,10 +78,10 @@ namespace FocusTest
             int y0 = cy;
             int y1 = cy;
 
-            while (x0 > 0 && IsWhite(pixels[cy * w + x0 - 1])) x0--;
-            while (x1 < w - 1 && IsWhite(pixels[cy * w + x1 + 1])) x1++;
-            while (y0 > 0 && IsWhite(pixels[(y0 - 1) * w + cx])) y0--;
-            while (y1 < h - 1 && IsWhite(pixels[(y1 + 1) * w + cx])) y1++;
+            while (x0 > 0 && accept(pixels[cy * width + x0 - 1])) x0--;
+            while (x1 < width - 1 && accept(pixels[cy * width + x1 + 1])) x1++;
+            while (y0 > 0 && accept(pixels[(y0 - 1) * width + cx])) y0--;
+            while (y1 < height - 1 && accept(pixels[(y1 + 1) * width + cx])) y1++;
 
             return new RectInt(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
         }
@@ -146,6 +164,11 @@ namespace FocusTest
         private static bool IsWhite(Color32 pixel)
         {
             return pixel.a >= 200 && pixel.r >= WhiteMin && pixel.g >= WhiteMin && pixel.b >= WhiteMin;
+        }
+
+        private static bool IsTransparent(Color32 pixel)
+        {
+            return pixel.a <= TransparentMax;
         }
 
         private static float Luminance(Color color)

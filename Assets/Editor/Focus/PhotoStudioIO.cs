@@ -9,6 +9,7 @@ namespace FocusTest
     {
         public const string ProfileFolder = "Assets/Data";
         public const string ProfilePath = "Assets/Data/PhotoStudioProfile.asset";
+        public const string DefaultsPath = "Assets/Data/PhotoStudioDefaults.asset";
 
         public static PhotoStudioProfile LoadOrCreateProfile()
         {
@@ -30,6 +31,28 @@ namespace FocusTest
             AssetDatabase.SaveAssets();
             Debug.Log("[照片工坊] 已创建参数资产 " + ProfilePath);
             return profile;
+        }
+
+        /// <summary>读取「原始设定」资产；不存在就按当前默认胶片创建一份。只读，不会被工具改写。</summary>
+        public static PhotoStudioDefaults LoadOrCreateDefaults()
+        {
+            var defaults = AssetDatabase.LoadAssetAtPath<PhotoStudioDefaults>(DefaultsPath);
+            if (defaults != null)
+            {
+                return defaults;
+            }
+
+            EnsureFolder(ProfileFolder);
+
+            defaults = ScriptableObject.CreateInstance<PhotoStudioDefaults>();
+            defaults.name = "PhotoStudioDefaults";
+            defaults.frame = AssetDatabase.LoadAssetAtPath<Texture2D>(PhotoStudio.DefaultFramePath);
+            defaults.windowRect = new Rect(0f, 0f, 0f, 0f);
+
+            AssetDatabase.CreateAsset(defaults, DefaultsPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[照片工坊] 已创建原始设定资产 " + DefaultsPath);
+            return defaults;
         }
 
         /// <summary>保存成片，返回资源路径。文件夹会自动创建。</summary>
