@@ -169,6 +169,108 @@ MonoBehaviour:
   flipDuration: 0.22
   cardScale: 1.5
   selectedScale: 1.08
+  tutorGlow:
+    Width: 0.018
+    Intensity: 1.8
+    BlinkSpeed: 1.6
+    AlphaMin: 0.22
+    AlphaMax: 0.82
+    Color: {r: 1, g: 0.82, b: 0.34, a: 1}
+    FalloffPower: 1.6
+    MaxResolution: 320
+    BlinkMode: 0
+    BlinkCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 3.0614676
+        outSlope: 3.0614676
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.125
+        value: 0.38268346
+        inSlope: 2.828427
+        outSlope: 2.828427
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.25
+        value: 0.70710677
+        inSlope: 2.1647842
+        outSlope: 2.1647842
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.375
+        value: 0.9238795
+        inSlope: 1.1715729
+        outSlope: 1.1715729
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.5
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.625
+        value: 0.9238795
+        inSlope: -1.1715729
+        outSlope: -1.1715729
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.75
+        value: 0.70710677
+        inSlope: -2.164785
+        outSlope: -2.164785
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.875
+        value: 0.38268328
+        inSlope: -2.8284273
+        outSlope: -2.8284273
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: -0.00000008742278
+        inSlope: -3.061467
+        outSlope: -3.061467
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  tutorGlowProfile: {fileID: 0}
+  buttonWidth: 150
+  buttonHeight: 150
+  buttonMargin: 30
+  buttonGap: 20
 --- !u!4 &30902378
 Transform:
   m_ObjectHideFlags: 0
@@ -1487,6 +1589,74 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 003e359a11fcf8c43b8ee1f6d5e5153d, type: 3}
+--- !u!1 &1614558506
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1614558507}
+  - component: {fileID: 1614558508}
+  m_Layer: 0
+  m_Name: CardHoverName
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1614558507
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1614558506}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1614558508
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1614558506}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7a4f3e19b2d4d0a8f6c5e7b1a9d2043, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FocusTest.CardHoverName
+  _camera: {fileID: 0}
+  _font: {fileID: 11400000, guid: 0d2f8ad4efdac15419b64ca435d74b86, type: 2}
+  _bold: 0
+  _boldFont: {fileID: 11400000, guid: 0d2f8ad4efdac15419b64ca435d74b86, type: 2}
+  _fontSize: 34
+  _characterSpacing: 0
+  _color: {r: 0.85, g: 0.85, b: 0.85, a: 1}
+  _mouseOffset: {x: 36, y: -36}
+  _maxWidth: 0
+  _followDelay: 0.06
+  _followSmoothTime: 0.12
+  _hoverDelay: 0.5
+  _fadeInDuration: 0.6
+  _fadeOutDuration: 0.35
+  _fadeRiseDistance: 8
+  _glow: 1
+  _glowColor: {r: 0, g: 0, b: 0, a: 0.6509804}
+  _glowOuter: 0.25
+  _glowInner: 0.05
+  _glowPower: 0.35
+  _glowOffset: 0
+  _hitPadding: 0
+  _showWhileDragging: 0
+  _fallbackName: "\u672A\u547D\u540D"
 --- !u!1 &1625613614
 GameObject:
   m_ObjectHideFlags: 0
@@ -1565,10 +1735,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1418dadd6d322064d9268d3b127d012c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.GameControls
-  buttonWidth: 86
-  buttonHeight: 40
-  margin: 18
-  gap: 8
 --- !u!1 &1717340909
 GameObject:
   m_ObjectHideFlags: 0
@@ -2113,3 +2279,4 @@ SceneRoots:
   - {fileID: 1962832934}
   - {fileID: 1287861631}
   - {fileID: 1625613615}
+  - {fileID: 1614558507}
