@@ -24,6 +24,7 @@ if str(_ROOT) not in sys.path:
 from schema import (  # noqa: E402
     ActionKind,
     CaseBundle,
+    CaseStage,
     FlowNode,
     Gate,
     GateKind,
@@ -54,6 +55,8 @@ class GameState:
     visited_scenes: set[str] = field(default_factory=set)
     scene: str | None = None
     detective: str | None = None
+    #: 案件当前阶段（由 flow 节点切换；配方按阶段过滤）
+    stage: CaseStage = CaseStage.NONE
     pages: set[str] = field(default_factory=set)
     #: (page_id, slot_id) → 填进去的线索/卡 ID
     answers: dict[tuple[str, str], str] = field(default_factory=dict)
@@ -68,6 +71,7 @@ class GameState:
             visited_scenes=set(self.visited_scenes),
             scene=self.scene,
             detective=self.detective,
+            stage=self.stage,
             pages=set(self.pages),
             answers=dict(self.answers),
             executed=set(self.executed),
@@ -130,6 +134,8 @@ class Engine:
                 return f"缺前置 flag「{flag}」"
         if recipe.required_scene_id and recipe.required_scene_id != state.scene:
             return f"需要当前在场景 {recipe.required_scene_id}"
+        if recipe.required_case_stage is CaseStage.NONE or recipe.required_case_stage != state.stage:
+            return f"需要阶段 {recipe.required_case_stage.value}"
         return None
 
     def fire(self, recipe: Recipe, state: GameState) -> list[str]:
@@ -258,6 +264,9 @@ class Engine:
 
     def enter_node(self, node: FlowNode, state: GameState) -> list[str]:
         lines: list[str] = []
+        if node.case_stage is not state.stage:
+            state.stage = node.case_stage
+            lines.append(f"    阶段 → {state.stage.value}")
         if node.switch_to_scene_id:
             state.scene = node.switch_to_scene_id
             state.visited_scenes.add(node.switch_to_scene_id)

@@ -413,6 +413,13 @@ namespace CoolingGame.Core
                 RefsCards(issues, where + "/ConsumedCardIds", recipe.ConsumedCardIds);
                 RefScene(issues, where + "/OutputSceneId", recipe.OutputSceneId);
                 RefScene(issues, where + "/RequiredSceneId", recipe.RequiredSceneId);
+
+                // 「导入配方时必须存在」：没填阶段 = 永远无法使用，按错误处理
+                if (recipe.RequiredCaseStage == CaseStage.None)
+                {
+                    issues.Add(Error("recipe-stage", where + "/RequiredCaseStage",
+                        "配方没有填 RequiredCaseStage，空值等于永远无法使用"));
+                }
                 RefDetective(issues, where + "/RequiredDetectiveId", recipe.RequiredDetectiveId);
                 RefsPages(issues, where + "/OutputQuestionPageIds", recipe.OutputQuestionPageIds);
                 RefNewspaper(issues, where + "/OutputNewspaperId", recipe.OutputNewspaperId);

@@ -99,6 +99,13 @@ namespace CoolingGame.Core
                 _enteredNodeIds.Add(node.Id);
                 _currentNodeId = node.Id;
 
+                // 0. 阶段随节点切换（VN01 播放前 = Stage1，播放后 = Stage2，结案 = None）
+                if (node.CaseStage != _caseStage)
+                {
+                    _caseStage = node.CaseStage;
+                    CaseStageChanged?.Invoke(_caseStage);
+                }
+
                 // 1. 清桌面
                 if (node.ClearCards)
                 {

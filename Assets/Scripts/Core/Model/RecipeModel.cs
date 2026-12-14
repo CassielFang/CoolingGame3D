@@ -23,6 +23,13 @@ namespace CoolingGame.Core
         public List<string> RequiredFlags = new List<string>();
         public string RequiredDetectiveId;
         public string RequiredSceneId;
+
+        /// <summary>
+        /// 这条配方只在哪个阶段可用。None（没填）= 永远不可用——「空等于无法使用」。
+        /// 导入配方时必须显式填写，缺了会被 <see cref="CaseBundle.Validate"/> 报错。
+        /// </summary>
+        public CaseStage RequiredCaseStage = CaseStage.None;
+
         public List<string> OutputClueIds = new List<string>();
         public List<string> OutputCardIds = new List<string>();
         public List<string> SetFlags = new List<string>();
@@ -36,6 +43,13 @@ namespace CoolingGame.Core
 
         public bool ConsumeContextCards;
         public int TimeCost = 1;
+
+        /// <summary>
+        /// 本局内这条配方是否已经执行过。纯运行时状态：不属于 recipes.json 的字段，
+        /// 导入/校验/契约文档都不涉及它（Python 侧 extra="forbid"，JSON 里也绝不能出现）；
+        /// 每局开始时由 <see cref="CaseSession"/> 清零。
+        /// </summary>
+        [NonSerialized] public bool HasBeenUsed;
 
         /// <summary>
         /// 匹配优先级：精确卡 ID +4、通配 0；附加卡与前置 flag 各按 min(n,3) 加分。

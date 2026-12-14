@@ -37,6 +37,7 @@ from schema import (  # noqa: E402
     CardCategory,
     CaseBundle,
     CaseMeta,
+    CaseStage,
     Clue,
     Detective,
     Flow,
@@ -528,6 +529,22 @@ class ParsedRecipe:
     row_index: int
 
 
+#: 合成表分组标题（「关卡一第一阶段」等）→ 案件阶段。
+#: VN01 在第一阶段末尾播放，所以「第一阶段」= Stage1，其余阶段都是 Stage2。
+STAGE_HEADER_MAP: dict[str, CaseStage] = {
+    "第一阶段": CaseStage.Stage1,
+    "第二阶段": CaseStage.Stage2,
+    "第三阶段": CaseStage.Stage2,
+}
+
+
+def stage_of_header(header: str) -> CaseStage:
+    for key, stage in STAGE_HEADER_MAP.items():
+        if key in header:
+            return stage
+    return CaseStage.NONE
+
+
 def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
     parsed: list[ParsedRecipe] = []
     counter = 0
@@ -548,6 +565,16 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
 
         counter += 1
         where = f"R{row.index}"
+
+        # 导入配方时阶段必须存在：认不出分组标题 = 这条配方永远不可用
+        required_case_stage = stage_of_header(stage_header)
+        if required_case_stage is CaseStage.NONE:
+            log.block(
+                "合成表",
+                where,
+                f"分组标题「{stage_header or '空'}」认不出属于哪个阶段"
+                "（应含「第一阶段 / 第二阶段 / 第三阶段」）",
+            )
 
         if not action_text:
             log.block("合成表", where, f"缺「操作」列（主卡牌={primary or '空'}，产出={product or '空'}）")
@@ -638,6 +665,7 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
             primary_card_id=primary,
             required_context_card_ids=list(dict.fromkeys(context)),
             required_detective_id=detective,
+            required_case_stage=required_case_stage,
             output_card_ids=list(dict.fromkeys(output_cards)),
             output_clue_ids=list(dict.fromkeys(output_clues)),
             output_question_page_ids=list(dict.fromkeys(output_pages)),
@@ -696,6 +724,7 @@ def build_flow(log: ReviewLog) -> Flow:
             FlowNode(
                 id="ST1",
                 kind=FlowNodeKind.Stage,
+                case_stage=CaseStage.Stage1,
                 display_name="第一阶段：两起命案",
                 switch_to_scene_id="S00",
                 grant_card_ids=["I00"],
@@ -706,6 +735,7 @@ def build_flow(log: ReviewLog) -> Flow:
             FlowNode(
                 id="ST2",
                 kind=FlowNodeKind.Stage,
+                case_stage=CaseStage.Stage2,
                 display_name="第二阶段：锁定画师",
                 switch_to_scene_id="S04",
                 clear_cards=True,
@@ -720,6 +750,7 @@ def build_flow(log: ReviewLog) -> Flow:
             FlowNode(
                 id="ST3",
                 kind=FlowNodeKind.Stage,
+                case_stage=CaseStage.Stage2,
                 display_name="第三阶段：警局结案",
                 switch_to_scene_id="S00",
                 grant_card_ids=["I00", "P08"],

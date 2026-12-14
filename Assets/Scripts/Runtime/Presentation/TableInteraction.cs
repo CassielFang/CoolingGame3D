@@ -520,6 +520,7 @@ namespace CoolingGame.Runtime.Presentation
             _session.SceneChanged += OnSceneChanged;
             _session.ActionResolved += OnActionResolved;
             _session.FlowNodeEntered += OnFlowNodeEntered;
+            _session.CaseStageChanged += OnCaseStageChanged;
         }
 
         /// <summary>
@@ -1345,13 +1346,8 @@ namespace CoolingGame.Runtime.Presentation
 
                 _panel.Hide();
 
-                // 第一阶段：真正用放大镜查过之后才盖 [CHECKED] 章
-                if (_session.CurrentNodeId == "ST1"
-                    && _views.TryGetValue(primary, out CardView checkedView)
-                    && checkedView != null)
-                {
-                    checkedView.SetChecked(true);
-                }
+                // [CHECKED] 不在这里盖：要等这次行动的视觉小说播完、或新卡刚出现时才判。
+                // 判定条件是「当前阶段、以这张卡为主卡牌的配方全部做过」，见 CheckedStampRule。
 
                 // 确认成功、而且是交谈 → 这时才抬镜头、摆对面立绘
                 if (talking)
@@ -1370,6 +1366,13 @@ namespace CoolingGame.Runtime.Presentation
                 {
                     // 没有对白的交谈：停一下就把镜头放回来
                     StartCoroutine(EndTalkSoon());
+                }
+
+                // 没有对白要播（或没有对白控件）时，这里就是"该盖就盖"的时刻；
+                // 有对白的话等 PlayNextDialogue 播完统一刷新。
+                if (_dialogue == null || (!_dialogue.IsPlaying && _dialogueQueue.Count == 0))
+                {
+                    RefreshCheckedStamps();
                 }
             }
             else
@@ -1401,6 +1404,38 @@ namespace CoolingGame.Runtime.Presentation
         private void OnCancel()
         {
             ClearSelection();
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // [CHECKED] 印章：这个阶段的配方全部做过才盖
+        // ────────────────────────────────────────────────────────────────
+
+        /// <summary>全桌重算：当前阶段里"以该卡为主卡牌的配方都做过"的卡盖章，其余收起来。</summary>
+        private void RefreshCheckedStamps()
+        {
+            foreach (KeyValuePair<string, CardView> pair in _views)
+            {
+                ApplyCheckedStamp(pair.Key, pair.Value);
+            }
+        }
+
+        /// <summary>单张卡重算。卡刚出现时也会先判一次。</summary>
+        private void ApplyCheckedStamp(string cardId, CardView view)
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            bool on = CheckedStampRule.IsFullyChecked(
+                _session.Bundle.Recipes, cardId, _session.CurrentCaseStage);
+            view.SetChecked(on);
+        }
+
+        /// <summary>换阶段：上一阶段的章全部失效，按新阶段重算。</summary>
+        private void OnCaseStageChanged(CaseStage stage)
+        {
+            RefreshCheckedStamps();
         }
 
         /// <summary>旧底部条时代的槽位行，现在统一走卡牌旁边的卡槽。</summary>
@@ -1544,6 +1579,10 @@ namespace CoolingGame.Runtime.Presentation
                 uiFont);
 
             _views[card.Id] = view;
+
+            // 刚出现：这张卡在当前阶段的配方如果早就全做过了（例如被重新发出来），
+            // 一落地就带 [CHECKED] 章。
+            ApplyCheckedStamp(card.Id, view);
 
             var interact = view.GetComponent<CardInteract>();
             if (interact != null)
@@ -1984,6 +2023,9 @@ namespace CoolingGame.Runtime.Presentation
 
             // 队列空了：桌面恢复可操作
             SetCardsInteractable(true);
+
+            // 这次的视觉小说播完了 → 该盖的 [CHECKED] 现在盖
+            RefreshCheckedStamps();
 
             // 交谈触发的对白播完，才把镜头放回俯视
             if (_talkPending)

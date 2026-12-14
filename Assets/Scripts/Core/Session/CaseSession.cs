@@ -30,12 +30,11 @@ namespace CoolingGame.Core
         private readonly HashSet<string> _enteredSceneIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _inspectedCardIds = new HashSet<string>(StringComparer.Ordinal);
 
-        /// <summary>已经执行过的配方：同分时优先选没执行过的。</summary>
-        private readonly HashSet<string> _executedRecipeIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _shownNewspaperIds = new HashSet<string>(StringComparer.Ordinal);
 
         private string _currentNodeId;
         private string _currentSceneId;
+        private CaseStage _caseStage = CaseStage.None;
         private string _activeDetectiveId;
         private bool _started;
         private bool _ended;
@@ -46,6 +45,16 @@ namespace CoolingGame.Core
         public CaseSession(CaseBundle bundle)
         {
             _bundle = bundle ?? throw new ArgumentNullException(nameof(bundle));
+
+            // 「配方是否用过」是每局独立的运行时状态，挂在 RecipeData 上不可能由 JSON 带入；
+            // bundle 可能被复用（缓存 / 测试），所以开局统一清零，保证新一局全部是未使用。
+            foreach (RecipeData recipe in _bundle.Recipes)
+            {
+                if (recipe != null)
+                {
+                    recipe.HasBeenUsed = false;
+                }
+            }
 
             Notebook = new NotebookModel();
             QuestionBook = new QuestionBookModel();
@@ -101,6 +110,7 @@ namespace CoolingGame.Core
         public event Action<DetectiveData> DetectiveChanged;
         public event Action<string> SceneChanged;
         public event Action<FlowNodeData> FlowNodeEntered;
+        public event Action<CaseStage> CaseStageChanged;
         public event Action<string> NewspaperTriggered;
         public event Action<string> DialogueRequested;
         public event Action<string, bool> QuestionPageCompleted;
@@ -129,6 +139,12 @@ namespace CoolingGame.Core
         public string CurrentSceneId => _currentSceneId;
 
         public string CurrentNodeId => _currentNodeId;
+
+        /// <summary>
+        /// 当前案件阶段。进入流程节点时切换（VN01 播放前 = Stage1，播放后 = Stage2，结案 = None）。
+        /// 配方只有 RequiredCaseStage 与之相等才可用。
+        /// </summary>
+        public CaseStage CurrentCaseStage => _caseStage;
 
         public string ActiveDetectiveId => _activeDetectiveId;
 
@@ -441,7 +457,7 @@ namespace CoolingGame.Core
                 TimeCost = cost,
             };
 
-            _executedRecipeIds.Add(best.Id);
+            best.HasBeenUsed = true;
 
             if (best.ShowDialogueIds != null)
             {
@@ -597,6 +613,12 @@ namespace CoolingGame.Core
                     continue;
                 }
 
+                // 阶段不合 = 这条配方此刻不存在；没填阶段（None）永远不可用
+                if (recipe.RequiredCaseStage == CaseStage.None || recipe.RequiredCaseStage != _caseStage)
+                {
+                    continue;
+                }
+
                 result.Add(recipe);
             }
 
@@ -647,7 +669,7 @@ namespace CoolingGame.Core
                 // 同样匹配的配方里，优先选还没执行过的。
                 // 否则「交谈 P02」这类同一张卡的多条配方会永远选第一条（R020），
                 // 后面的 R028（产出 I13）永远轮不到，ST2 就卡死了。
-                if (!_executedRecipeIds.Contains(recipe.Id))
+                if (!recipe.HasBeenUsed)
                 {
                     score += 100;
                 }

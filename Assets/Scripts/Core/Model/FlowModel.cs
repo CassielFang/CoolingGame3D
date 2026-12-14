@@ -53,6 +53,10 @@ namespace CoolingGame.Core
     {
         public string Id;
         public FlowNodeKind Kind = FlowNodeKind.Stage;
+
+        /// <summary>进入本节点后案件的阶段；None = 清掉阶段（结案后）。</summary>
+        public CaseStage CaseStage = CaseStage.None;
+
         public string DisplayName = "";
 
         /// <summary>进入前提（全部满足）。</summary>

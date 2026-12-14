@@ -100,6 +100,19 @@ class FlowNodeKind(str, Enum):
     Ending = "Ending"
 
 
+class CaseStage(str, Enum):
+    """案件一的阶段。控制剧情推进口与配方是否可用。
+
+    由 ``FlowNode.case_stage`` 在进入节点时切换：VN01 播放前 = Stage1，
+    播放后 = Stage2，结案 = None。成员名用 ``NONE`` 是因为 Python 不能用
+    ``None`` 作标识符；**落盘的字符串值与 C# 的 ``CaseStage.None`` 一致**。
+    """
+
+    NONE = "None"
+    Stage1 = "Stage1"
+    Stage2 = "Stage2"
+
+
 # ---------------------------------------------------------------------------
 # 节点表：卡 / 线索 / 问题页 / 场景 / 办案人 / 剧情 / 报纸
 # ---------------------------------------------------------------------------
@@ -252,6 +265,8 @@ class Recipe(Contract):
     required_detective_id: str | None = None
     #: 只在这个场景可用；空 = 任意场景
     required_scene_id: str | None = None
+    #: 只在这个阶段可用；None = 永远不可用（「空等于无法使用」，导入时必须填）
+    required_case_stage: CaseStage = CaseStage.NONE
 
     output_clue_ids: list[str] = Field(default_factory=list)
     output_card_ids: list[str] = Field(default_factory=list)
@@ -308,6 +323,8 @@ class FlowNode(Contract):
 
     id: str
     kind: FlowNodeKind = FlowNodeKind.Stage
+    #: 进入本节点后案件的阶段；None = 清掉阶段（结案后）
+    case_stage: CaseStage = CaseStage.NONE
     display_name: str = ""
 
     #: 进入前提（全部满足）
@@ -612,6 +629,12 @@ def validate_bundle(bundle: CaseBundle) -> Report:
         need(where, recipe.primary_card_id, cards, "primaryCardId")
         need(where, recipe.required_detective_id, detectives, "requiredDetectiveId")
         need(where, recipe.required_scene_id, scenes, "requiredSceneId")
+        if recipe.required_case_stage is CaseStage.NONE:
+            report.add_error(
+                "recipe-stage",
+                "配方没有填 RequiredCaseStage，空值等于永远无法使用",
+                where,
+            )
         for dialogue_id in recipe.show_dialogue_ids:
             need(where, dialogue_id, dialogues, "showDialogueIds")
         need(where, recipe.output_scene_id, scenes, "outputSceneId")
@@ -848,6 +871,7 @@ def _sample_bundle() -> CaseBundle:
                 note="打开案件档案",
                 action=ActionKind.Investigate,
                 primary_card_id="I00",
+                required_case_stage=CaseStage.Stage1,
                 output_card_ids=["I01"],
                 output_clue_ids=["C01"],
             )
@@ -858,6 +882,7 @@ def _sample_bundle() -> CaseBundle:
                 FlowNode(
                     id="ST1",
                     display_name="第一阶段",
+                    case_stage=CaseStage.Stage1,
                     switch_to_scene_id="S00",
                     enter_dialogue_id="VN01",
                     enter_newspaper_id="N01",

@@ -4,6 +4,7 @@
     {
       "Id": "ST1",
       "Kind": "Stage",
+      "CaseStage": "Stage1",
       "DisplayName": "第一阶段：两起命案",
       "EnterGates": [],
       "SwitchToSceneId": "S00",
@@ -28,6 +29,7 @@
     {
       "Id": "ST2",
       "Kind": "Stage",
+      "CaseStage": "Stage2",
       "DisplayName": "第二阶段：锁定画师",
       "EnterGates": [],
       "SwitchToSceneId": "S04",
@@ -57,6 +59,7 @@
     {
       "Id": "ST3",
       "Kind": "Stage",
+      "CaseStage": "Stage2",
       "DisplayName": "第三阶段：警局结案",
       "EnterGates": [],
       "SwitchToSceneId": "S00",
@@ -86,6 +89,7 @@
     {
       "Id": "ST4",
       "Kind": "Ending",
+      "CaseStage": "None",
       "DisplayName": "结案",
       "EnterGates": [],
       "SwitchToSceneId": null,

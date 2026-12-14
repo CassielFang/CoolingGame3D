@@ -1,6 +1,7 @@
 [
   {
     "Id": "R001",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] I01、I02 ← 调查 I00",
     "Action": "Investigate",
     "PrimaryCardId": "I00",
@@ -29,6 +30,7 @@
   },
   {
     "Id": "R002",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] I03、I04、I05 ← 调查 I01",
     "Action": "Investigate",
     "PrimaryCardId": "I01",
@@ -55,6 +57,7 @@
   },
   {
     "Id": "R003",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] I06、I07、I08 ← 调查 I02",
     "Action": "Investigate",
     "PrimaryCardId": "I02",
@@ -81,6 +84,7 @@
   },
   {
     "Id": "R004",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] Q01、C01、C02、C03 ← 调查 I03",
     "Action": "Investigate",
     "PrimaryCardId": "I03",
@@ -109,6 +113,7 @@
   },
   {
     "Id": "R005",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] Q01、S02、C04、C05、C06 ← 调查 I04",
     "Action": "Investigate",
     "PrimaryCardId": "I04",
@@ -139,6 +144,7 @@
   },
   {
     "Id": "R006",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] Q01、C07、C08 ← 调查 I05",
     "Action": "Investigate",
     "PrimaryCardId": "I05",
@@ -166,6 +172,7 @@
   },
   {
     "Id": "R007",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] Q02、I09、C09、C10、C11 ← 调查 I06",
     "Action": "Investigate",
     "PrimaryCardId": "I06",
@@ -196,6 +203,7 @@
   },
   {
     "Id": "R008",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] Q02、S03、C12、C13、C14 ← 调查 I07",
     "Action": "Investigate",
     "PrimaryCardId": "I07",
@@ -226,6 +234,7 @@
   },
   {
     "Id": "R009",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] Q02、C15、C16 ← 调查 I08",
     "Action": "Investigate",
     "PrimaryCardId": "I08",
@@ -253,6 +262,7 @@
   },
   {
     "Id": "R010",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] 场景切换，S00，P06 ← 前往 S02",
     "Action": "Go",
     "PrimaryCardId": "S02",
@@ -278,6 +288,7 @@
   },
   {
     "Id": "R011",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] C18、C19 ← 交谈 P06",
     "Action": "Talk",
     "PrimaryCardId": "P06",
@@ -303,6 +314,7 @@
   },
   {
     "Id": "R012",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] C17 ← 调查 I09",
     "Action": "Investigate",
     "PrimaryCardId": "I09",
@@ -329,6 +341,7 @@
   },
   {
     "Id": "R013",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] 场景切换 ← 前往 S00",
     "Action": "Go",
     "PrimaryCardId": "S00",
@@ -349,6 +362,7 @@
   },
   {
     "Id": "R014",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] 场景切换，S00，P07 ← 前往 S03",
     "Action": "Go",
     "PrimaryCardId": "S03",
@@ -374,6 +388,7 @@
   },
   {
     "Id": "R015",
+    "RequiredCaseStage": "Stage1",
     "Note": "[关卡一第一阶段] C20、C21、C22 ← 交谈 P07",
     "Action": "Talk",
     "PrimaryCardId": "P07",
@@ -400,6 +415,7 @@
   },
   {
     "Id": "R016",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] 场景切换，P01、P02 ← 前往 S04",
     "Action": "Go",
     "PrimaryCardId": "S04",
@@ -426,6 +442,7 @@
   },
   {
     "Id": "R017",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] 场景切换，P01、P02 ← 前往 S04",
     "Action": "Go",
     "PrimaryCardId": "S04",
@@ -452,6 +469,7 @@
   },
   {
     "Id": "R018",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C23、C24、I11 ← 交谈 P01",
     "Action": "Talk",
     "PrimaryCardId": "P01",
@@ -479,6 +497,7 @@
   },
   {
     "Id": "R019",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C23、C24、C25 ← 交谈 P01",
     "Action": "Talk",
     "PrimaryCardId": "P01",
@@ -507,6 +526,7 @@
   },
   {
     "Id": "R020",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C26、C27、C28 ← 交谈 P02",
     "Action": "Talk",
     "PrimaryCardId": "P02",
@@ -533,6 +553,7 @@
   },
   {
     "Id": "R021",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C26、C27、C29 ← 交谈 P02",
     "Action": "Talk",
     "PrimaryCardId": "P02",
@@ -561,6 +582,7 @@
   },
   {
     "Id": "R022",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C26、C27、C30 ← 交谈 P02",
     "Action": "Talk",
     "PrimaryCardId": "P02",
@@ -589,6 +611,7 @@
   },
   {
     "Id": "R023",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C31、I00 ← 交谈 P08",
     "Action": "Talk",
     "PrimaryCardId": "P08",
@@ -615,6 +638,7 @@
   },
   {
     "Id": "R024",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C31、I00 ← 交谈 P08",
     "Action": "Talk",
     "PrimaryCardId": "P08",
@@ -641,6 +665,7 @@
   },
   {
     "Id": "R025",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C32 ← 调查 I00",
     "Action": "Investigate",
     "PrimaryCardId": "I00",
@@ -667,6 +692,7 @@
   },
   {
     "Id": "R026",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C33 ← 调查 I00",
     "Action": "Investigate",
     "PrimaryCardId": "I00",
@@ -693,6 +719,7 @@
   },
   {
     "Id": "R027",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] C34 ← 调查 I00ST3（与 I00 同卡面，仅用于和 R001/R025/R026 分开）",
     "Action": "Investigate",
     "PrimaryCardId": "I00ST3",
@@ -721,6 +748,7 @@
   },
   {
     "Id": "R028",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] I13 ← 交谈 P02",
     "Action": "Talk",
     "PrimaryCardId": "P02",
@@ -743,6 +771,7 @@
   },
   {
     "Id": "R029",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段] I13 ← 交谈 P02",
     "Action": "Talk",
     "PrimaryCardId": "P02",
@@ -765,6 +794,7 @@
   },
   {
     "Id": "R030",
+    "RequiredCaseStage": "Stage2",
     "Note": "[关卡一第二阶段]  ← 调查 I13",
     "Action": "Investigate",
     "PrimaryCardId": "I13",
