@@ -274,6 +274,42 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   tutorGlowProfile: {fileID: 0}
+  propIntroEnabled: 1
+  propIntroDelay: 0.15
+  propIntroDuration: 0.55
+  propIntroDistance: 1.4
+  propIntroAngle: 0
+  propIntroCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  propIntroNotebookStart:
+    useOverride: 1
+    position: {x: 2.5, y: 0, z: 1.25}
+  propIntroNewspaperStart:
+    useOverride: 1
+    position: {x: 2, y: 0, z: -1}
+  propIntroShowPath: 1
   dealPileViewport: {x: 0.2, y: 1}
   showDealPileHint: 0
   dealFlyDuration: 0.28

@@ -40,6 +40,7 @@ namespace CoolingGame.Runtime.Presentation
         {
             if (!on)
             {
+                _alertPendingPop = false;
                 if (_alert != null)
                 {
                     _alert.SetActive(false);
@@ -78,10 +79,56 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             // 摆在物件自身范围内（别伸出桌子边缘，那样会出画）
+            bool alreadyVisible = _alert.activeSelf;
             _alert.transform.localPosition = new Vector3(-0.28f, 0.05f, 0.26f);
             _alert.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             _alert.transform.localScale = new Vector3(0.1f, 0.1f, 1f);
             _alert.SetActive(true);
+
+            // 已经在显示的不要再弹：TableInteraction 每帧都会拿最新状态调一次，
+            // 每帧重播会把感叹号永远卡在起始的小尺寸上。
+            if (alreadyVisible)
+            {
+                return;
+            }
+
+            PlayAlertPop();
+        }
+
+        /// <summary>
+        /// 物件先被藏起来（没出场）、随后才放出来的情况：感叹号是在隐藏时挂上的，
+        /// 显形瞬间补一次弹出；物件处于隐藏状态时协程起不来，先记下来。
+        /// </summary>
+        private void OnEnable()
+        {
+            if (_alert == null || !_alert.activeSelf || !_alertPendingPop)
+            {
+                return;
+            }
+
+            _alertPendingPop = false;
+            PlayAlertPop();
+        }
+
+        private Coroutine _alertAnim;
+        private bool _alertPendingPop;
+
+        private void PlayAlertPop()
+        {
+            if (_alert == null)
+            {
+                return;
+            }
+
+            if (!isActiveAndEnabled)
+            {
+                // 起不了协程：先缩到起始大小，等 OnEnable 里再补。
+                _alert.transform.localScale = new Vector3(0.04f, 0.04f, 1f);
+                _alertPendingPop = true;
+                return;
+            }
+
+            _alertPendingPop = false;
 
             // 弹出来（不要硬切）
             if (_alertAnim != null)
@@ -91,8 +138,6 @@ namespace CoolingGame.Runtime.Presentation
 
             _alertAnim = StartCoroutine(PopIn(_alert.transform));
         }
-
-        private Coroutine _alertAnim;
 
         private System.Collections.IEnumerator PopIn(Transform target)
         {

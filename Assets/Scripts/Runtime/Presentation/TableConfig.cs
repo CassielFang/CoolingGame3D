@@ -77,6 +77,34 @@ public class TableConfig : MonoBehaviour
     [Tooltip("保存后的预设资产。Play 开始时自动加载；编辑器的「保存当前光晕设置」按钮会写入它")]
     [SerializeField] private TutorGlowProfile tutorGlowProfile;
 
+    [Header("桌面物件出场（报纸 / 笔记本）")]
+    [Tooltip("开局把桌角的报纸、笔记本藏起来：笔记本等第一条线索入册、报纸等第一篇报纸触发，各自滑进桌面")]
+    [SerializeField] private bool propIntroEnabled = true;
+
+    [Tooltip("触发后等多久才开始滑入（秒）")]
+    [SerializeField, Range(0f, 3f)] private float propIntroDelay = 0.15f;
+
+    [Tooltip("滑入时长（秒）")]
+    [SerializeField, Range(0.05f, 3f)] private float propIntroDuration = 0.55f;
+
+    [Tooltip("起点离终点多远（米，沿桌面平面）。要足够大，起点才会在画面外")]
+    [SerializeField, Range(0f, 5f)] private float propIntroDistance = 1.4f;
+
+    [Tooltip("滑入方向（度）：0 = 从屏幕右侧进来，90 = 从上方，180 = 左侧，-90 = 下方")]
+    [SerializeField, Range(-180f, 180f)] private float propIntroAngle = 0f;
+
+    [Tooltip("滑入曲线：横轴 = 进度（0~1），纵轴 = 已经滑过的比例。默认缓入缓出")]
+    [SerializeField] private AnimationCurve propIntroCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+    [Tooltip("笔记本滑入起点：勾 Use Override 直接用世界坐标，否则按「方向 + 距离」推算")]
+    [SerializeField] private PropIntroStart propIntroNotebookStart = new PropIntroStart();
+
+    [Tooltip("报纸滑入起点：勾 Use Override 直接用世界坐标，否则按「方向 + 距离」推算")]
+    [SerializeField] private PropIntroStart propIntroNewspaperStart = new PropIntroStart();
+
+    [Tooltip("调试：在 Scene 视图画出两件的滑入轨迹、起点和终点（Game 视图需要打开 Gizmos）")]
+    [SerializeField] private bool propIntroShowPath;
+
     [Header("发牌牌堆（调试）")]
     [Tooltip("发牌牌堆在屏幕上的位置：视口坐标（0,0 = 左下角，1,1 = 右上角）。默认左上角，牌像从屏幕外的一副牌堆里飞出来")]
     [SerializeField] private Vector2 dealPileViewport = new Vector2(0f, 1f);
@@ -121,6 +149,44 @@ public class TableConfig : MonoBehaviour
 
     /// <summary>发牌运动曲线（横轴 = 进度，纵轴 = 已飞过的比例）。</summary>
     public AnimationCurve DealMotionCurve => dealMotionCurve;
+
+    /// <summary>是否把桌角物件藏到第一条线索 / 第一篇报纸出现再放出来。</summary>
+    public bool PropIntroEnabled => propIntroEnabled;
+
+    /// <summary>触发后等多久开始滑入（秒）。</summary>
+    public float PropIntroDelay => Mathf.Max(0f, propIntroDelay);
+
+    /// <summary>滑入时长（秒）。</summary>
+    public float PropIntroDuration => Mathf.Max(0.01f, propIntroDuration);
+
+    /// <summary>滑入起点偏离终点的距离（米）。</summary>
+    public float PropIntroDistance => Mathf.Max(0f, propIntroDistance);
+
+    /// <summary>滑入方向（度，桌面平面内）。</summary>
+    public float PropIntroAngle => propIntroAngle;
+
+    /// <summary>滑入曲线。</summary>
+    public AnimationCurve PropIntroCurve => propIntroCurve;
+
+    /// <summary>调试：是否画出滑入轨迹。</summary>
+    public bool PropIntroShowPath => propIntroShowPath;
+
+    /// <summary>某件物件的滑入起点；没手填就按「方向 + 距离」从终点推算。</summary>
+    public Vector3 ResolvePropIntroStart(TableProp.PropKind kind, Vector3 rest)
+    {
+        PropIntroStart custom = kind == TableProp.PropKind.Notebook
+            ? propIntroNotebookStart
+            : propIntroNewspaperStart;
+
+        if (custom != null && custom.useOverride)
+        {
+            return custom.position;
+        }
+
+        float angle = propIntroAngle * Mathf.Deg2Rad;
+        Vector3 direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+        return rest + direction * PropIntroDistance;
+    }
 
     /// <summary>开局教学卡边缘光晕的全部参数。</summary>
     public TutorGlowSettings TutorGlow => tutorGlow.Clamped();
@@ -333,3 +399,18 @@ public class TableConfig : MonoBehaviour
         gameControls.ApplyLayout(buttonWidth, buttonHeight, buttonMargin, buttonGap);
     }
 }
+
+/// <summary>
+/// 单件桌面物件的滑入起点。手填世界坐标方便对准画面边缘；
+/// 不勾 Override 就退回 TableConfig 里的「方向 + 距离」推算。
+/// </summary>
+[System.Serializable]
+public sealed class PropIntroStart
+{
+    [Tooltip("勾上就用下面的世界坐标当起点；不勾则用「方向 + 距离」推算")]
+    public bool useOverride;
+
+    [Tooltip("起点世界坐标（桌面平面）。Y 一般跟物件齐平，只改 X / Z 就行")]
+    public Vector3 position;
+}
+

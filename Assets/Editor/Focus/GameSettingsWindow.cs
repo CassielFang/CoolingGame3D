@@ -117,6 +117,25 @@ namespace FocusTest.EditorTools
                     LoadFromScene();
                 }
 
+                // 两件物件各有触发条件，调参数时等不到线索 / 报纸，给两个重播按钮。
+                TablePropIntro intro = Application.isPlaying
+                    ? FindAnyObjectByType<TablePropIntro>(FindObjectsInactive.Include)
+                    : null;
+                using (new EditorGUI.DisabledScope(intro == null))
+                {
+                    if (GUILayout.Button(new GUIContent("重播笔记本", "把笔记本藏回去，再播一遍滑入"),
+                            EditorStyles.toolbarButton, GUILayout.Width(80f)))
+                    {
+                        intro.Replay(TableProp.PropKind.Notebook);
+                    }
+
+                    if (GUILayout.Button(new GUIContent("重播报纸", "把报纸藏回去，再播一遍滑入"),
+                            EditorStyles.toolbarButton, GUILayout.Width(70f)))
+                    {
+                        intro.Replay(TableProp.PropKind.Newspaper);
+                    }
+                }
+
                 GUILayout.FlexibleSpace();
 
                 string state = _config == null
