@@ -380,6 +380,15 @@ namespace CoolingGame.Runtime.Presentation
                 new Vector3(playAreaCenter.x + dealStart.x, 0.03f, playAreaCenter.y + dealStart.y), 0.06f);
         }
 
+        /// <summary>
+        /// 测试用钩子：session 建好、事件还没订阅时调用，可以直接把桌面状态铺到某个进度点。
+        /// 因为订阅之前没有任何监听者，回放过程不会触发剧情、报纸和逐张发牌动画。
+        /// 只在编辑器里编译，发布版没有这个入口。
+        /// </summary>
+#if UNITY_EDITOR
+        public static Action<CaseSession> EditorBeforeSubscribe;
+#endif
+
         private bool _initialized;
 
         private void Start()
@@ -428,6 +437,12 @@ namespace CoolingGame.Runtime.Presentation
                 Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
                 _session = new CaseSession(bundle);
                 Debug.Log("[桌面] Session 已建立：" + (_session != null));
+
+#if UNITY_EDITOR
+                // 测试跳进度：先回放 session 状态，再订阅，回放就不会播剧情/动画。
+                EditorBeforeSubscribe?.Invoke(_session);
+#endif
+
                 Subscribe();
 
                 _panel = FindAnyObjectByType<ActionPanel>(FindObjectsInactive.Include);

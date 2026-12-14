@@ -4,6 +4,7 @@ using CoolingGame.Core;
 using CoolingGame.Runtime.Presentation;
 using CoolingGame.Runtime.UI;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FocusTest
 {
@@ -18,7 +19,7 @@ namespace FocusTest
     ///
     /// 为什么不挂在场景里的某个物体上：被藏的是两个场景根物体本身，
     /// 物件 SetActive(false) 之后它自己的协程会停，所以宿主要一直活着。
-    /// 这里在每次进 Play / 每次场景加载后自动建一个宿主，因此不需要往场景里加任何东西。
+    /// 这里在进 Play 和每次重开场景时自动补建一个宿主，因此不需要往场景里加任何东西。
     ///
     /// 只在“物件真能点开”的场景里生效（要求有 TableInteraction 和 NotebookPanel）：
     /// 纯桌面试炼场景（如 FocusLab）里物件保持原样，不会被藏起来再也放不出来。
@@ -48,11 +49,28 @@ namespace FocusTest
         private float _waited;
 
         /// <summary>
-        /// 进 Play / 每次场景加载完成后自动生成宿主。
+        /// 每次进 Play、以及运行中每换一次场景，都保证有一个宿主活着。
         /// 场景里没有桌面物件（或已经有宿主）就直接不做，别的测试场景不受影响。
+        ///
+        /// 注意 RuntimeInitializeOnLoadMethod 一个进程里只跑一次（进 Play 时），
+        /// 而「重新开始」是运行中 LoadScene 重载场景，不会再调它一遍，
+        /// 所以这里额外挂 sceneLoaded：否则重开以后没人负责藏物件，两件会一直杵在桌上。
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+
+            EnsureHost();
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            EnsureHost();
+        }
+
+        private static void EnsureHost()
         {
             if (FindAnyObjectByType<TablePropIntro>(FindObjectsInactive.Include) != null)
             {

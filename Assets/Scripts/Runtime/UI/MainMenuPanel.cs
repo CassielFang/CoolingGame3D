@@ -196,6 +196,20 @@ namespace CoolingGame.Runtime.UI
             return go;
         }
 
+        /// <summary>
+        /// 测试面板专用：跳过封面直接进入游戏。
+        /// 只在测试面板跳转到某个进度点后调用，正式流程仍然是「按任意键进入」。
+        /// </summary>
+        public void SkipCover()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            EnterGame();
+        }
+
         private void EnterGame()
         {
             if (_entered)
