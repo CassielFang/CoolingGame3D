@@ -21,6 +21,7 @@ MonoBehaviour:
   AlphaCutoff: 0.5
   FaceMaterial: {fileID: 2100000, guid: b5b4f3395e760284d8fce468392d4257, type: 2}
   BackMaterial: {fileID: 2100000, guid: eaca8d27cbf1709478c88b7b17d4c548, type: 2}
+  BackTexture: {fileID: 2800000, guid: 41cbc4bf278d98744994977bb9417108, type: 3}
   FrameTexture: {fileID: 2800000, guid: a12fa60228f26a143b9f56f343f4066f, type: 3}
   Mass: 0.02
   SurfacePhysics: {fileID: 13400000, guid: 74e2c7f2a86f0494398b2402f3e73f90, type: 2}

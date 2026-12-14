@@ -34,7 +34,10 @@ namespace CoolingGame.Runtime.Art
         public Material FaceMaterial;
         public Material BackMaterial;
 
-        [Tooltip("卡背贴图。留空则用 ArtCatalog 的默认卡背")]
+        [Tooltip("卡背贴图。留空则退回 FrameTexture，再退回 ArtCatalog 的默认卡背")]
+        public Texture2D BackTexture;
+
+        [Tooltip("没有卡面素材时生成占位卡面用的胶片边框（不再当卡背用）")]
         public Texture2D FrameTexture;
 
         [Header("物理")]

@@ -284,10 +284,12 @@ namespace FocusTest
             CardView physical = RaycastCard(screenPoint);
             if (physical != null)
             {
-                return physical;
+                // 背面朝上的牌不浮现名字；它挡住下面的牌时也不往下判
+                return physical.IsFaceUp ? physical : null;
             }
 
-            return FallbackHitDisabledCard(screenPoint);
+            CardView fallback = FallbackHitDisabledCard(screenPoint);
+            return (fallback != null && fallback.IsFaceUp) ? fallback : null;
         }
 
         /// <summary>
@@ -590,7 +592,7 @@ namespace FocusTest
             for (int i = 0; i < _cards.Count; i++)
             {
                 CardView card = _cards[i];
-                if (card == null)
+                if (card == null || !card.IsFaceUp)
                 {
                     continue;
                 }

@@ -148,6 +148,11 @@ namespace CoolingGame.Runtime.Presentation
 
         public static Texture2D ResolveBackTexture(ArtCatalog art, CardVisualProfile profile)
         {
+            if (profile != null && profile.BackTexture != null)
+            {
+                return profile.BackTexture;
+            }
+
             if (profile != null && profile.FrameTexture != null)
             {
                 return profile.FrameTexture;
