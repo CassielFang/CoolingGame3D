@@ -55,6 +55,13 @@ public class TableConfig : MonoBehaviour
     [Tooltip("保存后的预设资产。Play 开始时自动加载；编辑器的「保存当前光晕设置」按钮会写入它")]
     [SerializeField] private TutorGlowProfile tutorGlowProfile;
 
+    [Header("发牌牌堆（调试）")]
+    [Tooltip("发牌牌堆在屏幕上的位置：视口坐标（0,0 = 左下角，1,1 = 右上角）。默认左上角，牌像从屏幕外的一副牌堆里飞出来")]
+    [SerializeField] private Vector2 dealPileViewport = new Vector2(0f, 1f);
+
+    [Tooltip("在牌堆位置画一个一张卡大小的提示框，方便在 Game 视图里对位置；默认关闭")]
+    [SerializeField] private bool showDealPileHint = false;
+
     [Header("右下角按钮（退出 / 重开）")]
     [Tooltip("按钮宽高，单位是参考分辨率 1920×1080 下的像素；图标按原比例显示")]
     [SerializeField, Range(20f, 400f)] private float buttonWidth = 150f;
@@ -68,6 +75,12 @@ public class TableConfig : MonoBehaviour
 
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);
+
+    /// <summary>发牌牌堆的屏幕视口坐标（0,0 左下，1,1 右上）。</summary>
+    public Vector2 DealPileViewport => dealPileViewport;
+
+    /// <summary>是否在牌堆位置显示一张卡大小的提示框。</summary>
+    public bool ShowDealPileHint => showDealPileHint;
 
     /// <summary>开局教学卡边缘光晕的全部参数。</summary>
     public TutorGlowSettings TutorGlow => tutorGlow.Clamped();

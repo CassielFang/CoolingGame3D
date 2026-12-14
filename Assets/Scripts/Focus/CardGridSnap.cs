@@ -114,6 +114,44 @@ namespace FocusTest
         public Vector3 GridOrigin => _origin;
         public bool IsGridBuilt => _built;
 
+        /// <summary>
+        /// 世界里的卡牌中心会落到哪一格（只换算，不改占位；越界夹到边缘格）。
+        /// 发牌路线用它把「来源卡的位置」换算成起始格。
+        /// </summary>
+        public Vector2Int WorldToCell(Vector3 cardCenter)
+        {
+            EnsureGrid();
+
+            float left = cardCenter.x - _cardWidth * 0.5f;
+            float top = cardCenter.z + _cardHeight * 0.5f;
+
+            return new Vector2Int(
+                Mathf.Clamp(Mathf.RoundToInt((left - _origin.x) / _cellWidth), 0, _columns - 1),
+                Mathf.Clamp(Mathf.RoundToInt((_origin.z - top) / _cellHeight), 0, _rows - 1));
+        }
+
+        /// <summary>这一格现在空着吗（越界一律算不空）。</summary>
+        public bool IsCellFree(Vector2Int cell)
+        {
+            EnsureGrid();
+
+            if (cell.x < 0 || cell.y < 0 || cell.x >= _columns || cell.y >= _rows)
+            {
+                return false;
+            }
+
+            return !IsOccupied(cell);
+        }
+
+        /// <summary>格子中心对应的卡牌中心（世界坐标，Y = 0）。</summary>
+        public Vector3 CellCenterWorld(Vector2Int cell)
+        {
+            EnsureGrid();
+
+            Vector2 xz = CellCenterXZ(cell);
+            return new Vector3(xz.x, 0f, xz.y);
+        }
+
         private void Awake()
         {
             _snapDelegate = SnapFromDrop;

@@ -35,9 +35,11 @@ namespace CoolingGame.Runtime.Presentation
         [Tooltip("在 Game 视图里也画黄色线框（默认关，只在 Scene 视图用 Gizmos 显示）")]
         [SerializeField] private bool showAreaFrame = false;
 
-        [Header("发牌区（新卡从牌堆一张张飞到这里）")]
-        [Tooltip("牌堆位置（XZ）")]
+        [Header("发牌区（新卡一张张从牌堆放过来）")]
+        [Tooltip("牌堆位置（XZ），没有路线实现时的老发牌起点")]
         [SerializeField] private Vector2 deckPosition = new Vector2(1.22f, -0.78f);
+        [Tooltip("发牌起点：屏幕归一化坐标（0,0 = 左下，1,1 = 右上）。默认左上角。TableConfig 里也有同一项，优先用 Config 的值")]
+        [SerializeField] private Vector2 dealSpawnViewport = new Vector2(0f, 1f);
         [Tooltip("发牌落点（右上角偏移，0 就是区域正中间）")]
         [SerializeField] private Vector2 dealStart = new Vector2(0f, 0f);
         [SerializeField] private Vector2 dealCell = new Vector2(0.34f, 0.38f);
@@ -184,7 +186,39 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>已经被收进卡槽、暂时从桌上藏起来的卡 → 它原来在桌上的位置。</summary>
         private readonly Dictionary<string, Vector3> _slotCards = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
-        private readonly Queue<CardView> _dealQueue = new Queue<CardView>();
+        private readonly Queue<DealRequest> _dealQueue = new Queue<DealRequest>();
+
+        /// <summary>新卡出场路线（Assembly-CSharp 的 FocusTest.CardDealPath 实现）；没有就退回旧的中心堆叠。</summary>
+        private ICardDealPath _dealPath;
+
+        /// <summary>同一次行动 / 同一个阶段节点产出的卡算一批，这批共用一条发牌路线。</summary>
+        private string _dealBatchSourceId;
+        private bool _dealBatchOpen;
+        private int _dealBatchIndex;
+
+        /// <summary>正在执行的那次行动的主卡：这次行动产出的新卡就从它身上发出来。</summary>
+        private string _pendingActionSourceId;
+
+        /// <summary>行动开始时记下的主卡位置：主卡被消耗/销毁后，来源格还能继续发牌，不留空。</summary>
+        private Vector3 _pendingActionSourcePosition;
+
+        /// <summary>
+        /// 排队等发的新卡。落点在真正发牌时才规划：那时行动已结算完，
+        /// 来源卡有没有被消耗已经确定，来源格该不该让出来也就知道了。
+        /// </summary>
+        private struct DealRequest
+        {
+            public CardView View;
+
+            /// <summary>没有路线实现时的兜底落点（中心叠放）。</summary>
+            public Vector3 Target;
+
+            /// <summary>这批新卡的来源卡（空 = 没有来源，从中心开始）。</summary>
+            public string SourceId;
+
+            /// <summary>来源卡在行动开始时的位置。</summary>
+            public Vector3 SourcePosition;
+        }
 
         /// <summary>侦探卡 id（MP01/MP02）：点它们可以切换办案人。</summary>
         private readonly HashSet<string> _bundleDetectiveIds = new HashSet<string>(StringComparer.Ordinal);
@@ -207,6 +241,9 @@ namespace CoolingGame.Runtime.Presentation
         public Vector2 PlayAreaSize => playAreaSize;
 
         private LineRenderer _areaFrame;
+
+        /// <summary>调试用：牌堆位置的「一张卡大小」提示框（TableConfig 的开关控制）。</summary>
+        private LineRenderer _dealPileHint;
 
         /// <summary>可见的桌面区域线框（不依赖 Gizmos 开关）。</summary>
         private void RefreshAreaFrame()
@@ -258,6 +295,64 @@ namespace CoolingGame.Runtime.Presentation
             Color color = new Color(1f, 0.82f, 0.25f, 0.9f);
             _areaFrame.startColor = color;
             _areaFrame.endColor = color;
+        }
+
+        /// <summary>
+        /// 调试用：在发牌牌堆位置画一个一张卡大小的方框（由 TableConfig 的 showDealPileHint 控制，默认关）。
+        /// 每帧跟着牌堆位置刷新，方便在 Game 视图里对位置。
+        /// </summary>
+        private void RefreshDealPileHint()
+        {
+            TableConfig config = ResolveTableConfig();
+            bool show = config != null && config.ShowDealPileHint;
+
+            if (!show)
+            {
+                if (_dealPileHint != null)
+                {
+                    _dealPileHint.enabled = false;
+                }
+
+                return;
+            }
+
+            if (_dealPileHint == null)
+            {
+                var go = new GameObject("DealPileHint");
+                go.transform.SetParent(transform, false);
+                go.hideFlags = HideFlags.DontSave;
+
+                _dealPileHint = go.AddComponent<LineRenderer>();
+                _dealPileHint.useWorldSpace = true;
+                _dealPileHint.loop = true;
+                _dealPileHint.positionCount = 4;
+                _dealPileHint.startWidth = 0.008f;
+                _dealPileHint.endWidth = 0.008f;
+                _dealPileHint.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _dealPileHint.receiveShadows = false;
+                _dealPileHint.material = new Material(Shader.Find("Sprites/Default"));
+            }
+
+            _dealPileHint.enabled = true;
+
+            Color color = new Color(0.45f, 0.85f, 1f, 0.9f);
+            _dealPileHint.startColor = color;
+            _dealPileHint.endColor = color;
+
+            // 一张卡的世界尺寸：和卡牌统一缩放保持一致
+            float scale = config.CardScale;
+            float width = Mathf.Max(0.01f, (visualProfile != null ? visualProfile.CardWidth : 0.26f) * scale);
+            float height = Mathf.Max(0.01f, (visualProfile != null ? visualProfile.CardHeight : 0.30f) * scale);
+
+            Vector3 point = DealSpawnPoint();
+            float y = restHeight + 0.03f;
+            float halfX = width * 0.5f;
+            float halfZ = height * 0.5f;
+
+            _dealPileHint.SetPosition(0, new Vector3(point.x - halfX, y, point.z - halfZ));
+            _dealPileHint.SetPosition(1, new Vector3(point.x - halfX, y, point.z + halfZ));
+            _dealPileHint.SetPosition(2, new Vector3(point.x + halfX, y, point.z + halfZ));
+            _dealPileHint.SetPosition(3, new Vector3(point.x + halfX, y, point.z - halfZ));
         }
 
         /// <summary>在 Scene 视图里画出桌面可用区域（常显淡色，选中时加亮）。</summary>
@@ -358,6 +453,12 @@ namespace CoolingGame.Runtime.Presentation
                     _popup.SlotRemoveRequested += OnSlotRemoveRequested;
                 }
 
+                _dealPath = FindCardDealPath();
+                if (_dealPath != null)
+                {
+                    Debug.Log("[桌面] 发牌路线：" + _dealPath.GetType().Name);
+                }
+
                 if (_dialogue != null)
                 {
                     _dialogue.Finished += PlayNextDialogue;
@@ -417,6 +518,8 @@ namespace CoolingGame.Runtime.Presentation
             _session.DialogueRequested += OnDialogueRequested;
             _session.NewspaperTriggered += OnNewspaper;
             _session.SceneChanged += OnSceneChanged;
+            _session.ActionResolved += OnActionResolved;
+            _session.FlowNodeEntered += OnFlowNodeEntered;
         }
 
         /// <summary>
@@ -437,6 +540,87 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 场景里实现 <see cref="ICardDealPath"/> 的那个组件（FocusTest.CardDealPath）。
+        /// 和 <see cref="ICardPopup"/> 一样按接口找，找不到就用旧的发牌行为。
+        /// </summary>
+        private ICardDealPath FindCardDealPath()
+        {
+            MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include);
+
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] is ICardDealPath path)
+                {
+                    return path;
+                }
+            }
+
+            return null;
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 发牌批次
+        // ────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 行动结算完：后面阶段节点发出来的牌不算这次行动的产物，开新的一批。
+        /// </summary>
+        private void OnActionResolved(ActionResult result)
+        {
+            _pendingActionSourceId = null;
+            _pendingActionSourcePosition = Vector3.zero;
+            CloseDealBatch();
+        }
+
+        /// <summary>进入阶段节点：一个节点发的牌是一批，节点结束就收口。</summary>
+        private void OnFlowNodeEntered(FlowNodeData node)
+        {
+            CloseDealBatch();
+        }
+
+        /// <summary>
+        /// 这批新卡是不是还接在上一批后面。来源变了（行动产出的牌 → 阶段发的牌）就换一批。
+        /// </summary>
+        private void EnsureDealBatch(string sourceId, Vector3 sourcePosition, bool sourceAlive)
+        {
+            if (_dealBatchOpen && string.Equals(_dealBatchSourceId, sourceId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            CloseDealBatch();
+
+            _dealBatchOpen = true;
+            _dealBatchSourceId = sourceId;
+            _dealBatchIndex = 0;
+
+            _dealPath?.BeginBatch(
+                sourceId,
+                sourcePosition,
+                new Vector3(playAreaCenter.x, restHeight, playAreaCenter.y),
+                sourceAlive);
+        }
+
+        private void CloseDealBatch()
+        {
+            if (!_dealBatchOpen)
+            {
+                return;
+            }
+
+            _dealBatchOpen = false;
+            _dealPath?.EndBatch();
+        }
+
+        /// <summary>这张卡的视图现在还在桌上吗（被消耗/清场后就没了）。</summary>
+        private bool IsViewAlive(string cardId)
+        {
+            return !string.IsNullOrEmpty(cardId)
+                && _views.TryGetValue(cardId, out CardView view)
+                && view != null;
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -460,6 +644,9 @@ namespace CoolingGame.Runtime.Presentation
 
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
+
+            // 牌堆位置的调试提示框（TableConfig 里开关，默认关）
+            RefreshDealPileHint();
 
             // 笔记本内容变了就亮感叹号：线索数、问题页数、已填槽数任一变化都算
             if (_session != null)
@@ -1130,7 +1317,24 @@ namespace CoolingGame.Runtime.Presentation
             string primary = _primaryId;
             bool talking = _selectedAction.Value == ActionKind.Talk && _talkPending;
 
-            ActionResult result = _session.Perform(primary, _selectedAction.Value, _context);
+            // 这次行动产出的新卡从主卡身上发出来；Perform 内部的 ActionResolved 会清掉它，
+            // 之后阶段节点发的牌就算"没有来源"。
+            // 主卡位置现在就记下来：主卡可能在行动里被消耗，那来源格也该能继续发牌。
+            _pendingActionSourceId = primary;
+            _pendingActionSourcePosition = _views.TryGetValue(primary, out CardView primaryView) && primaryView != null
+                ? primaryView.transform.position
+                : Vector3.zero;
+
+            ActionResult result;
+            try
+            {
+                result = _session.Perform(primary, _selectedAction.Value, _context);
+            }
+            finally
+            {
+                _pendingActionSourceId = null;
+                _pendingActionSourcePosition = Vector3.zero;
+            }
             if (result.Success)
             {
                 // 被消耗的卡要从桌上消失（I00/I01/I02 这些文件夹）
@@ -1211,8 +1415,29 @@ namespace CoolingGame.Runtime.Presentation
 
         private void OnCardArrived(CardState card)
         {
-            // 新卡先出现在牌堆，再一张张飞过去
-            CardView view = SpawnAt(card, DeckPoint());
+            // 这批新卡从哪张卡身上发出来：行动产出的牌记行动主卡；
+            // 阶段节点发的牌（ActionResolved 之后）算没有来源，从桌面中心开始。
+            // 来源卡可能在这回行动里被消耗：位置先记着，批次和落点等真正发牌时再定。
+            string sourceId = _pendingActionSourceId;
+            Vector3 sourcePosition = _pendingActionSourcePosition;
+
+            if (!string.IsNullOrEmpty(sourceId) && sourcePosition == Vector3.zero)
+            {
+                // 位置没记到，退回"没有来源"。
+                sourceId = null;
+            }
+
+            // 新卡都从屏幕左上角的"牌堆"飞进来，落点是路线规划出来的格子。
+            Vector3 spawn = DealSpawnPoint();
+
+            Vector3 target = DealSlot(_dealIndex);
+            _dealIndex++;
+
+            CardView view = SpawnAt(card, spawn);
+
+            // 从屏幕外左上角的“牌堆”出发，可能先出现在别的牌上方：先锁住物理、收起碰撞，
+            // 等飞到落点再恢复，免得一出现就把桌上的牌顶飞。
+            FreezeForDeal(view);
 
             // 只有带线索的新卡才提示"笔记本里有新东西"；开局那批发牌不算
             if (_gameStarted && !string.IsNullOrEmpty(card.Definition.ClueId))
@@ -1226,7 +1451,14 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            _dealQueue.Enqueue(view);
+            _dealQueue.Enqueue(new DealRequest
+            {
+                View = view,
+                Target = target,
+                SourceId = sourceId,
+                SourcePosition = sourcePosition,
+            });
+
             if (!_dealing)
             {
                 StartCoroutine(DealLoop());
@@ -1240,11 +1472,38 @@ namespace CoolingGame.Runtime.Presentation
             }
         }
 
+        /// <summary>发牌期间锁住这张牌的物理：它可能正叠在来源卡身上。</summary>
+        private void FreezeForDeal(CardView view)
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            var body = view.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+
+            var collider = view.GetComponent<Collider>();
+            if (collider != null)
+            {
+                collider.enabled = false;
+            }
+        }
+
         private void OnCardsCleared()
         {
             _dealQueue.Clear();
             _dealing = false;
             StopAllCoroutines();
+
+            CloseDealBatch();
+            _dealPath?.ClearClaims();
+            _dealBatchSourceId = null;
+            _dealBatchIndex = 0;
 
             foreach (CardView view in _views.Values)
             {
@@ -1322,6 +1581,30 @@ namespace CoolingGame.Runtime.Presentation
         }
 
         /// <summary>
+        /// 发牌起点：屏幕左上角在桌面高度上的落点，看上去就像从屏幕外的一副牌堆里发出来。
+        /// 位置优先读 TableConfig 的 dealPileViewport（方便 Play 中调），没有 Config 时用本组件的值。
+        /// 所有新卡都从这里出发，再飞到规划好的格子。
+        /// </summary>
+        private Vector3 DealSpawnPoint()
+        {
+            Camera camera = Camera.main;
+            if (camera != null)
+            {
+                TableConfig config = ResolveTableConfig();
+                Vector2 viewport = config != null ? config.DealPileViewport : dealSpawnViewport;
+                Ray ray = camera.ViewportPointToRay(new Vector3(viewport.x, viewport.y, 0f));
+                var plane = new Plane(Vector3.up, new Vector3(0f, restHeight, 0f));
+                if (plane.Raycast(ray, out float distance) && distance > 0f)
+                {
+                    Vector3 point = ray.GetPoint(distance);
+                    return new Vector3(point.x, restHeight + 0.02f, point.z);
+                }
+            }
+
+            return DeckPoint();
+        }
+
+        /// <summary>
         /// 发牌位：都落在区域中心附近，每张错开一点叠成一摞。
         /// Y 留出高度，恢复物理后自然落到桌面（不是瞬间贴桌）。
         /// </summary>
@@ -1343,9 +1626,16 @@ namespace CoolingGame.Runtime.Presentation
         {
             _dealing = true;
 
+            // 等一帧再开批：行动结算（消耗来源卡、移除它的视图）和 ActionResolved 收口
+            // 都在同一帧里完成，等它们做完才知道来源格空不空。
+            // 不然第一批会在来源卡还被当成“在桌上”时就规划好起点，第一张牌跳过来源格；
+            // 等第二批再算又变成空，第二张反而落回来源格——顺序就反了。
+            yield return null;
+
             while (_dealQueue.Count > 0)
             {
-                CardView view = _dealQueue.Dequeue();
+                DealRequest request = _dealQueue.Dequeue();
+                CardView view = request.View;
                 if (view == null || !_views.ContainsKey(view.CardId))
                 {
                     continue;
@@ -1360,11 +1650,36 @@ namespace CoolingGame.Runtime.Presentation
                         : Quaternion.Euler(180f, 0f, 0f);
                 }
 
-                Vector3 target = DealSlot(_dealIndex++);
+                Vector3 target = request.Target;
+                bool fromPath = false;
+
+                if (_dealPath != null)
+                {
+                    // 发牌这一刻才定批次：这时行动已经结算完、被消耗的来源卡也从桌上移走了，
+                    // 来源格该不该让出来是确定的。
+                    EnsureDealBatch(request.SourceId, request.SourcePosition, IsViewAlive(request.SourceId));
+
+                    if (_dealPath.TryGetTarget(_dealBatchIndex, out Vector3 planned))
+                    {
+                        target = planned;
+                        fromPath = true;
+                    }
+
+                    _dealBatchIndex++;
+                }
+
+                // 路线落点：压着别的牌就落在它上面，和拖放同一套规则
+                if (fromPath)
+                {
+                    target.y = LandingHeight(target, view);
+                }
+
                 yield return FlyTo(view, target, dealFlyDuration);
                 yield return new WaitForSeconds(dealInterval);
             }
 
+            // 桌上没有牌在飞了，路线记的临时占位可以清掉
+            _dealPath?.ClearClaims();
             _dealing = false;
         }
 
@@ -1375,6 +1690,14 @@ namespace CoolingGame.Runtime.Presentation
             {
                 body.isKinematic = true;
                 body.useGravity = false;
+            }
+
+            // 飞行途中收起碰撞体：从屏幕角上的牌堆飞进来、又从别的牌上方掠过，
+            // 不关的话会一路推着桌上的牌走。落点处再打开。
+            var collider = view.GetComponent<Collider>();
+            if (collider != null)
+            {
+                collider.enabled = false;
             }
 
             Vector3 from = view.transform.position;
@@ -1406,6 +1729,12 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             view.transform.SetPositionAndRotation(target, fromRotation);
+            Physics.SyncTransforms();
+
+            if (collider != null)
+            {
+                collider.enabled = true;
+            }
 
             if (body != null)
             {
@@ -1413,6 +1742,45 @@ namespace CoolingGame.Runtime.Presentation
                 body.useGravity = true;
                 body.rotation = fromRotation;
             }
+        }
+
+        /// <summary>
+        /// 落点处如果压着别的牌，就叠在它上面（和 CardInteract.Drop 同一套规则），
+        /// 免得新牌和邻卡插在一起被物理弹飞。没压着就落到桌面默认高度。
+        /// </summary>
+        private float LandingHeight(Vector3 target, CardView view)
+        {
+            float height = restHeight;
+
+            Collider[] below = Physics.OverlapBox(
+                new Vector3(target.x, 0.08f, target.z),
+                new Vector3(0.12f, 0.07f, 0.14f),
+                Quaternion.identity,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < below.Length; i++)
+            {
+                Collider hit = below[i];
+                if (hit == null)
+                {
+                    continue;
+                }
+
+                if (view != null && hit.transform.IsChildOf(view.transform))
+                {
+                    continue;
+                }
+
+                if (hit.GetComponentInParent<CardInteract>() == null)
+                {
+                    continue;
+                }
+
+                height = Mathf.Max(height, hit.bounds.max.y + 0.002f);
+            }
+
+            return height;
         }
 
         /// <summary>

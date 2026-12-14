@@ -1668,6 +1668,7 @@ GameObject:
   - component: {fileID: 1625613615}
   - component: {fileID: 1625613616}
   - component: {fileID: 1625613617}
+  - component: {fileID: 1625613619}
   m_Layer: 0
   m_Name: Table
   m_TagString: Untagged
@@ -1723,6 +1724,22 @@ MonoBehaviour:
   liftClearance: 0.012
   flipDuration: 0.22
   tutorCardCount: 3
+--- !u!114 &1625613619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625613614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c2e4a6b0d1f3e5a7c9b1d3f5a7e9c2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FocusTest.CardDealPath
+  grid: {fileID: 30902379}
+  table: {fileID: 1625613616}
+  startOffsetCells: 1
+  fallbackDirection: {x: -1, y: 1}
 --- !u!114 &1625613617
 MonoBehaviour:
   m_ObjectHideFlags: 0
