@@ -18,12 +18,38 @@ namespace CoolingGame.Runtime.Presentation
         [System.NonSerialized] private bool _lastFaceUp;
 
         [System.NonSerialized] private GameObject _stamp;
+        [System.NonSerialized] private Material _stampMaterial;
+        [System.NonSerialized] private bool _stampShown;
+        [System.NonSerialized] private Coroutine _stampRoutine;
+        [System.NonSerialized] private StampSettings _stampSettings = StampSettings.Default;
+
+        /// <summary>[CHECKED] 印章落定后的局部位置（卡面正上方）。</summary>
+        private static readonly Vector3 StampLocalPosition = new Vector3(0f, 0.006f, 0f);
+
+        /// <summary>[CHECKED] 印章落定后的局部角度（倾斜一点更像盖章）。</summary>
+        private static readonly Vector3 StampLocalEuler = new Vector3(90f, 0f, -12f);
+
+        /// <summary>由 TableConfig 下发：落章动画的时长、起手高度和缩放。</summary>
+        public void ConfigureStamp(StampSettings settings)
+        {
+            _stampSettings = settings.Clamped();
+        }
+
+        /// <summary>落章动画是否正在播（发牌流程要等它播完）。</summary>
+        public bool IsStamping => _stampRoutine != null;
 
         /// <summary>盖 [CHECKED] 印章（第一阶段"查看过的文件"用）。</summary>
         public void SetChecked(bool on)
         {
             if (!on)
             {
+                _stampShown = false;
+                if (_stampRoutine != null)
+                {
+                    StopCoroutine(_stampRoutine);
+                    _stampRoutine = null;
+                }
+
                 if (_stamp != null)
                 {
                     _stamp.SetActive(false);
@@ -34,39 +60,140 @@ namespace CoolingGame.Runtime.Presentation
 
             if (_stamp == null)
             {
-                Texture2D texture = Resources.Load<Texture2D>("UI/CheckedStamp");
-                if (texture == null)
-                {
-                    return;
-                }
-
-                _stamp = new GameObject("CheckedStamp", typeof(MeshFilter), typeof(MeshRenderer));
-                _stamp.transform.SetParent(transform, false);
-
-                var meshFilter = _stamp.GetComponent<MeshFilter>();
-                meshFilter.sharedMesh = PrimitiveMesh();
-
-                var renderer = _stamp.GetComponent<MeshRenderer>();
-                var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                material.SetTexture("_BaseMap", texture);
-                material.SetFloat("_Surface", 1f);              // Transparent
-                material.SetFloat("_Blend", 0f);
-                material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                material.SetFloat("_ZWrite", 0f);
-                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                material.renderQueue = 3000;
-                renderer.sharedMaterial = material;
-
-                _stampAspect = texture.width / (float)Mathf.Max(1, texture.height);
+                BuildStamp();
             }
 
-            // 贴在卡面正上方，尺寸约卡宽一半，倾斜一点更像盖章
-            _stamp.transform.localPosition = new Vector3(0f, 0.006f, 0f);
-            _stamp.transform.localRotation = Quaternion.Euler(90f, 0f, -12f);
-            // 平面按贴图真实宽高比缩放，否则 3:1 的印章会被压成横条
-            _stamp.transform.localScale = new Vector3(0.068f * _stampAspect, 0.068f, 1f);
+            if (_stamp == null || _stampShown)
+            {
+                // 已经盖着：刷新时的重复调用不要重播
+                return;
+            }
+
+            _stampShown = true;
             _stamp.SetActive(true);
+
+            if (!isActiveAndEnabled)
+            {
+                ApplyStampPose(0f, 1f, 1f);
+                return;
+            }
+
+            if (_stampRoutine != null)
+            {
+                StopCoroutine(_stampRoutine);
+            }
+
+            _stampRoutine = StartCoroutine(StampIn());
+        }
+
+        /// <summary>把印章子物体和材质建出来（只建一次）。</summary>
+        private void BuildStamp()
+        {
+            Texture2D texture = Resources.Load<Texture2D>("UI/CheckedStamp");
+            if (texture == null)
+            {
+                return;
+            }
+
+            _stamp = new GameObject("CheckedStamp", typeof(MeshFilter), typeof(MeshRenderer));
+            _stamp.transform.SetParent(transform, false);
+
+            // 和卡牌同层：印章只是卡面的一部分，不单独占别的图层
+            _stamp.layer = gameObject.layer;
+
+            _stamp.GetComponent<MeshFilter>().sharedMesh = PrimitiveMesh();
+
+            _stampMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            _stampMaterial.SetTexture("_BaseMap", texture);
+            _stampMaterial.SetFloat("_Surface", 1f);              // Transparent
+            _stampMaterial.SetFloat("_Blend", 0f);
+            _stampMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            _stampMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            _stampMaterial.SetFloat("_ZWrite", 0f);
+            _stampMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            _stampMaterial.renderQueue = 3000;
+            _stamp.GetComponent<MeshRenderer>().sharedMaterial = _stampMaterial;
+
+            // 平面按贴图真实宽高比缩放，否则 3:1 的印章会被压成横条
+            _stampAspect = texture.width / (float)Mathf.Max(1, texture.height);
+        }
+
+        /// <summary>把印章摆到某个姿态上：抬多高、缩放倍数、透明度。</summary>
+        private void ApplyStampPose(float lift, float scale, float alpha)
+        {
+            if (_stamp == null)
+            {
+                return;
+            }
+
+            _stamp.transform.localPosition = StampLocalPosition + Vector3.up * lift;
+            _stamp.transform.localRotation = Quaternion.Euler(StampLocalEuler);
+            _stamp.transform.localScale = new Vector3(
+                0.068f * _stampAspect * scale, 0.068f * scale, 1f);
+            SetStampAlpha(alpha);
+        }
+
+        private void SetStampAlpha(float alpha)
+        {
+            if (_stampMaterial != null)
+            {
+                _stampMaterial.SetColor("_BaseColor", new Color(1f, 1f, 1f, Mathf.Clamp01(alpha)));
+            }
+        }
+
+        /// <summary>
+        /// 落章：从卡面上方一点点的高度压下来，压一下再轻轻回弹定住。
+        ///
+        /// 角度从第一帧到最后一帧完全一致（都等于落定角度），不做任何偏转动画，
+        /// 免得"动画里的章"和"最终盖上去的章"歪的角度对不上。
+        /// </summary>
+        private System.Collections.IEnumerator StampIn()
+        {
+            StampSettings settings = _stampSettings;
+            float drop = settings.DropDuration;
+            float bounce = settings.BounceDuration;
+            float settle = settings.SettleDuration;
+
+            Transform stamp = _stamp.transform;
+            float scaleX = 0.068f * _stampAspect;
+            float scaleY = 0.068f;
+
+            stamp.localRotation = Quaternion.Euler(StampLocalEuler);
+
+            // 1) 砸下来：越落越快，同时从透明浮出
+            for (float time = 0f; time < drop; time += Time.deltaTime)
+            {
+                float e = Mathf.Clamp01(time / drop);
+                e *= e;
+
+                stamp.localPosition = StampLocalPosition + Vector3.up * Mathf.Lerp(settings.StartLift, 0f, e);
+
+                float s = Mathf.Lerp(settings.StartScale, settings.PressScale, e);
+                stamp.localScale = new Vector3(scaleX * s, scaleY * s, 1f);
+                SetStampAlpha(Mathf.Clamp01(time / drop * 1.8f));
+                yield return null;
+            }
+
+            // 2) 回弹：压扁之后轻轻弹回
+            for (float time = 0f; time < bounce; time += Time.deltaTime)
+            {
+                float k = Mathf.Clamp01(time / bounce);
+                float s = Mathf.Lerp(settings.PressScale, settings.BounceScale, k * (2f - k));
+                stamp.localScale = new Vector3(scaleX * s, scaleY * s, 1f);
+                yield return null;
+            }
+
+            // 3) 定住：回到原尺寸，贴平卡面
+            for (float time = 0f; time < settle; time += Time.deltaTime)
+            {
+                float k = Mathf.Clamp01(time / settle);
+                float s = Mathf.Lerp(settings.BounceScale, 1f, k);
+                stamp.localScale = new Vector3(scaleX * s, scaleY * s, 1f);
+                yield return null;
+            }
+
+            ApplyStampPose(0f, 1f, 1f);
+            _stampRoutine = null;
         }
 
         [System.NonSerialized] private float _stampAspect = 3f;

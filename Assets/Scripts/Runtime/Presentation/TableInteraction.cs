@@ -1370,7 +1370,7 @@ namespace CoolingGame.Runtime.Presentation
 
                 // 没有对白要播（或没有对白控件）时，这里就是"该盖就盖"的时刻；
                 // 有对白的话等 PlayNextDialogue 播完统一刷新。
-                if (_dialogue == null || (!_dialogue.IsPlaying && _dialogueQueue.Count == 0))
+                if (!IsDialogueBusy)
                 {
                     RefreshCheckedStamps();
                 }
@@ -1474,6 +1474,13 @@ namespace CoolingGame.Runtime.Presentation
             // 等飞到落点再恢复，免得一出现就把桌上的牌顶飞。
             FreezeForDeal(view);
 
+            // 新牌先藏起来：只在真正开始发牌（飞出去的那一刻）才显形，
+            // 免得视觉小说播完之前牌堆位置就摆着一排牌。
+            if (view != null)
+            {
+                view.gameObject.SetActive(false);
+            }
+
             // 只有带线索的新卡才提示"笔记本里有新东西"；开局那批发牌不算
             if (_gameStarted && !string.IsNullOrEmpty(card.Definition.ClueId))
             {
@@ -1497,13 +1504,6 @@ namespace CoolingGame.Runtime.Presentation
             if (!_dealing)
             {
                 StartCoroutine(DealLoop());
-            }
-
-            // 教学还没教满三张 → 新卡直接接上高亮
-            if (_tutorIndex >= 0 && _tutorTargets.Count < tutorCardCount && !_tutorTargets.Contains(view))
-            {
-                _tutorTargets.Add(view);
-                ShowTutorHighlight();
             }
         }
 
@@ -1580,6 +1580,13 @@ namespace CoolingGame.Runtime.Presentation
 
             _views[card.Id] = view;
 
+            // 落章动画参数由场景里的 TableConfig 统一给（Tools/策划/游戏设置 里可调）
+            TableConfig config = ResolveTableConfig();
+            if (config != null)
+            {
+                view.ConfigureStamp(config.Stamp);
+            }
+
             // 刚出现：这张卡在当前阶段的配方如果早就全做过了（例如被重新发出来），
             // 一落地就带 [CHECKED] 章。
             ApplyCheckedStamp(card.Id, view);
@@ -1594,7 +1601,6 @@ namespace CoolingGame.Runtime.Presentation
                 interact.DropFilter = screenPoint => HandleCardDrop(droppedId, screenPoint);
 
                 // 新生成的卡也要立刻跟 TableConfig 的统一缩放对齐
-                TableConfig config = ResolveTableConfig();
                 interact.ApplyScale(
                     config != null ? config.CardScale : 1f,
                     config != null ? config.SelectedScale : 1.08f);
@@ -1661,6 +1667,77 @@ namespace CoolingGame.Runtime.Presentation
                 playAreaCenter.y + dealStart.y + gapZ);
         }
 
+        // ── 发牌手感：优先读 TableConfig「发牌牌堆（调试）」，没有 Config 时用组件自己的值 ──
+
+        /// <summary>单张牌的飞行时长。</summary>
+        private float FlyDuration
+        {
+            get
+            {
+                TableConfig config = ResolveTableConfig();
+                return config != null ? config.DealFlyDuration : dealFlyDuration;
+            }
+        }
+
+        /// <summary>两张牌之间的间隔。</summary>
+        private float DealIntervalSeconds
+        {
+            get
+            {
+                TableConfig config = ResolveTableConfig();
+                return config != null ? config.DealInterval : dealInterval;
+            }
+        }
+
+        /// <summary>飞行进度曲线（可能为空，为空时用 SmoothStep）。</summary>
+        private AnimationCurve MotionCurve
+        {
+            get
+            {
+                TableConfig config = ResolveTableConfig();
+                return config != null ? config.DealMotionCurve : null;
+            }
+        }
+
+        /// <summary>
+        /// 等视觉小说播完（队列里没有排着的剧情段）。
+        /// 发牌流程调用：新牌的「发牌」要排在这次行动触发的剧情之后。
+        /// </summary>
+        private System.Collections.IEnumerator WaitForDialogueIdle()
+        {
+            while (IsDialogueBusy)
+            {
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// 等桌上的 [CHECKED] 落章动画播完（<paramref name="except"/> 自己除外）。
+        /// 发牌流程调用：合成/新牌的发牌要排在这个效果之后。
+        /// </summary>
+        private System.Collections.IEnumerator WaitForStampEffects(CardView except)
+        {
+            while (true)
+            {
+                bool stamping = false;
+                foreach (CardView other in _views.Values)
+                {
+                    if (other != null && other != except && other.isActiveAndEnabled && other.IsStamping)
+                    {
+                        stamping = true;
+                        break;
+                    }
+                }
+
+                if (!stamping)
+                {
+                    yield break;
+                }
+
+                yield return null;
+            }
+        }
+
         private System.Collections.IEnumerator DealLoop()
         {
             _dealing = true;
@@ -1671,6 +1748,12 @@ namespace CoolingGame.Runtime.Presentation
             // 等第二批再算又变成空，第二张反而落回来源格——顺序就反了。
             yield return null;
 
+            // 演出排在发牌前：行动结算是同步的，Perform 里「产卡 → CardArrived」
+            // 发生在行动自己的 VN（result.ShowDialogueIds，OnConfirm 里才入队）
+            // 和流程节点对白（DialogueRequested）之前。所以先等剧情队列播空，
+            // 否则新牌会在视觉小说播放期间一路飞到桌上。
+            yield return WaitForDialogueIdle();
+
             while (_dealQueue.Count > 0)
             {
                 DealRequest request = _dealQueue.Dequeue();
@@ -1678,6 +1761,24 @@ namespace CoolingGame.Runtime.Presentation
                 if (view == null || !_views.ContainsKey(view.CardId))
                 {
                     continue;
+                }
+
+                // 桌上还有卡在播 [CHECKED] 落章动画时，这一张先别发：
+                // 「合成/新牌」的发牌排在这个效果之后（等待时视图已冻结在牌堆位置）
+                yield return WaitForDialogueIdle();
+                yield return WaitForStampEffects(view);
+
+                // 到这里才显形：前面等剧情、等落章期间这张牌一直是藏着的
+                if (view.gameObject != null && !view.gameObject.activeSelf)
+                {
+                    view.gameObject.SetActive(true);
+                }
+
+                // 教学还没教满三张 → 新卡直接接上高亮
+                if (_tutorIndex >= 0 && _tutorTargets.Count < tutorCardCount && !_tutorTargets.Contains(view))
+                {
+                    _tutorTargets.Add(view);
+                    ShowTutorHighlight();
                 }
 
                 // 严格按逻辑状态定朝向：逻辑背面朝上，视觉就背面朝上
@@ -1713,8 +1814,8 @@ namespace CoolingGame.Runtime.Presentation
                     target.y = LandingHeight(target, view);
                 }
 
-                yield return FlyTo(view, target, dealFlyDuration);
-                yield return new WaitForSeconds(dealInterval);
+                yield return FlyTo(view, target, FlyDuration, MotionCurve);
+                yield return new WaitForSeconds(DealIntervalSeconds);
             }
 
             // 桌上没有牌在飞了，路线记的临时占位可以清掉
@@ -1722,7 +1823,8 @@ namespace CoolingGame.Runtime.Presentation
             _dealing = false;
         }
 
-        private System.Collections.IEnumerator FlyTo(CardView view, Vector3 target, float duration)
+        private System.Collections.IEnumerator FlyTo(
+            CardView view, Vector3 target, float duration, AnimationCurve curve)
         {
             var body = view.GetComponent<Rigidbody>();
             if (body != null)
@@ -1751,7 +1853,9 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 t += Time.deltaTime / Mathf.Max(0.01f, duration);
-                float eased = Mathf.SmoothStep(0f, 1f, t);
+                float eased = curve != null && curve.length > 0
+                    ? Mathf.Clamp01(curve.Evaluate(Mathf.Clamp01(t)))
+                    : Mathf.SmoothStep(0f, 1f, t);
 
                 Vector3 position = Vector3.Lerp(from, target, eased);
                 position.y += Mathf.Sin(eased * Mathf.PI) * 0.1f;
@@ -1979,6 +2083,10 @@ namespace CoolingGame.Runtime.Presentation
         }
 
         private readonly Queue<string> _dialogueQueue = new Queue<string>();
+
+        /// <summary>有视觉小说在播，或还有剧情段排队没播完。</summary>
+        private bool IsDialogueBusy =>
+            _dialogue != null && (_dialogue.IsPlaying || _dialogueQueue.Count > 0);
 
         /// <summary>把要播的剧情段排进队列，一段放完自动接下一段。</summary>
         private void QueueDialogues(IEnumerable<string> dialogueIds)

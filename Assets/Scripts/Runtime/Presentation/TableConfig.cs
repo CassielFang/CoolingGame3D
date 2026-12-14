@@ -48,6 +48,28 @@ public class TableConfig : MonoBehaviour
     [Tooltip("选中一张卡时，在统一缩放的基础上再放大的倍数")]
     [SerializeField, Range(1f, 1.5f)] private float selectedScale = 1.08f;
 
+    [Header("盖章")]
+    [Tooltip("章是贴在卡面上的；起手高度抬太高会浮到别的牌前面，看起来像穿模。0.004 约等于卡牌厚度")]
+    [SerializeField, Range(0f, 0.05f)] private float stampStartLift = 0.004f;
+
+    [Tooltip("落章起手缩放：1 = 最终尺寸，大于 1 会盖到邻卡上")]
+    [SerializeField, Range(0.01f, 2f)] private float stampStartScale = 1.05f;
+
+    [Tooltip("砸到底时压扁到的比例")]
+    [SerializeField, Range(0.01f, 1.5f)] private float stampPressScale = 0.94f;
+
+    [Tooltip("回弹时弹到的比例，之后回到 1")]
+    [SerializeField, Range(0.5f, 2f)] private float stampBounceScale = 1.02f;
+
+    [Tooltip("砸下来所用的时间（秒）")]
+    [SerializeField, Range(0.01f, 2f)] private float stampDropDuration = 0.30f;
+
+    [Tooltip("回弹所用的时间（秒）")]
+    [SerializeField, Range(0f, 2f)] private float stampBounceDuration = 0.20f;
+
+    [Tooltip("从回弹尺寸定回最终尺寸所用的时间（秒）")]
+    [SerializeField, Range(0f, 2f)] private float stampSettleDuration = 0.20f;
+
     [Header("开局教学高亮")]
     [Tooltip("光晕的全部可调参数；Play 中改会立即重建或刷新")]
     [SerializeField] private TutorGlowSettings tutorGlow = TutorGlowSettings.Default;
@@ -61,6 +83,15 @@ public class TableConfig : MonoBehaviour
 
     [Tooltip("在牌堆位置画一个一张卡大小的提示框，方便在 Game 视图里对位置；默认关闭")]
     [SerializeField] private bool showDealPileHint = false;
+
+    [Tooltip("发牌飞行时长（秒）：越小牌飞得越快")]
+    [SerializeField, Range(0.1f, 1f)] private float dealFlyDuration = 0.32f;
+
+    [Tooltip("两张牌之间的间隔（秒）")]
+    [SerializeField, Range(0f, 0.5f)] private float dealInterval = 0.08f;
+
+    [Tooltip("发牌运动曲线：横轴 = 飞行进度（0~1），纵轴 = 已飞过的比例。默认缓入缓出")]
+    [SerializeField] private AnimationCurve dealMotionCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     [Header("右下角按钮（退出 / 重开）")]
     [Tooltip("按钮宽高，单位是参考分辨率 1920×1080 下的像素；图标按原比例显示")]
@@ -81,6 +112,15 @@ public class TableConfig : MonoBehaviour
 
     /// <summary>是否在牌堆位置显示一张卡大小的提示框。</summary>
     public bool ShowDealPileHint => showDealPileHint;
+
+    /// <summary>发牌飞行时长（秒）。</summary>
+    public float DealFlyDuration => Mathf.Max(0.01f, dealFlyDuration);
+
+    /// <summary>两张牌之间的发牌间隔（秒）。</summary>
+    public float DealInterval => Mathf.Max(0f, dealInterval);
+
+    /// <summary>发牌运动曲线（横轴 = 进度，纵轴 = 已飞过的比例）。</summary>
+    public AnimationCurve DealMotionCurve => dealMotionCurve;
 
     /// <summary>开局教学卡边缘光晕的全部参数。</summary>
     public TutorGlowSettings TutorGlow => tutorGlow.Clamped();
@@ -107,6 +147,18 @@ public class TableConfig : MonoBehaviour
 
     /// <summary>选中时的放大倍数（至少 1，选中只会变大不会变小）。</summary>
     public float SelectedScale => Mathf.Max(1f, selectedScale);
+
+    /// <summary>[CHECKED] 落章动画参数，发牌时下发给每张卡；改完立刻推给场上的卡。</summary>
+    public StampSettings Stamp => new StampSettings
+    {
+        DropDuration = stampDropDuration,
+        BounceDuration = stampBounceDuration,
+        SettleDuration = stampSettleDuration,
+        StartLift = stampStartLift,
+        StartScale = stampStartScale,
+        PressScale = stampPressScale,
+        BounceScale = stampBounceScale,
+    }.Clamped();
 
     /// <summary>
     /// 某张卡该用的 localScale：未选中 = 统一缩放，选中 = 再乘选中倍数。
@@ -240,6 +292,13 @@ public class TableConfig : MonoBehaviour
             // 统一缩放写在 CardInteract 里：选中放大要基于这个值算，
             // 否则一选中就把卡缩回 1（之前的写死 1.08 就是这个毛病）。
             card.ApplyScale(CardScale, SelectedScale);
+
+            // 落章动画的参数也一起推给卡：菜单里改完立刻生效
+            var view = card.GetComponent<CardView>();
+            if (view != null)
+            {
+                view.ConfigureStamp(Stamp);
+            }
         }
     }
 
