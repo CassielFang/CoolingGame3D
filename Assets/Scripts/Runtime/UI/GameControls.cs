@@ -26,6 +26,21 @@ namespace CoolingGame.Runtime.UI
 
         private RectTransform exitButton;
         private RectTransform restartButton;
+        private GameObject _canvasRoot;
+        private bool _suppressed;
+
+        /// <summary>
+        /// 封面期间由 MainMenuPanel 调用：整块按钮层隐藏，进入游戏后再显示。
+        /// 也防止封面挡住视线时，右下角那块区域还能点到「退出 / 重新开始」。
+        /// </summary>
+        public void SetVisible(bool visible)
+        {
+            _suppressed = !visible;
+            if (_canvasRoot != null)
+            {
+                _canvasRoot.SetActive(visible);
+            }
+        }
 
         private void Start()
         {
@@ -36,6 +51,7 @@ namespace CoolingGame.Runtime.UI
 
             // 自己建一个高优先级的 Overlay Canvas，保证在笔记本/报纸之上也能点到
             var canvasGo = new GameObject("GameControlsCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            _canvasRoot = canvasGo;
             canvasGo.transform.SetParent(transform, false);
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -48,6 +64,12 @@ namespace CoolingGame.Runtime.UI
             exitButton = BuildButton("UI/ExitIcon", "退出", Quit, canvasGo.transform);
             restartButton = BuildButton("UI/RestartIcon", "重新开始", Restart, canvasGo.transform);
             LayoutButtons();
+
+            // MainMenuPanel 可能比本组件先 Start：那时就已经请求隐藏了
+            if (_suppressed)
+            {
+                canvasGo.SetActive(false);
+            }
         }
 
         /// <summary>

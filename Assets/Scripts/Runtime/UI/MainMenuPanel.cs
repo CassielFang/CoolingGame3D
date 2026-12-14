@@ -1,22 +1,31 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace CoolingGame.Runtime.UI
 {
     /// <summary>
-    /// 启动主菜单：封面 +「点击进入」+ 退出/重开。
+    /// 启动主菜单：封面 +「按任意键进入」。
     /// 全部运行时生成，不依赖 Prefab，避免和主策的 UI 预制体互相覆盖。
+    /// 封面期间右下角不出现任何游戏内按钮（退出/重开由 GameControls 负责，进入游戏后才显示）。
     /// </summary>
     public sealed class MainMenuPanel : MonoBehaviour
     {
         [Tooltip("封面图（留空则从 Resources/UI/MenuBackground 读）")]
         [SerializeField] private Sprite background;
 
+        /// <summary>
+        /// 封面是否还挡在游戏前面。桌面主控据此忽略输入，
+        /// 免得「按任意键进入」的那一下顺带触发了游戏里的快捷键（比如 N 打开笔记本）。
+        /// </summary>
+        public static bool IsCoverVisible { get; private set; }
+
         private GameObject _canvasRoot;
         private bool _entered;
+        private bool _armed;
         private GameObject _deskObject;
         private GameObject _cardsObject;
+        private GameControls _gameControls;
 
         private void Start()
         {
@@ -28,9 +37,59 @@ namespace CoolingGame.Runtime.UI
             // 先记住桌面/卡牌的引用，避免进出菜单时 Find 不到
             _deskObject = GameObject.Find("Desk");
             _cardsObject = GameObject.Find("Cards");
+            _gameControls = GetComponent<GameControls>();
 
-            Build();
+            IsCoverVisible = true;
             SetGameVisible(false);
+            Build();
+
+            // 游戏内的右下角按钮（退出/重开）在封面上不显示，进入后再出现
+            if (_gameControls != null)
+            {
+                _gameControls.SetVisible(false);
+            }
+        }
+
+        private void Update()
+        {
+            if (_entered || !Application.isPlaying)
+            {
+                return;
+            }
+
+            // 第一帧先"上膛"：避免进入 Play 模式时残留的按键状态直接把封面跳过
+            if (!_armed)
+            {
+                _armed = true;
+                return;
+            }
+
+            if (AnyStartPressed())
+            {
+                EnterGame();
+            }
+        }
+
+        /// <summary>
+        /// 键盘任意键、鼠标点击、手机触屏按下，任一即可开始。
+        /// </summary>
+        private static bool AnyStartPressed()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.anyKey.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            // Pointer 在桌面上是鼠标、在手机上通常是第一根手指；再显式查一次触屏，兼容同时存在鼠标和触屏的设备
+            Pointer pointer = Pointer.current;
+            if (pointer != null && pointer.press.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            Touchscreen touchscreen = Touchscreen.current;
+            return touchscreen != null && touchscreen.primaryTouch.press.wasPressedThisFrame;
         }
 
         private void Build()
@@ -72,16 +131,34 @@ namespace CoolingGame.Runtime.UI
             dimImage.color = new Color(0.02f, 0.02f, 0.03f, 0.45f);
             dimImage.raycastTarget = false;
 
+            // 封面期间吞掉所有点击：下面的游戏 UI / 右下角按钮不会误触
+            var blocker = new GameObject("ClickBlocker", typeof(RectTransform), typeof(Image));
+            blocker.transform.SetParent(canvasGo.transform, false);
+            var blockerRect = blocker.GetComponent<RectTransform>();
+            blockerRect.anchorMin = Vector2.zero;
+            blockerRect.anchorMax = Vector2.one;
+            blockerRect.offsetMin = Vector2.zero;
+            blockerRect.offsetMax = Vector2.zero;
+            var blockerImage = blocker.GetComponent<Image>();
+            blockerImage.color = new Color(0f, 0f, 0f, 0f);
+            blockerImage.raycastTarget = true;
+
             // 标题
             MakeText(canvasGo.transform, "迷 城 双 探", 96f, new Vector2(0f, 220f), new Color(0.93f, 0.90f, 0.82f, 1f));
             MakeText(canvasGo.transform, "THE TWIN DETECTIVES", 28f, new Vector2(0f, 140f), new Color(0.72f, 0.68f, 0.6f, 1f));
 
-            // 点击进入
-            Button enterButton = MakeButton(canvasGo.transform, "进 入 游 戏", new Vector2(0f, -40f), new Vector2(360f, 88f), EnterGame);
+            // 进入提示：屏幕中下，反复淡入 -> 停留 -> 淡出
+            GameObject hint = MakeText(canvasGo.transform, "按 任 意 键 进 入", 30f, Vector2.zero, new Color(0.78f, 0.74f, 0.66f, 1f));
+            var hintRect = hint.GetComponent<RectTransform>();
+            hintRect.anchorMin = new Vector2(0.5f, 0f);
+            hintRect.anchorMax = new Vector2(0.5f, 0f);
+            hintRect.pivot = new Vector2(0.5f, 0.5f);
+            hintRect.anchoredPosition = new Vector2(0f, 150f);
 
-            // 右下角两个小按钮（用美术的图标素材）
-            MakeIconButton(canvasGo.transform, "UI/ExitIcon", "退出", new Vector2(-30f, 30f), new Vector2(150f, 150f), Quit);
-            MakeIconButton(canvasGo.transform, "UI/RestartIcon", "重开", new Vector2(-200f, 30f), new Vector2(150f, 150f), Restart);
+            var hintGroup = hint.AddComponent<CanvasGroup>();
+            hintGroup.alpha = 0f;
+            var pulse = hint.AddComponent<HintPulse>();
+            pulse.Configure(fadeIn: 0.35f, hold: 0.6f, fadeOut: 0.35f);
 
             _canvasRoot = canvasGo;
         }
@@ -97,7 +174,7 @@ namespace CoolingGame.Runtime.UI
             return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
         }
 
-        private void MakeText(Transform parent, string content, float size, Vector2 position, Color color)
+        private GameObject MakeText(Transform parent, string content, float size, Vector2 position, Color color)
         {
             var go = new GameObject("Text_" + content, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
@@ -116,82 +193,7 @@ namespace CoolingGame.Runtime.UI
             var outline = go.AddComponent<Outline>();
             outline.effectColor = new Color(0f, 0f, 0f, 0.6f);
             outline.effectDistance = new Vector2(2f, -2f);
-        }
-
-        private Button MakeButton(Transform parent, string label, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction onClick, bool bottomRight = false)
-        {
-            var go = new GameObject("Button_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-
-            var rect = go.GetComponent<RectTransform>();
-            if (bottomRight)
-            {
-                rect.anchorMin = new Vector2(1f, 0f);
-                rect.anchorMax = new Vector2(1f, 0f);
-                rect.pivot = new Vector2(1f, 0f);
-            }
-            else
-            {
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-            }
-
-            rect.sizeDelta = size;
-            rect.anchoredPosition = position;
-
-            var image = go.GetComponent<Image>();
-            image.color = new Color(0.1f, 0.09f, 0.08f, 0.86f);
-
-            var button = go.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(onClick);
-
-            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
-            labelGo.transform.SetParent(go.transform, false);
-            var labelRect = labelGo.GetComponent<RectTransform>();
-            labelRect.anchorMin = Vector2.zero;
-            labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
-
-            var text = labelGo.GetComponent<Text>();
-            text.text = label;
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.fontSize = bottomRight ? 24 : 40;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.color = new Color(0.9f, 0.86f, 0.76f, 1f);
-            text.raycastTarget = false;
-
-            return button;
-        }
-
-        private void MakeIconButton(Transform parent, string resourcePath, string label, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction onClick)
-        {
-            var texture = Resources.Load<Texture2D>(resourcePath);
-            if (texture == null)
-            {
-                MakeButton(parent, label, position, size * 0.5f, onClick, true);
-                return;
-            }
-
-            var go = new GameObject("Button_" + label, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            var rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(1f, 0f);
-            rect.anchorMax = new Vector2(1f, 0f);
-            rect.pivot = new Vector2(1f, 0f);
-            rect.sizeDelta = size;
-            rect.anchoredPosition = position;
-
-            var image = go.GetComponent<Image>();
-            image.sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
-            image.color = Color.white;
-            image.preserveAspect = true;
-
-            var button = go.GetComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(onClick);
+            return go;
         }
 
         private void EnterGame()
@@ -202,12 +204,28 @@ namespace CoolingGame.Runtime.UI
             }
 
             _entered = true;
+            IsCoverVisible = false;
+
             if (_canvasRoot != null)
             {
                 Destroy(_canvasRoot);
             }
 
+            if (_gameControls != null)
+            {
+                _gameControls.SetVisible(true);
+            }
+
             SetGameVisible(true);
+        }
+
+        private void OnDestroy()
+        {
+            // 场景被卸载/重载时如果还没进入游戏，别把"封面还在"的状态留给下一次开局
+            if (!_entered)
+            {
+                IsCoverVisible = false;
+            }
         }
 
         private void SetGameVisible(bool visible)
@@ -223,18 +241,56 @@ namespace CoolingGame.Runtime.UI
             }
         }
 
-        private void Quit()
+        /// <summary>
+        /// 封面提示文字的循环淡入/停留/淡出。挂在提示文字自己身上，随封面一起销毁。
+        /// </summary>
+        private sealed class HintPulse : MonoBehaviour
         {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
+            private CanvasGroup _group;
+            private float _fadeIn = 0.35f;
+            private float _hold = 0.6f;
+            private float _fadeOut = 0.35f;
+            private float _time;
 
-        private void Restart()
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            public void Configure(float fadeIn, float hold, float fadeOut)
+            {
+                _fadeIn = Mathf.Max(0.01f, fadeIn);
+                _hold = Mathf.Max(0f, hold);
+                _fadeOut = Mathf.Max(0.01f, fadeOut);
+            }
+
+            private void Awake()
+            {
+                _group = GetComponent<CanvasGroup>();
+            }
+
+            private void Update()
+            {
+                if (_group == null)
+                {
+                    return;
+                }
+
+                _time += Time.unscaledDeltaTime;
+                float total = _fadeIn + _hold + _fadeOut;
+                float t = Mathf.Repeat(_time, total);
+
+                float alpha;
+                if (t < _fadeIn)
+                {
+                    alpha = t / _fadeIn;
+                }
+                else if (t < _fadeIn + _hold)
+                {
+                    alpha = 1f;
+                }
+                else
+                {
+                    alpha = 1f - (t - _fadeIn - _hold) / _fadeOut;
+                }
+
+                _group.alpha = Mathf.Clamp01(alpha);
+            }
         }
     }
 }

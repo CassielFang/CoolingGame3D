@@ -451,6 +451,13 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 封面还挡着时，桌面不接受任何输入：按下的那个键只用来进入游戏，
+            // 不会顺带打开笔记本或触发其他快捷键。
+            if (MainMenuPanel.IsCoverVisible)
+            {
+                return;
+            }
+
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
 
