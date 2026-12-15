@@ -339,10 +339,11 @@ namespace CoolingGame.Runtime.Presentation
             _dealPileHint.startColor = color;
             _dealPileHint.endColor = color;
 
-            // 一张卡的世界尺寸：和卡牌统一缩放保持一致
+            // 一张卡的世界尺寸：和卡牌统一缩放保持一致，高度随卡背贴图比例
             float scale = config.CardScale;
-            float width = Mathf.Max(0.01f, (visualProfile != null ? visualProfile.CardWidth : 0.26f) * scale);
-            float height = Mathf.Max(0.01f, (visualProfile != null ? visualProfile.CardHeight : 0.30f) * scale);
+            Vector2 cardSize = CardFactory.ResolveCardSize(artCatalog, visualProfile);
+            float width = Mathf.Max(0.01f, cardSize.x * scale);
+            float height = Mathf.Max(0.01f, cardSize.y * scale);
 
             Vector3 point = DealSpawnPoint();
             float y = restHeight + 0.03f;

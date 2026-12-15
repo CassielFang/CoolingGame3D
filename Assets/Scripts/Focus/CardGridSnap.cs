@@ -25,6 +25,9 @@ namespace FocusTest
         [Tooltip("卡背尺寸的来源（胶片卡背）。为空时用 0.26 × 0.30 兜底。")]
         [SerializeField] private CardVisualProfile cardProfile;
 
+        [Tooltip("卡背贴图的兜底来源。卡背配置在 CardVisualProfile 里时可以不填。")]
+        [SerializeField] private ArtCatalog artCatalog;
+
         [Tooltip("桌面主控，用来读取桌面可用区域。为空时尝试用 CardInteract.PlayArea。")]
         [SerializeField] private TableInteraction table;
 
@@ -226,8 +229,11 @@ namespace FocusTest
         /// </summary>
         public void RebuildGrid()
         {
-            _cardWidth = cardProfile != null ? cardProfile.CardWidth : 0.26f;
-            _cardHeight = cardProfile != null ? cardProfile.CardHeight : 0.30f;
+            Vector2 baseSize = cardProfile != null
+                ? CardFactory.ResolveCardSize(artCatalog, cardProfile)
+                : new Vector2(0.26f, 0.30f);
+            _cardWidth = baseSize.x;
+            _cardHeight = baseSize.y;
 
             if (tableConfig == null)
             {
@@ -238,12 +244,9 @@ namespace FocusTest
             _cardWidth = Mathf.Max(0.01f, _cardWidth * scale);
             _cardHeight = Mathf.Max(0.01f, _cardHeight * scale);
 
-            // 单格按“卡背贴图的真实长宽”取一半，而不是按卡牌模型高度算：
-            // 卡牌模型仍是 0.26×0.30，卡背贴图 450×600（3:4），
-            // 按贴图比例换算出的卡背视觉高度 = 卡宽 ÷ 贴图宽高比，格子再取它的一半。
-            float backHeight = ResolveBackHeight();
+            // 单格按卡背的真实渲染尺寸（卡宽 × 卡背贴图比例）取一半。
             _cellWidth = Mathf.Max(0.01f, _cardWidth * cellSizeFactor);
-            _cellHeight = Mathf.Max(0.01f, backHeight * cellSizeFactor);
+            _cellHeight = Mathf.Max(0.01f, _cardHeight * cellSizeFactor);
 
             Vector2 areaCenter;
             Vector2 areaSize;
@@ -285,25 +288,6 @@ namespace FocusTest
 
             ClearOccupancy();
             _built = true;
-        }
-
-        /// <summary>
-        /// 卡背按宽度等比换算后的世界高度；卡背贴图缺失时退回卡牌模型高度。
-        /// </summary>
-        private float ResolveBackHeight()
-        {
-            Texture2D tex = null;
-            if (cardProfile != null)
-            {
-                tex = cardProfile.BackTexture != null ? cardProfile.BackTexture : cardProfile.FrameTexture;
-            }
-
-            if (tex == null || tex.width <= 0)
-            {
-                return _cardHeight;
-            }
-
-            return _cardWidth * tex.height / tex.width;
         }
 
         private void EnsureGrid()

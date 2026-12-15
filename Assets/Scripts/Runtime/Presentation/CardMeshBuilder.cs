@@ -23,6 +23,10 @@ public static class CardMeshBuilder
     /// 是否用双线性采样 + 低通把轮廓取到亚格子精度。默认关闭以保持卡牌原有行为；
     /// 美术拍摄这类需要平滑边缘的场景打开它，并把 gridW/gridH 提到接近贴图分辨率。
     /// </param>
+    /// <param name="preserveAspect">
+    /// 是否按贴图自身宽高比等比缩放后放进 width × height 的框里（居中，可能留透明边）。
+    /// 打开后网格不会再被拉伸变形；默认关闭以保持 PhotoStudio 等已有行为。
+    /// </param>
     public static Mesh Build(
         Texture2D tex,
         float width,
@@ -31,7 +35,8 @@ public static class CardMeshBuilder
         int gridW = 48,
         int gridH = 54,
         float alphaCutoff = 0.5f,
-        bool smoothSilhouette = false)
+        bool smoothSilhouette = false,
+        bool preserveAspect = false)
     {
         bool[,] solid = SampleSolidMask(tex, gridW, gridH, alphaCutoff, smoothSilhouette);
 
@@ -40,10 +45,26 @@ public static class CardMeshBuilder
         var tris = new List<int>();
         var normals = new List<Vector3>();
 
-        float cw = width / gridW;
-        float ch = height / gridH;
-        float hx = width * 0.5f;
-        float hz = height * 0.5f;
+        float drawWidth = width;
+        float drawHeight = height;
+        if (preserveAspect && tex != null && tex.width > 0 && tex.height > 0)
+        {
+            float textureAspect = tex.width / (float)tex.height;
+            float boxAspect = width / Mathf.Max(0.0001f, height);
+            if (textureAspect > boxAspect)
+            {
+                drawHeight = width / textureAspect;
+            }
+            else
+            {
+                drawWidth = height * textureAspect;
+            }
+        }
+
+        float cw = drawWidth / gridW;
+        float ch = drawHeight / gridH;
+        float hx = drawWidth * 0.5f;
+        float hz = drawHeight * 0.5f;
         float hy = thickness * 0.5f;
 
         for (int gy = 0; gy < gridH; gy++)

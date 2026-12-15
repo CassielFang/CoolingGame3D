@@ -34,43 +34,43 @@ MonoBehaviour:
     Face: {fileID: 0}
     Back: {fileID: 0}
   - CardId: I00
-    Face: {fileID: 2800000, guid: cfa13c50512bf0b48a2ae29eecaa37e0, type: 3}
+    Face: {fileID: 2800000, guid: 15e4ad91758f2fc47a4b215b6980830a, type: 3}
     Back: {fileID: 0}
   - CardId: I01
-    Face: {fileID: 2800000, guid: 7c4481f3d78f14444b9cfaddf308e3e1, type: 3}
+    Face: {fileID: 2800000, guid: 8c8b2b0fa918442468aca5b5358fb8b1, type: 3}
     Back: {fileID: 0}
   - CardId: I02
-    Face: {fileID: 2800000, guid: 7c4481f3d78f14444b9cfaddf308e3e1, type: 3}
+    Face: {fileID: 2800000, guid: 8c8b2b0fa918442468aca5b5358fb8b1, type: 3}
     Back: {fileID: 0}
   - CardId: I03
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: acf3ccfffb37eaa4b88f6b2fcaf9cbe2, type: 3}
     Back: {fileID: 0}
   - CardId: I04
-    Face: {fileID: 2800000, guid: e1098b1c2a35255478f2ab608b1c1629, type: 3}
+    Face: {fileID: 2800000, guid: ae5f36ce056159748815954091a9a0c9, type: 3}
     Back: {fileID: 0}
   - CardId: I05
-    Face: {fileID: 2800000, guid: 414191d036a8d4a4ca20eb424932f5fa, type: 3}
+    Face: {fileID: 2800000, guid: fcffdde17cec7e94893dcbff80da2367, type: 3}
     Back: {fileID: 0}
   - CardId: I06
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: f81391cbb2453ac429ab506006a89541, type: 3}
     Back: {fileID: 0}
   - CardId: I07
-    Face: {fileID: 2800000, guid: e1098b1c2a35255478f2ab608b1c1629, type: 3}
+    Face: {fileID: 2800000, guid: ae5f36ce056159748815954091a9a0c9, type: 3}
     Back: {fileID: 0}
   - CardId: I08
-    Face: {fileID: 2800000, guid: 414191d036a8d4a4ca20eb424932f5fa, type: 3}
+    Face: {fileID: 2800000, guid: 4f0f76a61f8585144aea37ec237232de, type: 3}
     Back: {fileID: 0}
   - CardId: I09
-    Face: {fileID: 2800000, guid: 4598d1466b5255b4f9c8925df7a0c443, type: 3}
+    Face: {fileID: 2800000, guid: f549bc7e4138463478c6e3c0dcc20c21, type: 3}
     Back: {fileID: 0}
   - CardId: I10
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: 18aecde04e1dd7b47af8fea82a5d1f34, type: 3}
     Back: {fileID: 0}
   - CardId: I11
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: 091b46ee1540e504795d424ff39c84e0, type: 3}
     Back: {fileID: 0}
   - CardId: I13
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: 5b783dbc35a7bc048b01e8981ed794e3, type: 3}
     Back: {fileID: 0}
   - CardId: MP01
     Face: {fileID: 2800000, guid: 23c50b6ff41f35a4db40eee632df4040, type: 3}
@@ -98,6 +98,12 @@ MonoBehaviour:
     Back: {fileID: 0}
   - CardId: P08
     Face: {fileID: 0}
+    Back: {fileID: 0}
+  - CardId: I00ST3
+    Face: {fileID: 2800000, guid: 15e4ad91758f2fc47a4b215b6980830a, type: 3}
+    Back: {fileID: 0}
+  - CardId: I12
+    Face: {fileID: 2800000, guid: 3bdb7bffe54111c45b4c85f40bae4b7a, type: 3}
     Back: {fileID: 0}
   Portraits:
   - Key: char/mp01_default

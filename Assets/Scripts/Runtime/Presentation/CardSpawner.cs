@@ -87,9 +87,10 @@ namespace CoolingGame.Runtime.Presentation
             var random = new System.Random(seed);
             int count = cards.Count;
 
-            // 所有卡共用同一个胶片框，格子就按框尺寸算
-            float cellWidth = Mathf.Max(0.01f, visualProfile.CardWidth * cellSpacing);
-            float cellHeight = Mathf.Max(0.01f, visualProfile.CardHeight * cellSpacing);
+            // 所有卡共用同一个胶片框，格子就按框的真实渲染尺寸算（高度随卡背贴图比例）
+            Vector2 cardSize = CardFactory.ResolveCardSize(artCatalog, visualProfile);
+            float cellWidth = Mathf.Max(0.01f, cardSize.x * cellSpacing);
+            float cellHeight = Mathf.Max(0.01f, cardSize.y * cellSpacing);
 
             // 统一缩放只在 TableConfig 上调，这里取现成的值
             float cardScale = ResolveCardScale();

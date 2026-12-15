@@ -980,6 +980,10 @@ class MainWindow(QMainWindow):
         workbench.triggered.connect(lambda _checked=False: self.open_recipe_workbench())
         bar.addAction(workbench)
 
+        art = QAction("卡牌贴图", self)
+        art.triggered.connect(lambda _checked=False: self.open_card_art())
+        bar.addAction(art)
+
         bar.addSeparator()
         hint = QLabel("  拖动/滚轮缩放 · 鼠标扫过节点看它的边 · 点节点看字段")
         hint.setStyleSheet("color:#8b8478;")
@@ -1368,6 +1372,21 @@ class MainWindow(QMainWindow):
         self._populate_tree()
         self.refresh_graphs()
         self.run_validation()
+
+    # -- 卡牌贴图 -----------------------------------------------------------
+
+    def open_card_art(self) -> None:
+        """按卡牌配置正面贴图，并配置全项目通用的卡背贴图。"""
+        from ui.card_art_dialog import CardArtDialog
+
+        labels = {category: label for label, category in CARD_SUBGROUPS}
+        cards = [
+            (card.id, card.display_name, labels.get(card.category, str(card.category)))
+            for card in self.bundle.cards
+        ]
+        dialog = CardArtDialog(self.case_dir, cards, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.status.setText("卡牌贴图已保存，切回 Unity 后会自动重新导入。")
 
     def _close_recipe_workbench(self) -> None:
         window = self._recipe_workbench

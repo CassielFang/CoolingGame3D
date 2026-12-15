@@ -14,7 +14,7 @@ namespace CoolingGame.Runtime.Art
         [Header("卡片尺寸（世界单位）")]
         [Range(0.05f, 1f)] public float CardWidth = 0.26f;
 
-        [Tooltip("高度。两张图比例一致，按宽度算也不会变形")]
+        [Tooltip("高度兜底值。有卡背贴图时，实际高度会按卡背贴图的宽高比自动换算，避免拉伸变形")]
         [Range(0.05f, 1f)] public float CardHeight = 0.30f;
 
         [Tooltip("单面薄板的厚度（正反两张叠起来是两倍）")]
@@ -43,5 +43,44 @@ namespace CoolingGame.Runtime.Art
         [Header("物理")]
         public float Mass = 0.02f;
         public PhysicsMaterial SurfacePhysics;
+
+        /// <summary>
+        /// 卡牌在游戏里的实际宽高：宽度取 CardWidth，高度按卡背贴图的宽高比换算。
+        /// 所有卡牌共用同一张卡背，所以整个牌堆/网格/高亮都用同一个尺寸。
+        /// 卡背缺失时退回 CardWidth × CardHeight。
+        /// </summary>
+        public Vector2 ResolveCardSize(Texture2D backTexture)
+        {
+            float width = Mathf.Max(0.01f, CardWidth);
+            if (backTexture == null || backTexture.width <= 0 || backTexture.height <= 0)
+            {
+                return new Vector2(width, Mathf.Max(0.01f, CardHeight));
+            }
+
+            return new Vector2(width, width * backTexture.height / backTexture.width);
+        }
+
+        /// <summary>
+        /// 把贴图等比放进一个矩形框里，返回不超出框的最大尺寸（不拉伸、可能留空）。
+        /// 贴图为空时直接返回整个框。
+        /// </summary>
+        public static Vector2 FitTextureSize(Texture2D texture, float boxWidth, float boxHeight)
+        {
+            boxWidth = Mathf.Max(0.0001f, boxWidth);
+            boxHeight = Mathf.Max(0.0001f, boxHeight);
+            if (texture == null || texture.width <= 0 || texture.height <= 0)
+            {
+                return new Vector2(boxWidth, boxHeight);
+            }
+
+            float textureAspect = texture.width / (float)texture.height;
+            float boxAspect = boxWidth / boxHeight;
+            if (textureAspect > boxAspect)
+            {
+                return new Vector2(boxWidth, boxWidth / textureAspect);
+            }
+
+            return new Vector2(boxHeight * textureAspect, boxHeight);
+        }
     }
 }

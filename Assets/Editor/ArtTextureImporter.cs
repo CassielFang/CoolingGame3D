@@ -27,7 +27,9 @@ namespace CoolingGame.EditorTools
 
             bool isCardSurface = path.StartsWith(ArtRoot + "Cards/")
                                  || path.StartsWith(ArtRoot + "Shapes/")
+                                 || path.StartsWith(ArtRoot + "Photos/")
                                  || path.StartsWith(ArtRoot + "Test/Photos/")
+                                 || path.StartsWith(ArtRoot + "Test/Cards/")
                                  || IsLegacyCardTexture(path);
 
             bool isPortrait = path.StartsWith(ArtRoot + "Portraits/");

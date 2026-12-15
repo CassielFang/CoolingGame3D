@@ -451,8 +451,12 @@ namespace CoolingGame.Runtime.UI
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.sizeDelta = size;
-            rect.anchoredPosition = position;
+            // 按贴图比例等比缩放并居中放进卡片槽位，避免把不同比例的卡面临摹/拉伸变形。
+            Vector2 drawSize = CardVisualProfile.FitTextureSize(face, size.x, size.y);
+            rect.sizeDelta = drawSize;
+            rect.anchoredPosition = position + new Vector2(
+                (size.x - drawSize.x) * 0.5f,
+                -(size.y - drawSize.y) * 0.5f);
 
             var image = go.GetComponent<RawImage>();
             image.texture = face;

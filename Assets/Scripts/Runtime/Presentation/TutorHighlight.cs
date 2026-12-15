@@ -33,6 +33,8 @@ namespace CoolingGame.Runtime.Presentation
             public Texture2D Texture;
             public float PadX;
             public float PadY;
+            public float FaceWidth;
+            public float FaceHeight;
         }
 
         private GlowEntry _frontGlow;
@@ -148,8 +150,10 @@ namespace CoolingGame.Runtime.Presentation
             CardVisualProfile profile = Object.FindAnyObjectByType<CardVisualProfile>(FindObjectsInactive.Include);
             if (profile != null)
             {
-                width = profile.CardWidth;
-                height = profile.CardHeight;
+                ArtCatalog art = Object.FindAnyObjectByType<ArtCatalog>(FindObjectsInactive.Include);
+                Vector2 cardSize = CardFactory.ResolveCardSize(art, profile);
+                width = cardSize.x;
+                height = cardSize.y;
                 alphaCutoff = profile.AlphaCutoff;
             }
 
@@ -164,7 +168,7 @@ namespace CoolingGame.Runtime.Presentation
                 Destroy(_mesh);
             }
 
-            _mesh = BuildQuad(width + entry.PadX * 2f, height + entry.PadY * 2f);
+            _mesh = BuildQuad(entry.FaceWidth + entry.PadX * 2f, entry.FaceHeight + entry.PadY * 2f);
 
             EnsureMaterial();
             if (_material == null)
@@ -211,12 +215,14 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             Texture2D face = ResolveFaceTexture();
+            // 正反面按贴图比例居中放进整张卡的框里；光晕也要跟实际这一面的尺寸一致。
+            Vector2 faceSize = CardVisualProfile.FitTextureSize(face, width, height);
             float padX;
             float padY;
             Texture2D texture = TutorGlowTexture.Generate(
                 face,
-                width,
-                height,
+                faceSize.x,
+                faceSize.y,
                 _settings.Width,
                 alphaCutoff,
                 _settings.MaxResolution,
@@ -230,6 +236,8 @@ namespace CoolingGame.Runtime.Presentation
                 Texture = texture,
                 PadX = texture != null ? padX : _settings.Width,
                 PadY = texture != null ? padY : _settings.Width,
+                FaceWidth = faceSize.x,
+                FaceHeight = faceSize.y,
             };
 
             if (texture != null)

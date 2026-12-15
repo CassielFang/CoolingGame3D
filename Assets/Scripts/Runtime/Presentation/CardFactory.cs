@@ -70,6 +70,10 @@ namespace CoolingGame.Runtime.Presentation
             EnsureReadable(faceTexture);
             EnsureReadable(backTexture);
 
+            // 卡牌实际宽高按卡背贴图比例确定；正反面网格都按自身贴图比例等比放进这个框里，
+            // 不再把任意比例的贴图硬拉到 CardWidth × CardHeight 上。
+            Vector2 cardSize = profile.ResolveCardSize(backTexture);
+
             var go = new GameObject("Card_" + card.Id + "_" + Sanitize(card.DisplayName));
             go.transform.SetParent(parent, false);
             go.transform.SetPositionAndRotation(position, rotation);
@@ -79,8 +83,8 @@ namespace CoolingGame.Runtime.Presentation
 
             // 正面板：贴在卡的中层偏上
             Mesh faceMesh = CardMeshBuilder.Build(
-                faceTexture, profile.CardWidth, profile.CardHeight, profile.Thickness,
-                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff);
+                faceTexture, cardSize.x, cardSize.y, profile.Thickness,
+                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff, preserveAspect: true);
             faceMesh.name = "CardFront_" + card.Id;
 
             GameObject front = CreateQuad(go.transform, "Front", faceMesh,
@@ -89,8 +93,8 @@ namespace CoolingGame.Runtime.Presentation
 
             // 背面板：同一尺寸，绕横轴翻 180°，贴在下面
             Mesh backMesh = CardMeshBuilder.Build(
-                backTexture, profile.CardWidth, profile.CardHeight, profile.Thickness,
-                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff);
+                backTexture, cardSize.x, cardSize.y, profile.Thickness,
+                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff, preserveAspect: true);
             backMesh.name = "CardBack_" + card.Id;
 
             GameObject back = CreateQuad(go.transform, "Back", backMesh,
@@ -108,7 +112,7 @@ namespace CoolingGame.Runtime.Presentation
             body.constraints = RigidbodyConstraints.FreezeRotation;
 
             var box = go.AddComponent<BoxCollider>();
-            box.size = new Vector3(profile.CardWidth, profile.ColliderThickness, profile.CardHeight);
+            box.size = new Vector3(cardSize.x, profile.ColliderThickness, cardSize.y);
             if (profile.SurfacePhysics != null)
             {
                 box.sharedMaterial = profile.SurfacePhysics;
@@ -144,6 +148,20 @@ namespace CoolingGame.Runtime.Presentation
             renderer.shadowCastingMode = ShadowCastingMode.On;
             renderer.receiveShadows = true;
             return go;
+        }
+
+        /// <summary>
+        /// 所有卡牌共用的实际宽高（卡背比例自适应）。摆牌、网格、高亮和发牌提示都读这个，
+        /// 保证它们和 CardFactory 生成的卡牌尺寸一致。
+        /// </summary>
+        public static Vector2 ResolveCardSize(ArtCatalog art, CardVisualProfile profile)
+        {
+            if (profile == null)
+            {
+                return new Vector2(0.26f, 0.30f);
+            }
+
+            return profile.ResolveCardSize(ResolveBackTexture(art, profile));
         }
 
         public static Texture2D ResolveBackTexture(ArtCatalog art, CardVisualProfile profile)
