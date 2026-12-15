@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using CoolingGame.Runtime.Presentation;
+using CoolingGame.Runtime.UI;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -16,7 +18,9 @@ namespace FocusTest
     /// - 被选中的卡牌会关掉碰撞体（CardInteract.SetSelected），射线穿过去打不到它，
     ///   所以对"碰撞体被关掉的牌"再做一次屏幕矩形兜底判定 —— 这样选中后名字依然浮现；
     /// - 所有外观/位置参数直接序列化在 CardHoverName 组件上，Inspector 里改（Play 中也实时生效）；
-    ///   名字的锚点是文字左上角，_mouseOffset 就是"从这个左上角相对鼠标偏多少"。
+    ///   名字的锚点是文字左上角，_mouseOffset 就是"从这个左上角相对鼠标偏多少"；
+    /// - 卡牌被场景物体或 UI 遮挡时不浮现名字；视觉小说 / CG 播放、打开笔记本、报纸、主菜单
+    ///   等前景界面期间，无论卡牌是否被遮挡都不浮现名字。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CardHoverName : MonoBehaviour
@@ -111,6 +115,19 @@ namespace FocusTest
         private readonly List<CardView> _cards = new List<CardView>();
         private readonly RaycastHit[] _hits = new RaycastHit[RaycastBufferSize];
 
+        // 前景界面引用（视觉小说 / CG / 笔记本 / 报纸）：缓存查找，避免每帧 Find
+        private DialogueOverlay _dialogueOverlay;
+        private NotebookPanel _notebookPanel;
+        private NewspaperPanel _newspaperPanel;
+        private TalkView _talkView;
+        private float _overlayRefreshTimer;
+        private const float OverlayRefreshInterval = 0.5f;
+
+        // UI 遮挡判定
+        private EventSystem _uiEventSystem;
+        private PointerEventData _uiPointerData;
+        private readonly List<RaycastResult> _uiResults = new List<RaycastResult>();
+
         private CardView _hovered;
         private CardView _hoverCandidate;
         private float _hoverTimer;
@@ -204,6 +221,19 @@ namespace FocusTest
                 return;
             }
 
+            RefreshOverlaysIfNeeded();
+            if (IsForegroundOverlayActive())
+            {
+                // 视觉小说/CG/笔记本/报纸/主菜单等前景界面打开时立刻隐藏，不留下淡出残影
+                _hovered = null;
+                _hoverCandidate = null;
+                _hoverTimer = 0f;
+                _fadeAlpha = 0f;
+                ApplyAlpha();
+                ApplyPosition();
+                return;
+            }
+
             Vector2? pointer = ReadPointerPosition();
             if (!pointer.HasValue)
             {
@@ -275,8 +305,20 @@ namespace FocusTest
         public CardView FindHoveredCard(Vector2 screenPoint)
         {
             RefreshCardsIfNeeded();
+            RefreshOverlaysIfNeeded();
+
+            if (IsForegroundOverlayActive())
+            {
+                return null;
+            }
 
             if (CardInteract.Dragged != null && !_showWhileDragging)
+            {
+                return null;
+            }
+
+            // 指针落在 UI 上时，后面的卡牌已被 UI 挡住
+            if (IsScreenPointBlockedByUi(screenPoint))
             {
                 return null;
             }
@@ -285,7 +327,12 @@ namespace FocusTest
             if (physical != null)
             {
                 // 背面朝上的牌不浮现名字；它挡住下面的牌时也不往下判
-                return physical.IsFaceUp ? physical : null;
+                if (!physical.IsFaceUp || IsCardOccluded(physical))
+                {
+                    return null;
+                }
+
+                return physical;
             }
 
             CardView fallback = FallbackHitDisabledCard(screenPoint);
@@ -620,6 +667,11 @@ namespace FocusTest
                     continue;
                 }
 
+                if (IsCardOccluded(card))
+                {
+                    continue;
+                }
+
                 float depth = cam.WorldToScreenPoint(card.transform.position).z;
                 if (depth < bestDepth)
                 {
@@ -692,6 +744,178 @@ namespace FocusTest
             }
 
             return _camera;
+        }
+
+        private void RefreshOverlaysIfNeeded()
+        {
+            _overlayRefreshTimer -= Time.unscaledDeltaTime;
+            if (_overlayRefreshTimer > 0f)
+            {
+                return;
+            }
+
+            _overlayRefreshTimer = OverlayRefreshInterval;
+            if (_dialogueOverlay == null)
+            {
+                _dialogueOverlay = Object.FindAnyObjectByType<DialogueOverlay>(FindObjectsInactive.Include);
+            }
+
+            if (_notebookPanel == null)
+            {
+                _notebookPanel = Object.FindAnyObjectByType<NotebookPanel>(FindObjectsInactive.Include);
+            }
+
+            if (_newspaperPanel == null)
+            {
+                _newspaperPanel = Object.FindAnyObjectByType<NewspaperPanel>(FindObjectsInactive.Include);
+            }
+
+            if (_talkView == null)
+            {
+                _talkView = Object.FindAnyObjectByType<TalkView>(FindObjectsInactive.Include);
+            }
+        }
+
+        /// <summary>
+        /// 视觉小说 / CG 播放中、交谈立绘视角、笔记本 / 报纸打开、主菜单遮罩显示时，
+        /// 全局不显示名字（与卡牌是否被挡住无关）。
+        /// </summary>
+        private bool IsForegroundOverlayActive()
+        {
+            if (MainMenuPanel.IsCoverVisible)
+            {
+                return true;
+            }
+
+            if (_talkView != null && _talkView.IsActive)
+            {
+                return true;
+            }
+
+            if (_dialogueOverlay != null && _dialogueOverlay.IsPlaying)
+            {
+                return true;
+            }
+
+            if (_notebookPanel != null && _notebookPanel.IsOpen)
+            {
+                return true;
+            }
+
+            if (_newspaperPanel != null && _newspaperPanel.IsOpen)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsScreenPointBlockedByUi(Vector2 screenPoint)
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+            {
+                return false;
+            }
+
+            if (_uiPointerData == null || _uiEventSystem != eventSystem)
+            {
+                _uiEventSystem = eventSystem;
+                _uiPointerData = new PointerEventData(eventSystem);
+            }
+
+            _uiPointerData.position = screenPoint;
+            _uiResults.Clear();
+            eventSystem.RaycastAll(_uiPointerData, _uiResults);
+            return _uiResults.Count > 0;
+        }
+
+        /// <summary>
+        /// 卡牌是否被遮挡：在可见牌面上取 9 个采样点，
+        /// 任意一点被其它碰撞体（场景物件/其它牌）或 UI 挡住，就认为这张牌被遮挡。
+        /// </summary>
+        private bool IsCardOccluded(CardView card)
+        {
+            if (card == null)
+            {
+                return true;
+            }
+
+            Camera cam = ResolveCamera();
+            if (cam == null)
+            {
+                return true;
+            }
+
+            Renderer renderer = card.VisibleFaceRenderer;
+            if (renderer == null)
+            {
+                return false;
+            }
+
+            Bounds local = renderer.localBounds;
+            Transform rt = renderer.transform;
+            float halfX = local.extents.x * 0.8f;
+            float halfZ = local.extents.z * 0.8f;
+            float y = local.max.y + 0.001f;
+            Vector3 center = new Vector3(local.center.x, y, local.center.z);
+            Vector3 origin = cam.transform.position;
+
+            for (int iz = -1; iz <= 1; iz++)
+            {
+                for (int ix = -1; ix <= 1; ix++)
+                {
+                    Vector3 localPoint = center + new Vector3(ix * halfX, 0f, iz * halfZ);
+                    Vector3 worldPoint = rt.TransformPoint(localPoint);
+                    Vector3 screen = cam.WorldToScreenPoint(worldPoint);
+                    if (screen.z <= 0f)
+                    {
+                        return true;
+                    }
+
+                    if (IsScreenPointBlockedByUi(screen))
+                    {
+                        return true;
+                    }
+
+                    Vector3 toPoint = worldPoint - origin;
+                    float distance = toPoint.magnitude;
+                    if (distance <= 0.0001f)
+                    {
+                        continue;
+                    }
+
+                    int count = Physics.RaycastNonAlloc(
+                        new Ray(origin, toPoint / distance),
+                        _hits,
+                        distance,
+                        ~0,
+                        QueryTriggerInteraction.Ignore);
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        Collider hitCollider = _hits[i].collider;
+                        if (hitCollider == null)
+                        {
+                            continue;
+                        }
+
+                        // 忽略卡牌自身的碰撞体
+                        if (hitCollider.transform == card.transform
+                            || hitCollider.transform.IsChildOf(card.transform))
+                        {
+                            continue;
+                        }
+
+                        if (_hits[i].distance < distance - 0.003f)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         private void RefreshCardsIfNeeded()

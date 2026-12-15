@@ -325,8 +325,17 @@ namespace CoolingGame.Core
             return null;
         }
 
-        /// <summary>加页。已经存在就返回已有页（幂等）。</summary>
+        /// <summary>加页（追加到末尾）。已经存在就返回已有页（幂等）。</summary>
         public QuestionPageModel Add(QuestionPageData definition)
+        {
+            return AddAt(definition, _pages.Count);
+        }
+
+        /// <summary>
+        /// 在指定位置加页。已经存在就返回已有页、不移动位置（幂等）。
+        /// index 越界会被夹到 [0, Count]；用于把新页插到问题本最前。
+        /// </summary>
+        public QuestionPageModel AddAt(QuestionPageData definition, int index)
         {
             if (definition == null)
             {
@@ -340,7 +349,17 @@ namespace CoolingGame.Core
             }
 
             var page = new QuestionPageModel(definition);
-            _pages.Add(page);
+            if (index < 0)
+            {
+                index = 0;
+            }
+
+            if (index > _pages.Count)
+            {
+                index = _pages.Count;
+            }
+
+            _pages.Insert(index, page);
             PageAdded?.Invoke(page);
             return page;
         }

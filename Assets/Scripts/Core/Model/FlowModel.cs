@@ -29,6 +29,12 @@ namespace CoolingGame.Core
 
         /// <summary>线索总数 ≥ Count；TargetId 留空。</summary>
         ClueCount,
+
+        /// <summary>
+        /// 进入当前流程节点之后，成功执行过该配方；TargetId = 配方 ID。
+        /// 空产出 / 耗尽牌的配方也算成功；只在当前节点内有效（进入新节点会清零）。
+        /// </summary>
+        RecipePerformed,
     }
 
     /// <summary>一个门控条件。</summary>
@@ -64,8 +70,19 @@ namespace CoolingGame.Core
 
         public string SwitchToSceneId;
         public bool ClearCards;
+
+        /// <summary>
+        /// 进入本节点时先移除全部非人物卡（地点 / 物品，含已收起的旧卡与占位卡），
+        /// 再执行 GrantCardIds；人物卡保留。这样本节点新发的物品卡不会被误删。
+        /// </summary>
+        public bool RemoveNonPersonCards;
+
         public List<string> GrantCardIds = new List<string>();
         public List<string> AddQuestionPageIds = new List<string>();
+
+        /// <summary>AddQuestionPageIds 按给定顺序插到问题本最前（而不是追加到末尾）。</summary>
+        public bool AddQuestionPagesToFront;
+
         public List<string> RemoveQuestionPageIds = new List<string>();
         public List<string> SetFlags = new List<string>();
         public string EnterDialogueId;

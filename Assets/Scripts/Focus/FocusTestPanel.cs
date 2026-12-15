@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using CoolingGame.Core;
 using CoolingGame.Runtime.Data;
 using CoolingGame.Runtime.Presentation;
@@ -17,9 +18,13 @@ namespace FocusTest
     /// <summary>
     /// 【测试项】Main / FocusLab 的进度跳转面板：运行时同时按 G+M 开关。
     ///
-    /// 三个按钮：开局 / 第二阶段（VN 开场前）/ 逮捕嫌疑人回到警局之后。
+    /// 三个按钮：开局 / 第二阶段（ST2，教堂，S04 Go 之前）/ 逮捕嫌疑人回到警局之后（ST3）。
     /// 跳转做法见 <see cref="FocusTestJump"/>：重载当前场景，再在 TableInteraction 订阅事件之前
     /// 把流程实际操作到目标点，所以不会播中间那些剧情和发牌动画。
+    ///
+    /// 落点前被回放跳过的阶段转场对白（ST1 完成 → ST2 开场黑屏 → ST2 完成 → …，不含开场黑屏）
+    /// 由 FocusTestJump 按流程触发顺序记下；开启自动播放时这里按同一顺序补播，不硬编码任何对白 Id。
+    /// 注意 P01/P02 不是 ST2 自动发放的：落点第二阶段时它们尚未上桌，要先对 S04 做 Go（R016）。
     ///
     /// 场景里不放任何对象：进入 Play 且当前场景是 Main（或 FocusLab）时自动创建，并跨场景重载保留。
     /// 在 Main 里跳转后会自动跳过「按任意键进入」的封面，直接落到目标进度。
@@ -55,10 +60,15 @@ namespace FocusTest
         private bool _visible;
         private bool _chordWasPressed;
         private bool _jumping;
-        private bool _playVn01 = true;
+        private bool _autoPlayReplayed = true;
         private bool _oldButtonDisabled;
         private float _nextOldButtonCheck;
         private float _nextStatusRefresh;
+
+        // 自动补播队列：回放期间被跳过的阶段转场对白，播完一段由 DialogueOverlay.Finished 接下一段。
+        private DialogueOverlay _replayOverlay;
+        private DialogueScript[] _replayPlaylist;
+        private int _replayPlaylistIndex;
 
         /// <summary>
         /// 钩子必须在 TableInteraction.Start 之前装好，所以放在场景加载前；
@@ -147,6 +157,7 @@ namespace FocusTest
 
         private void OnDestroy()
         {
+            StopReplayPlaylist();
             FocusTestJump.Uninstall();
         }
 
@@ -245,7 +256,7 @@ namespace FocusTest
             switch (point)
             {
                 case ProgressPoint.Stage2:
-                    return "第二阶段（VN 开场前）";
+                    return "第二阶段（ST2 · 地点教堂）";
                 case ProgressPoint.Stage3:
                     return "逮捕嫌疑人 · 回到警局";
                 default:
@@ -272,6 +283,7 @@ namespace FocusTest
             _jumping = true;
             SetButtonsInteractable(false);
             RefreshStatus();
+            StopReplayPlaylist();
 
             FocusTestJump.Request(point);
 
@@ -292,11 +304,19 @@ namespace FocusTest
                 }
             }
 
-            if (point == ProgressPoint.Stage2 && _playVn01)
+            if (point != ProgressPoint.Start
+                && _autoPlayReplayed
+                && string.IsNullOrEmpty(FocusTestJump.Error))
             {
-                // VN 是全屏剧情，先收起面板再播，免得盖住对白。
-                SetPanelVisible(false);
-                PlayVn01();
+                // 回放期间被跳过的阶段转场对白：第二阶段是「ST1 完成 → ST2 开场黑屏」，
+                // 第三阶段还会接上「ST2 完成」；顺序完全由流程触发记录决定，这里不写死 Id。
+                IReadOnlyList<string> dialogueIds = FocusTestJump.ReplayedDialogueIds;
+                if (dialogueIds.Count > 0)
+                {
+                    // 阶段剧情是全屏的，先收起面板再播，免得盖住对白；播完也不自动弹出，按 G+M 再看。
+                    SetPanelVisible(false);
+                    PlayReplayedDialogues(dialogueIds);
+                }
             }
 
             _jumping = false;
@@ -334,26 +354,95 @@ namespace FocusTest
             yield return null;
         }
 
-        private static void PlayVn01()
+        /// <summary>
+        /// 按顺序补播落点前错过的阶段转场对白（来自 <see cref="FocusTestJump.ReplayedDialogueIds"/>）。
+        /// 每段播完由 DialogueOverlay.Finished 接下一段，避免刚落地就挤在一起或互相覆盖。
+        /// </summary>
+        private void PlayReplayedDialogues(IReadOnlyList<string> dialogueIds)
         {
             DialogueOverlay overlay = FindAnyObjectByType<DialogueOverlay>(FindObjectsInactive.Include);
-            if (overlay == null || overlay.IsPlaying)
+            if (overlay == null)
             {
+                Debug.LogWarning("[测试面板] 没找到 DialogueOverlay，跳过自动补播。");
+                return;
+            }
+
+            if (overlay.IsPlaying)
+            {
+                Debug.LogWarning("[测试面板] 已有对白正在播放，跳过自动补播。");
                 return;
             }
 
             try
             {
-                DialogueScript script = CaseContent.Load().FindDialogue("VN01");
-                if (script != null)
+                CaseBundle bundle = CaseContent.Load();
+                var playlist = new List<DialogueScript>(dialogueIds.Count);
+                foreach (string id in dialogueIds)
                 {
-                    overlay.Play(script);
+                    DialogueScript script = bundle.FindDialogue(id);
+                    if (script != null && script.Lines != null && script.Lines.Count > 0)
+                    {
+                        playlist.Add(script);
+                    }
+                    else
+                    {
+                        // 数据里引用了但找不到/没有台词的对白跳过，不让整个补播队列卡住。
+                        Debug.LogWarning("[测试面板] 找不到可补播的剧情，跳过：" + id);
+                    }
                 }
+
+                if (playlist.Count == 0)
+                {
+                    return;
+                }
+
+                StopReplayPlaylist();
+                _replayOverlay = overlay;
+                _replayPlaylist = playlist.ToArray();
+                _replayPlaylistIndex = 0;
+                overlay.Finished += OnReplayDialogueFinished;
+                PlayNextReplayDialogue();
             }
             catch (Exception exception)
             {
-                Debug.LogError("[测试面板] 播放 VN01 失败：" + exception.Message);
+                StopReplayPlaylist();
+                Debug.LogError("[测试面板] 自动补播剧情失败：" + exception.Message);
             }
+        }
+
+        private void OnReplayDialogueFinished()
+        {
+            PlayNextReplayDialogue();
+        }
+
+        private void PlayNextReplayDialogue()
+        {
+            if (_replayOverlay == null || _replayPlaylist == null)
+            {
+                return;
+            }
+
+            if (_replayPlaylistIndex >= _replayPlaylist.Length)
+            {
+                StopReplayPlaylist();
+                return;
+            }
+
+            DialogueScript script = _replayPlaylist[_replayPlaylistIndex];
+            _replayPlaylistIndex++;
+            _replayOverlay.Play(script);
+        }
+
+        private void StopReplayPlaylist()
+        {
+            if (_replayOverlay != null)
+            {
+                _replayOverlay.Finished -= OnReplayDialogueFinished;
+            }
+
+            _replayOverlay = null;
+            _replayPlaylist = null;
+            _replayPlaylistIndex = 0;
         }
 
         private void SetButtonsInteractable(bool interactable)
@@ -426,11 +515,11 @@ namespace FocusTest
             CreateSpacer(6f);
 
             _startButton = CreateButton("01", "回到开局", "从 ST1 重新开始，桌面是干净的", () => RequestJump(ProgressPoint.Start));
-            _stage2Button = CreateButton("02", "第二阶段 · VN 开场", "Q03 已填完 · 地点教堂 · VN01 播放之前", () => RequestJump(ProgressPoint.Stage2));
+            _stage2Button = CreateButton("02", "第二阶段 · ST2 开场", "Q03 已填完 · 地点教堂 · ST2 刚进入（P01/P02 尚未上桌）", () => RequestJump(ProgressPoint.Stage2));
             _stage3Button = CreateButton("03", "逮捕嫌疑人 · 回到警局", "VN02 已播 · Q05 刚出现 · 地点警局", () => RequestJump(ProgressPoint.Stage3));
 
             CreateDivider();
-            _vnButton = CreateButton(string.Empty, string.Empty, string.Empty, TogglePlayVn01);
+            _vnButton = CreateButton(string.Empty, string.Empty, string.Empty, ToggleAutoPlayReplayed);
 
             CreateDivider();
             CreateLabel("StatusCaption", "状态", 11f, CaptionColor, 16f, FontStyles.Normal);
@@ -439,16 +528,16 @@ namespace FocusTest
             _status.alignment = TextAlignmentOptions.TopLeft;
             _status.lineSpacing = 4f;
 
-            RefreshVnButton();
+            RefreshAutoPlayButton();
         }
 
-        private void TogglePlayVn01()
+        private void ToggleAutoPlayReplayed()
         {
-            _playVn01 = !_playVn01;
-            RefreshVnButton();
+            _autoPlayReplayed = !_autoPlayReplayed;
+            RefreshAutoPlayButton();
         }
 
-        private void RefreshVnButton()
+        private void RefreshAutoPlayButton()
         {
             if (_vnButton == null)
             {
@@ -458,8 +547,8 @@ namespace FocusTest
             TextMeshProUGUI label = _vnButton.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null)
             {
-                label.text = "<color=#9AA3B0>自动播放 VN01（落点第二阶段后）</color>　"
-                    + (_playVn01 ? "<color=#D9A85A><b>开</b></color>" : "<color=#79818F>关</color>");
+                label.text = "<color=#9AA3B0>自动补播落点前错过的阶段对白</color>　"
+                    + (_autoPlayReplayed ? "<color=#D9A85A><b>开</b></color>" : "<color=#79818F>关</color>");
             }
         }
 

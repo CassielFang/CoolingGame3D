@@ -48,6 +48,10 @@ namespace CoolingGame.Core
                 case GateKind.ClueCount:
                     return Notebook.Count >= System.Math.Max(1, gate.Count);
 
+                case GateKind.RecipePerformed:
+                    // 只看「当前节点进入之后」是否成功执行过该配方（进入新节点时清空）。
+                    return !string.IsNullOrEmpty(gate.TargetId) && _performedRecipeIds.Contains(gate.TargetId);
+
                 default:
                     return false;
             }
@@ -99,7 +103,11 @@ namespace CoolingGame.Core
                 _enteredNodeIds.Add(node.Id);
                 _currentNodeId = node.Id;
 
-                // 0. 阶段随节点切换（VN01 播放前 = Stage1，播放后 = Stage2，结案 = None）
+                // 0. 新节点重新开始记录「本节点内成功执行过的配方」：
+                //    阶段 2 提前做掉的 R030 不能把 ST4 直接带过去，必须在 ST4 里重做一次。
+                _performedRecipeIds.Clear();
+
+                // 0.5 阶段随节点切换（VN01 播放前 = Stage1，播放后 = Stage2，结案 = None）
                 if (node.CaseStage != _caseStage)
                 {
                     _caseStage = node.CaseStage;
@@ -125,9 +133,28 @@ namespace CoolingGame.Core
                 }
 
                 // 4. 加页 + 自动填充
+                //    AddQuestionPagesToFront = true 时按给定顺序插到最前（第一页即成为 Primary）；
+                //    否则追加到末尾。已经存在的页保持原位（幂等）。
+                bool toFront = node.AddQuestionPagesToFront;
+                int frontIndex = 0;
                 foreach (string pageId in node.AddQuestionPageIds ?? new List<string>())
                 {
-                    AddQuestionPage(pageId);
+                    if (toFront)
+                    {
+                        AddQuestionPage(pageId, frontIndex);
+                        frontIndex++;
+                    }
+                    else
+                    {
+                        AddQuestionPage(pageId);
+                    }
+                }
+
+                // 4.5 先清掉旧的非人物卡（地点 / 物品，含已收起与占位卡），人物卡保留。
+                //     必须在发牌之前：本节点新发的 I12 / I13 也是物品卡，不能被误删。
+                if (node.RemoveNonPersonCards)
+                {
+                    RemoveNonPersonCards();
                 }
 
                 // 5. 发牌（正面朝上）

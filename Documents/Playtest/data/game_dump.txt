@@ -1,0 +1,128 @@
+﻿== CARDS 28
+S00    警察局 | cat=Location | cross=False | clue=None | desc='推理的主场所\n案件档案所在\n方便玩家回档或回溯剧情\nDizzy建议：有时间的话可以挑几个美丽的剧情照放在里面方便玩家反复'
+S01    砖瓦巷街道 | cat=Location | cross=False | clue=None | desc='斯威克城内砖瓦巷附近的街道\n凶案现场\n受害者均在走夜路时遇害\n比较破旧，街边小楼阻挡月光\n电气灯'
+S02    私人俱乐部 | cat=Location | cross=False | clue=None | desc='上流人士聚会场所\n第一名受害者（珠宝店店主）死前参加活动\n受害者在此饮酒\n可以调查受害者的活动轨迹和社交关系'
+S03    青年读书沙龙 | cat=Location | cross=False | clue=None | desc='一个年轻人组成的读书会\n第二名受害者（郡议员之子）日常活动地点\n可以调查受害者的活动轨迹和社交关系'
+S04    教堂 | cat=Location | cross=False | clue=None | desc='斯威克城东区的一处教堂\n教堂可以调查画师\n嫌疑人是教堂的画师\n案件的第三阶段可以调查出与案件有关的绘画材料'
+I00    案件档案 | cat=Item | cross=False | clue=None | desc='案件一的档案\n游戏的开端'
+I00ST3 案件档案 | cat=Item | cross=False | clue=None | desc='案件一的档案\n游戏的开端'
+I01    死者文件一 | cat=Item | cross=False | clue=None | desc='文件夹样式\n包含珠宝店店主的案件信息'
+I02    死者文件二 | cat=Item | cross=False | clue=None | desc='文件夹样式，与一区分\n包含议员长子的案件信息'
+I03    现场记录一 | cat=Item | cross=False | clue=None | desc='珠宝店店主死亡现场记录\n可以用珠宝店店主的被杀场景图片作为封面'
+I04    问话记录一 | cat=Item | cross=False | clue=None | desc='记录珠宝店店主死亡现场附近的人和亲友的问话记录\n颜色和所属文件夹一样'
+I05    尸检报告一 | cat=Item | cross=False | clue=None | desc='记录珠宝店店主尸体信息\n可以显示尸体照片'
+I06    现场记录二 | cat=Item | cross=False | clue=None | desc='议员长子死亡现场记录\n可以用议员长子的被杀场景图片作为封面'
+I07    问话记录二 | cat=Item | cross=False | clue=None | desc='记录议员长子死亡现场附近的人和朋友的问话记录\n颜色和所属文件夹一样'
+I08    尸检报告二 | cat=Item | cross=False | clue=None | desc='记录议员长子尸体信息\n可以显示尸体照片'
+I09    血脚印拓印 | cat=Item | cross=False | clue=None | desc='议员长子死亡现场残留的血脚印'
+I10    染血的衣服 | cat=Item | cross=True | clue=None | desc='根据现场情况，凶手与死者打斗时，衣服一定染了很多血'
+I11    祭坛彩绘 | cat=Item | cross=False | clue=None | desc='斯威克东区教堂的祭坛彩绘\n为画师塞德里克所画，尚未完成'
+I13    染血的衣服 | cat=Item | cross=False | clue=None | desc='哈罗德神父拿到警局自首的血衣\n血衣上有被人撕扯的痕迹，血迹也比较模糊'
+MP01   莫里森 | cat=Person | cross=True | clue=None | desc='男主角，莫里森(Morrison)警长\n原老警长推荐接任东区警局警长\n性格强硬、务实、有点急躁\n善于格斗、追捕和跟踪\n负'
+MP02   雪莉 | cat=Person | cross=True | clue=None | desc='女主角，雪莉(Shirley)\n女主角，前任老警长推荐的作家\n受害者均在走夜路时遇害\n比较破旧，街边小楼阻挡月光\n电气灯'
+P01    塞德里克 | cat=Person | cross=False | clue=None | desc='教堂的教会画师\n中等身高、稍显瘦弱\n使用的画刀与现场凶器形状相似\n面对警方询问时表现稳定\n最终证实是两起案件的罪犯'
+P02    哈罗德神父 | cat=Person | cross=False | clue=None | desc='教堂的神父\n德高望重，颇有善名\n收留塞德里克'
+P04    珠宝店店主 | cat=Person | cross=False | clue=None | desc='第一个死者\n为人和善，从不与人结怨，参与慈善'
+P05    约翰·卡林顿 | cat=Person | cross=False | clue=None | desc='第二个死者\n郡议员长子，家中富裕\n生活低调，往来的人较为普通\n日常出入读书沙龙、教堂等场所'
+P06    舞女 | cat=Person | cross=False | clue=None | desc='私人俱乐部的舞女\n与珠宝店店主有接触'
+P07    沙龙女主人 | cat=Person | cross=False | clue=None | desc='私人俱乐部的舞女\n与珠宝店店主有接触'
+P08    监牢中的塞德里克 | cat=Person | cross=False | clue=None | desc='教堂的教会画师\n拒绝承认自己的罪名'
+
+== DIALOGUES 25
+VN01 第一阶段结束 lines= 36 kinds= ['BlackScreen', 'Image', 'Line']
+VN02 教堂问讯之后 lines= 12 kinds= ['Line']
+VN26 案件一的结局 lines= 78 kinds= ['Line', 'SceneChange']
+VN04  lines= 1 kinds= ['Line']
+VN05  lines= 1 kinds= ['Line']
+VN06  lines= 3 kinds= ['Line']
+VN07  lines= 4 kinds= ['Line']
+VN08  lines= 3 kinds= ['Line']
+VN09  lines= 3 kinds= ['Line']
+VN10  lines= 5 kinds= ['Line']
+VN11  lines= 2 kinds= ['Line']
+VN12  lines= 1 kinds= ['Line']
+VN13  lines= 11 kinds= ['Line']
+VN14  lines= 2 kinds= ['Line']
+VN15  lines= 1 kinds= ['Line']
+VN16  lines= 14 kinds= ['Line']
+VN17  lines= 2 kinds= ['Line']
+VN18  lines= 11 kinds= ['Line']
+VN19  lines= 10 kinds= ['Line']
+VN20  lines= 12 kinds= ['Line']
+VN21  lines= 10 kinds= ['Line']
+VN22  lines= 5 kinds= ['Line']
+VN23  lines= 13 kinds= ['Line']
+VN24  lines= 9 kinds= ['Line']
+VN25  lines= 5 kinds= ['Line']
+
+== RECIPES
+R001 [关卡一第一阶段] I01、I02 ← 调查 I00 | Investigate I00 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['I01', 'I02'] clues [] pages [] scene None news N01 dlg ['VN04', 'VN05'] setflags [] consume ['I00'] time 1
+R002 [关卡一第一阶段] I03、I04、I05 ← 调查 I01 | Investigate I01 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['I03', 'I04', 'I05'] clues [] pages [] scene None news None dlg [] setflags [] consume ['I01'] time 1
+R003 [关卡一第一阶段] I06、I07、I08 ← 调查 I02 | Investigate I02 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['I06', 'I07', 'I08'] clues [] pages [] scene None news None dlg [] setflags [] consume ['I02'] time 1
+R004 [关卡一第一阶段] Q01、C01、C02、C03 ← 调查 I03 | Investigate I03 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues ['C01', 'C02', 'C03'] pages ['Q01'] scene None news None dlg ['VN06'] setflags [] consume [] time 1
+R005 [关卡一第一阶段] Q01、S02、C04、C05、C06 ← 调查 I04 | Investigate I04 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['S02'] clues ['C04', 'C05', 'C06'] pages ['Q01'] scene None news None dlg ['VN07'] setflags [] consume [] time 1
+R006 [关卡一第一阶段] Q01、C07、C08 ← 调查 I05 | Investigate I05 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues ['C07', 'C08'] pages ['Q01'] scene None news None dlg ['VN08'] setflags [] consume [] time 1
+R007 [关卡一第一阶段] Q02、I09、C09、C10、C11 ← 调查 I06 | Investigate I06 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['I09'] clues ['C09', 'C10', 'C11'] pages ['Q02'] scene None news None dlg ['VN09'] setflags [] consume [] time 1
+R008 [关卡一第一阶段] Q02、S03、C12、C13、C14 ← 调查 I07 | Investigate I07 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['S03'] clues ['C12', 'C13', 'C14'] pages ['Q02'] scene None news None dlg ['VN10'] setflags [] consume [] time 1
+R009 [关卡一第一阶段] Q02、C15、C16 ← 调查 I08 | Investigate I08 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues ['C15', 'C16'] pages ['Q02'] scene None news None dlg ['VN11'] setflags [] consume [] time 1
+R010 [关卡一第一阶段] 场景切换，S00，P06 ← 前往 S02 | Go S02 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['P06', 'S00'] clues [] pages [] scene S02 news None dlg ['VN12'] setflags [] consume [] time 1
+R011 [关卡一第一阶段] C18、C19 ← 交谈 P06 | Talk P06 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues ['C18', 'C19'] pages [] scene None news None dlg ['VN13'] setflags [] consume [] time 1
+R012 [关卡一第一阶段] C17 ← 调查 I09 | Investigate I09 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues ['C17'] pages ['Q03'] scene None news None dlg ['VN14'] setflags [] consume [] time 1
+R013 [关卡一第一阶段] 场景切换 ← 前往 S00 | Go S00 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues [] pages [] scene S00 news N02 dlg [] setflags [] consume [] time 1
+R014 [关卡一第一阶段] 场景切换，S00，P07 ← 前往 S03 | Go S03 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards ['P07', 'S00'] clues [] pages [] scene S03 news None dlg ['VN15'] setflags [] consume [] time 1
+R015 [关卡一第一阶段] C20、C21、C22 ← 交谈 P07 | Talk P07 + [] reqDet= MP01 reqScene= None reqStage= Stage1 flags= [] => cards [] clues ['C20', 'C21', 'C22'] pages [] scene None news None dlg ['VN16'] setflags [] consume [] time 1
+R016 [关卡一第二阶段] 场景切换，P01、P02 ← 前往 S04 | Go S04 + [] reqDet= MP01 reqScene= None reqStage= Stage2 flags= [] => cards ['P01', 'P02', 'S00'] clues [] pages [] scene S04 news None dlg ['VN17'] setflags [] consume [] time 1
+R017 [关卡一第二阶段] 场景切换，P01、P02 ← 前往 S04 | Go S04 + [] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards ['P01', 'P02', 'S00'] clues [] pages [] scene S04 news None dlg ['VN17'] setflags [] consume [] time 1
+R018 [关卡一第二阶段] C23、C24、I11 ← 交谈 P01 | Talk P01 + [] reqDet= MP01 reqScene= None reqStage= Stage2 flags= [] => cards ['I11'] clues ['C23', 'C24'] pages [] scene None news None dlg ['VN18'] setflags [] consume [] time 1
+R019 [关卡一第二阶段] C23、C24、C25 ← 交谈 P01 | Talk P01 + ['I10'] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C23', 'C24', 'C25'] pages [] scene None news None dlg ['VN19'] setflags [] consume [] time 1
+R020 [关卡一第二阶段] C26、C27、C28 ← 交谈 P02 | Talk P02 + [] reqDet= MP01 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C26', 'C27', 'C28'] pages [] scene None news None dlg ['VN20'] setflags [] consume [] time 1
+R021 [关卡一第二阶段] C26、C27、C29 ← 交谈 P02 | Talk P02 + ['I10'] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C26', 'C27', 'C29'] pages [] scene None news None dlg ['VN21'] setflags [] consume [] time 1
+R022 [关卡一第二阶段] C26、C27、C30 ← 交谈 P02 | Talk P02 + ['I11'] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C26', 'C27', 'C30'] pages [] scene None news None dlg ['VN22'] setflags [] consume [] time 1
+R023 [关卡一第二阶段] C31、I00 ← 交谈 P08 | Talk P08 + [] reqDet= MP01 reqScene= None reqStage= Stage2 flags= [] => cards ['I00'] clues ['C31'] pages [] scene None news None dlg ['VN23'] setflags [] consume [] time 1
+R024 [关卡一第二阶段] C31、I00 ← 交谈 P08 | Talk P08 + [] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards ['I00'] clues ['C31'] pages [] scene None news None dlg ['VN23'] setflags [] consume [] time 1
+R025 [关卡一第二阶段] C32 ← 调查 I00 | Investigate I00 + [] reqDet= MP01 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C32'] pages [] scene None news None dlg ['VN24'] setflags [] consume ['I00'] time 1
+R026 [关卡一第二阶段] C33 ← 调查 I00 | Investigate I00 + [] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C33'] pages [] scene None news None dlg ['VN24'] setflags [] consume ['I00'] time 1
+R027 [关卡一第二阶段] C34 ← 调查 I00ST3（与 I00 同卡面，仅用于和 R001/R025/R026 分开） | Investigate I00ST3 + ['I11'] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards [] clues ['C34'] pages [] scene None news None dlg ['VN25'] setflags [] consume ['I00ST3'] time 1
+R028 [关卡一第二阶段] I13 ← 交谈 P02 | Talk P02 + [] reqDet= MP01 reqScene= None reqStage= Stage2 flags= [] => cards ['I13'] clues [] pages [] scene None news None dlg [] setflags [] consume [] time 1
+R029 [关卡一第二阶段] I13 ← 交谈 P02 | Talk P02 + [] reqDet= MP02 reqScene= None reqStage= Stage2 flags= [] => cards ['I13'] clues [] pages [] scene None news None dlg [] setflags [] consume [] time 1
+R030 [关卡一第二阶段]  ← 调查 I13 | Investigate I13 + [] reqDet= None reqScene= None reqStage= Stage2 flags= [] => cards [] clues [] pages [] scene None news None dlg [] setflags [] consume [] time 1
+
+== QUESTION PAGES
+Q01 珠宝店店主被杀页 用珠宝店店主死亡场景的简单图案做图片，四个待填写的在周边 reqclue [] 0
+    {'Id': 'dead', 'Label': '死者', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C04'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'culprit', 'Label': '凶手', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C23', 'C24', 'C25', 'C26', 'C27'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'weapon', 'Label': '凶器', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C28'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'evidence', 'Label': '证据', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C34'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+Q02 议员之子被杀页 用议员长子死亡场景的简单图案做图片，四个待填写的在周边，在死者处，强调本案麻烦 reqclue [] 0
+    {'Id': 'dead', 'Label': '死者', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C12'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'culprit', 'Label': '凶手', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C23', 'C24', 'C25', 'C26', 'C27'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'weapon', 'Label': '凶器', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C28'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'evidence', 'Label': '证据', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C34'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+Q03 凶手页 做一个表示凶手的简单图案为主图
+这三个都填好后，播放效果，自动写出：“随即杀人？疯子？无政府主义者？ reqclue [] 0
+    {'Id': 'motive', 'Label': '仇杀？情杀？', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C05', 'C13'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': True}
+    {'Id': 'motive_money', 'Label': '劫财？', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C04', 'C12'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': True}
+    {'Id': 'appearance', 'Label': '体貌特征', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C17'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+Q04 寻找嫌疑人页 用教堂标志放在中间
+下面写着“线索：0/7" reqclue ['C23', 'C24', 'C25', 'C26', 'C27', 'C28', 'C29', 'C30'] 8
+Q05 杀人案综合页 用两个死者的死亡场景放在中间，四个待填写的在周边 reqclue [] 0
+    {'Id': 'dead', 'Label': '死者', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': [], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': 'P04', 'StrikeThroughWhenCorrect': False}
+    {'Id': 'dead2', 'Label': '死者', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': [], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': 'P05', 'StrikeThroughWhenCorrect': False}
+    {'Id': 'culprit', 'Label': '凶手', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C23', 'C24', 'C25', 'C26', 'C27'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'weapon', 'Label': '凶器', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C28'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+    {'Id': 'evidence', 'Label': '证据', 'Hint': '', 'AcceptedCardIds': [], 'AcceptedClueIds': ['C34'], 'AcceptAnyCard': False, 'AcceptAnyClue': False, 'AutoFilledCardId': None, 'StrikeThroughWhenCorrect': False}
+
+== FLOW
+{"Id": "ST1", "Kind": "Stage", "CaseStage": "Stage1", "DisplayName": "第一阶段：两起命案", "EnterGates": [], "SwitchToSceneId": "S00", "ClearCards": false, "GrantCardIds": ["I00"], "AddQuestionPageIds": [], "RemoveQuestionPageIds": [], "SetFlags": [], "EnterDialogueId": null, "EnterNewspaperId": null, "CompletedGate": {"Kind": "QuestionPageCompleted", "TargetId": "Q03", "Count": 1}, "CompletedDialogueId": "VN01", "CompletedNewspaperId": null, "NextNodeId": "ST2"}
+{"Id": "ST2", "Kind": "Stage", "CaseStage": "Stage2", "DisplayName": "第二阶段：锁定画师", "EnterGates": [], "SwitchToSceneId": "S04", "ClearCards": true, "GrantCardIds": ["MP01", "MP02", "I10", "S04"], "AddQuestionPageIds": ["Q04"], "RemoveQuestionPageIds": [], "SetFlags": [], "EnterDialogueId": null, "EnterNewspaperId": null, "CompletedGate": {"Kind": "QuestionPageCompleted", "TargetId": "Q04", "Count": 1}, "CompletedDialogueId": "VN02", "CompletedNewspaperId": "N03", "NextNodeId": "ST3"}
+{"Id": "ST3", "Kind": "Stage", "CaseStage": "Stage2", "DisplayName": "第三阶段：警局结案", "EnterGates": [], "SwitchToSceneId": "S00", "ClearCards": false, "GrantCardIds": ["I00ST3", "P08"], "AddQuestionPageIds": ["Q05"], "RemoveQuestionPageIds": ["Q04"], "SetFlags": [], "EnterDialogueId": null, "EnterNewspaperId": null, "CompletedGate": {"Kind": "QuestionPageCompleted", "TargetId": "Q05", "Count": 1}, "CompletedDialogueId": null, "CompletedNewspaperId": null, "NextNodeId": "ST4"}
+{"Id": "ST4", "Kind": "Ending", "CaseStage": "None", "DisplayName": "结案", "EnterGates": [], "SwitchToSceneId": null, "ClearCards": false, "GrantCardIds": [], "AddQuestionPageIds": [], "RemoveQuestionPageIds": [], "SetFlags": [], "EnterDialogueId": "VN26", "EnterNewspaperId": null, "CompletedGate": null, "CompletedDialogueId": null, "CompletedNewspaperId": null, "NextNodeId": null}
+
+== SCENES [{'Id': 'S00', 'BackgroundArtKey': ''}, {'Id': 'S01', 'BackgroundArtKey': ''}, {'Id': 'S02', 'BackgroundArtKey': ''}, {'Id': 'S03', 'BackgroundArtKey': ''}, {'Id': 'S04', 'BackgroundArtKey': ''}]
+
+== DETECTIVES [{'Id': 'MP01', 'PortraitArtKey': '', 'PortraitSmileKey': '', 'PortraitQuestionKey': ''}, {'Id': 'MP02', 'PortraitArtKey': '', 'PortraitSmileKey': '', 'PortraitQuestionKey': ''}]
+
+== NEWSPAPERS
+N01 斯威克的连环杀手 sections 9
+N02 “奥姆拉迪纳”已经进入英国 sections 9
+N03 连环杀手落网 sections 7

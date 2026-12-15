@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using CoolingGame.Core;
 using CoolingGame.Runtime.Presentation;
 using UnityEngine;
@@ -14,10 +15,16 @@ namespace FocusTest
         /// <summary>开局：重新开始一局（流程节点 ST1）。</summary>
         Start,
 
-        /// <summary>第二阶段开场：Q03 填完、VN01 之前（流程节点 ST2，地点教堂）。</summary>
+        /// <summary>
+        /// 第二阶段开场：Q03 填完、刚进入 ST2（流程节点 ST2，地点教堂）。
+        /// ST2 只把 S04 发到桌上，P01/P02 要再对 S04 执行 Go（R016）才会上桌；落点不执行这次 Go。
+        /// </summary>
         Stage2,
 
-        /// <summary>从教堂逮捕嫌疑人、回到警局之后（流程节点 ST3，Q05 出现）。</summary>
+        /// <summary>
+        /// 从教堂逮捕嫌疑人、回到警局之后（流程节点 ST3，Q05 出现）。
+        /// 回放时会先对 S04 执行 Go（R016）拿到 P01/P02，再完成 Q04；落点停在 ST3，不提前进入 Q05 之后的节点。
+        /// </summary>
         Stage3,
     }
 
@@ -27,6 +34,11 @@ namespace FocusTest
     ///
     /// 之所以要抢在订阅之前：那时候还没有任何监听者，阶段剧情、报纸、逐张发牌动画都不会播，
     /// 但初始 UI 仍会按 session 的全量状态重建，效果等于「读档」后的桌面。
+    ///
+    /// 回放期间流程/页面触发的转场对白（ST1 完成、ST2 进入、ST2 完成等）会被记进
+    /// <see cref="ReplayedDialogueIds"/>，面板在落点后按顺序补播；开场黑屏
+    /// （case.json.OpeningDialogueId）不补播，行动结果里的 ShowDialogueIds 也不在记录范围内。
+    /// 这样面板不必硬编码任何对白 Id，数据里新增/改名转场对白时补播顺序会自动跟上。
     ///
     /// 只在编辑器里编译（依赖 LoadSceneInPlayMode 和 TableInteraction 的编辑器钩子）。
     /// </summary>
@@ -44,7 +56,16 @@ namespace FocusTest
         /// <summary>是不是为了跳转正在重载场景。</summary>
         public static bool IsJumping { get; private set; }
 
+        private static readonly List<string> RecordedDialogues = new List<string>();
+        private static string _openingDialogueId;
         private static string _stepError;
+
+        /// <summary>
+        /// 最近一次回放期间被流程/页面请求过的转场对白 Id（按触发顺序，已排除开场黑屏）。
+        /// 回放发生在 TableInteraction 订阅事件之前，这些对白当时没有监听者；面板落点后可按此顺序补播。
+        /// 回到开局、跳转失败或尚未跳转时为空。
+        /// </summary>
+        public static IReadOnlyList<string> ReplayedDialogueIds => RecordedDialogues;
 
         /// <summary>装到 TableInteraction 的编辑器钩子上。</summary>
         public static void Install()
@@ -63,6 +84,7 @@ namespace FocusTest
         {
             Pending = point;
             Error = null;
+            RecordedDialogues.Clear();
             IsJumping = true;
             ReloadScene();
         }
@@ -93,6 +115,8 @@ namespace FocusTest
             Pending = null;
             Error = null;
             _stepError = null;
+            RecordedDialogues.Clear();
+            _openingDialogueId = null;
 
             // 开局不做回放，让 TableInteraction 正常 Start 一局干净的。
             if (target == ProgressPoint.Start || session == null)
@@ -104,8 +128,25 @@ namespace FocusTest
 
             try
             {
-                if (!Replay(session, target))
+                _openingDialogueId = session.Case != null
+                    ? session.Case.OpeningDialogueId
+                    : null;
+
+                // 回放期间没有任何表现层监听者：先把流程/页面触发的转场对白记下来，交给面板落点后补播。
+                session.DialogueRequested += RecordDialogue;
+                bool replayed;
+                try
                 {
+                    replayed = Replay(session, target);
+                }
+                finally
+                {
+                    session.DialogueRequested -= RecordDialogue;
+                }
+
+                if (!replayed)
+                {
+                    RecordedDialogues.Clear();
                     Error = _stepError ?? "回放中途失败";
                     Debug.LogError("[跳进度] " + target + " 失败：" + Error);
                     return;
@@ -118,6 +159,7 @@ namespace FocusTest
             }
             catch (Exception exception)
             {
+                RecordedDialogues.Clear();
                 Error = exception.Message;
                 Debug.LogError("[跳进度] 回放抛异常：" + exception);
             }
@@ -163,7 +205,10 @@ namespace FocusTest
                 return true;
             }
 
-            // ── 第二阶段：ST2 节点已经把 P01 / P02 发到桌上，直接问人凑齐 8 条线索 ──
+            // ── 第二阶段 ──
+            // ST2 只把 S04 发到桌上（P01/P02 不是 ST2 自动发放的）；先对 S04 做 Go（R016），
+            // 拿到 P01 / P02 / S00 之后才能开始问人。
+            if (!Step(session, "S04", ActionKind.Go)) return false;
             if (!Step(session, "P01", ActionKind.Talk)) return false;            // C23 / C24 / I11
             if (!SetDetective(session, "MP02")) return false;
             if (!Step(session, "P01", ActionKind.Talk, "I10")) return false;     // C25
@@ -174,6 +219,27 @@ namespace FocusTest
             if (!Step(session, "P02", ActionKind.Talk, "I11")) return false;     // C30 → Q04 完成 → ST3
 
             return true;
+        }
+
+        /// <summary>
+        /// 回放期间收集转场对白：session.Start()、流程节点 Enter/Completed、页面 Completed 都会触发
+        /// DialogueRequested；这些正是正常游玩时「订阅之后」会被 TableInteraction 播出的阶段剧情。
+        /// </summary>
+        private static void RecordDialogue(string dialogueId)
+        {
+            if (string.IsNullOrEmpty(dialogueId))
+            {
+                return;
+            }
+
+            // 开场黑屏在 session.Start() 里也会请求，但跳转本来就跳过开场；
+            // 不排除的话落点会先重看一遍开场，而不是直接接阶段转场。
+            if (string.Equals(dialogueId, _openingDialogueId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            RecordedDialogues.Add(dialogueId);
         }
 
         /// <summary>执行一次行动。主卡/附加卡如果还扣着，先翻开再用。</summary>

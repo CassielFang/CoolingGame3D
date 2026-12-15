@@ -266,8 +266,8 @@ namespace CoolingGame.Core
             return false;
         }
 
-        /// <summary>加问题页（幂等）+ 自动填充 + 事件。</summary>
-        private bool AddQuestionPage(string pageId)
+        /// <summary>加问题页（幂等）+ 自动填充 + 事件。insertIndex ≥ 0 时插到该位置（用于插到最前）。</summary>
+        private bool AddQuestionPage(string pageId, int insertIndex = -1)
         {
             QuestionPageData def = _bundle.FindQuestionPage(pageId);
             if (def == null)
@@ -277,7 +277,7 @@ namespace CoolingGame.Core
             }
 
             bool existed = QuestionBook.Contains(pageId);
-            QuestionPageModel page = QuestionBook.Add(def);
+            QuestionPageModel page = insertIndex >= 0 ? QuestionBook.AddAt(def, insertIndex) : QuestionBook.Add(def);
             if (page == null)
             {
                 return false;

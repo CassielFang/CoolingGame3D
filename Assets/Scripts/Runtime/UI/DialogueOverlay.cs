@@ -32,11 +32,22 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private float typeSpeed = 0.028f;
         [SerializeField] private float illustrationHeight = 620f;
 
+        [Header("黑屏文字节奏")]
+        [Tooltip("黑屏出现后，等待多久才开始淡入文字（秒）")]
+        [SerializeField] private float blackScreenTextDelay = 0.35f;
+        [Tooltip("黑屏文字淡入/淡出的时长（秒）")]
+        [SerializeField] private float blackScreenTextFade = 0.25f;
+
         private DialogueScript _script;
         private int _index;
         private Coroutine _typing;
         private bool _typingNow;
         private GameObject _noiseRoot;
+        private Coroutine _blackScreenRoutine;
+        private bool _canAdvance;
+        private bool _isBlackScreenLine;
+        private Color _centerTextBaseColor = Color.white;
+        private bool _centerTextBaseColorCached;
 
         public bool IsPlaying { get; private set; }
 
@@ -70,6 +81,8 @@ namespace CoolingGame.Runtime.UI
                 _noiseRoot = noise.gameObject;
             }
 
+            CacheCenterTextColor();
+
             // 编辑模式保持可见（方便在 Scene 里调），运行时才隐藏
             if (Application.isPlaying)
             {
@@ -90,8 +103,10 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
+            StopBlackScreenRoutine();
             _script = script;
             _index = 0;
+            _canAdvance = false;
             IsPlaying = true;
             if (root != null) root.gameObject.SetActive(true);
             ShowLine(_index);
@@ -100,7 +115,7 @@ namespace CoolingGame.Runtime.UI
         /// <summary>点击 / 空格：没打完就先打完，打完了就下一句。</summary>
         public void Advance()
         {
-            if (!IsPlaying)
+            if (!IsPlaying || !_canAdvance)
             {
                 return;
             }
@@ -111,6 +126,19 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
+            // 黑屏：先让文字淡出，淡出完成后才移除黑屏并进入下一句。
+            if (_isBlackScreenLine)
+            {
+                _canAdvance = false;
+                _blackScreenRoutine = StartCoroutine(BlackScreenExitRoutine());
+                return;
+            }
+
+            AdvanceToNextLine();
+        }
+
+        private void AdvanceToNextLine()
+        {
             _index++;
             if (_script == null || _index >= _script.Lines.Count)
             {
@@ -123,6 +151,14 @@ namespace CoolingGame.Runtime.UI
 
         private void Stop()
         {
+            StopBlackScreenRoutine();
+            if (_typing != null)
+            {
+                StopCoroutine(_typing);
+                _typing = null;
+            }
+            _typingNow = false;
+            _canAdvance = false;
             IsPlaying = false;
             _script = null;
             HideAll();
@@ -134,6 +170,17 @@ namespace CoolingGame.Runtime.UI
         {
             DialogueLine line = _script.Lines[index];
 
+            StopBlackScreenRoutine();
+            if (_typing != null)
+            {
+                StopCoroutine(_typing);
+                _typing = null;
+            }
+            _typingNow = false;
+
+            _isBlackScreenLine = line.Kind == DialogueLineKind.BlackScreen;
+            _canAdvance = !_isBlackScreenLine;
+
             SetActive(scrim, false);
             SetActive(centerText, false);
             SetActive(illustration, false);
@@ -142,11 +189,14 @@ namespace CoolingGame.Runtime.UI
             switch (line.Kind)
             {
                 case DialogueLineKind.BlackScreen:
+                    // 黑屏先出现，文字从透明开始，等 blackScreenTextDelay 后再淡入。
+                    SetCenterTextAlpha(0f);
                     SetActive(scrim, true);
                     ShowChapterBackground(true);
+                    if (centerText != null) centerText.text = line.Text ?? "";
                     SetActive(centerText, true);
                     if (portraits != null) portraits.HideAll();
-                    if (centerText != null) centerText.text = line.Text ?? "";
+                    _blackScreenRoutine = StartCoroutine(BlackScreenIntroRoutine());
                     break;
 
                 case DialogueLineKind.Image:
@@ -179,6 +229,105 @@ namespace CoolingGame.Runtime.UI
                     StartTyping(line.Text ?? "");
                     break;
             }
+        }
+
+        /// <summary>
+        /// 黑屏：等待 delay 后文字淡入；淡入完成后才允许点击继续。
+        /// </summary>
+        private IEnumerator BlackScreenIntroRoutine()
+        {
+            _canAdvance = false;
+            SetCenterTextAlpha(0f);
+
+            if (blackScreenTextDelay > 0f)
+            {
+                yield return new WaitForSeconds(blackScreenTextDelay);
+            }
+
+            yield return FadeCenterText(0f, 1f, blackScreenTextFade);
+
+            if (_script == null || !IsPlaying || !_isBlackScreenLine)
+            {
+                _blackScreenRoutine = null;
+                yield break;
+            }
+
+            SetCenterTextAlpha(1f);
+            _canAdvance = true;
+            _blackScreenRoutine = null;
+        }
+
+        /// <summary>
+        /// 黑屏点击继续：文字淡出，淡出完成后才移除黑屏并进入下一句。
+        /// </summary>
+        private IEnumerator BlackScreenExitRoutine()
+        {
+            yield return FadeCenterText(1f, 0f, blackScreenTextFade);
+
+            SetActive(centerText, false);
+            SetActive(scrim, false);
+            _blackScreenRoutine = null;
+            _isBlackScreenLine = false;
+            AdvanceToNextLine();
+        }
+
+        private IEnumerator FadeCenterText(float fromAlpha, float toAlpha, float duration)
+        {
+            if (centerText == null)
+            {
+                yield break;
+            }
+
+            if (duration <= 0f)
+            {
+                SetCenterTextAlpha(toAlpha);
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                SetCenterTextAlpha(Mathf.Lerp(fromAlpha, toAlpha, Mathf.Clamp01(elapsed / duration)));
+                yield return null;
+            }
+
+            SetCenterTextAlpha(toAlpha);
+        }
+
+        private void SetCenterTextAlpha(float alpha)
+        {
+            if (centerText == null)
+            {
+                return;
+            }
+
+            CacheCenterTextColor();
+            Color color = _centerTextBaseColor;
+            color.a = Mathf.Clamp01(alpha);
+            centerText.color = color;
+        }
+
+        private void CacheCenterTextColor()
+        {
+            if (_centerTextBaseColorCached || centerText == null)
+            {
+                return;
+            }
+
+            _centerTextBaseColor = centerText.color;
+            _centerTextBaseColorCached = true;
+        }
+
+        private void StopBlackScreenRoutine()
+        {
+            if (_blackScreenRoutine == null)
+            {
+                return;
+            }
+
+            StopCoroutine(_blackScreenRoutine);
+            _blackScreenRoutine = null;
         }
 
         /// <summary>

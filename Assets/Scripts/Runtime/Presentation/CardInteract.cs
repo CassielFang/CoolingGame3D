@@ -225,13 +225,7 @@ public class CardInteract : MonoBehaviour
             _pressing = false;
         }
 
-        if (!_dragging && !_flipping && mouse.rightButton.wasPressedThisFrame)
-        {
-            if (RayHitsMe(screenPos))
-            {
-                StartCoroutine(FlipRoutine());
-            }
-        }
+        // 右键翻面已禁用：不再由右键触发卡牌翻转。
     }
 
     /// <summary>

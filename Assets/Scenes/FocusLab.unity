@@ -169,6 +169,13 @@ MonoBehaviour:
   flipDuration: 0.22
   cardScale: 1.5
   selectedScale: 1.08
+  stampStartLift: 0.004
+  stampStartScale: 1.05
+  stampPressScale: 0.94
+  stampBounceScale: 1.02
+  stampDropDuration: 0.3
+  stampBounceDuration: 0.2
+  stampSettleDuration: 0.2
   tutorGlow:
     Width: 0.018
     Intensity: 1.8
@@ -267,6 +274,70 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   tutorGlowProfile: {fileID: 0}
+  propIntroEnabled: 1
+  propIntroDelay: 0.15
+  propIntroDuration: 0.55
+  propIntroDistance: 1.4
+  propIntroAngle: 0
+  propIntroCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  propIntroNotebookStart:
+    useOverride: 0
+    position: {x: 0, y: 0, z: 0}
+  propIntroNewspaperStart:
+    useOverride: 0
+    position: {x: 0, y: 0, z: 0}
+  propIntroShowPath: 0
+  dealPileViewport: {x: 0, y: 1}
+  showDealPileHint: 0
+  dealFlyDuration: 0.32
+  dealInterval: 0.08
+  dealMotionCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   buttonWidth: 150
   buttonHeight: 150
   buttonMargin: 30
@@ -1644,7 +1715,7 @@ MonoBehaviour:
   _maxWidth: 0
   _followDelay: 0.06
   _followSmoothTime: 0.12
-  _hoverDelay: 0.5
+  _hoverDelay: 0.15
   _fadeInDuration: 0.6
   _fadeOutDuration: 0.35
   _fadeRiseDistance: 8
@@ -1712,6 +1783,7 @@ MonoBehaviour:
   playAreaSize: {x: 2, y: 1.6}
   showAreaFrame: 0
   deckPosition: {x: 1.22, y: -0.78}
+  dealSpawnViewport: {x: 0, y: 1}
   dealStart: {x: 0, y: 0}
   dealCell: {x: 0.34, y: 0.38}
   dealPerRow: 3
@@ -1724,6 +1796,18 @@ MonoBehaviour:
   liftClearance: 0.012
   flipDuration: 0.22
   tutorCardCount: 3
+--- !u!114 &1625613617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625613614}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1418dadd6d322064d9268d3b127d012c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.GameControls
 --- !u!114 &1625613619
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1740,18 +1824,6 @@ MonoBehaviour:
   table: {fileID: 1625613616}
   startOffsetCells: 1
   fallbackDirection: {x: -1, y: 1}
---- !u!114 &1625613617
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1625613614}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1418dadd6d322064d9268d3b127d012c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.UI.GameControls
 --- !u!1 &1717340909
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,5 +1,21 @@
 [
   {
+    "Id": "VN00",
+    "Title": "开场",
+    "Lines": [
+      {
+        "Kind": "BlackScreen",
+        "LeftArtKey": "",
+        "RightArtKey": "",
+        "LeftDimmed": false,
+        "RightDimmed": false,
+        "Speaker": "",
+        "Text": "时间 1894年9月 英国 斯威克东区警长办公室",
+        "ImageArtKey": ""
+      }
+    ]
+  },
+  {
     "Id": "VN01",
     "Title": "第一阶段结束",
     "Lines": [
@@ -361,6 +377,22 @@
         "RightDimmed": false,
         "Speaker": "雪莉",
         "Text": "既然您接受了我的推理，我们现在可以平等的合作了吗？莫里森警长？",
+        "ImageArtKey": ""
+      }
+    ]
+  },
+  {
+    "Id": "VN27",
+    "Title": "第二阶段开场",
+    "Lines": [
+      {
+        "Kind": "BlackScreen",
+        "LeftArtKey": "",
+        "RightArtKey": "",
+        "LeftDimmed": false,
+        "RightDimmed": false,
+        "Speaker": "",
+        "Text": "三天后",
         "ImageArtKey": ""
       }
     ]

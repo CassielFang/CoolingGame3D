@@ -32,6 +32,12 @@ namespace CoolingGame.Core
 
         private readonly HashSet<string> _shownNewspaperIds = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// 当前流程节点进入之后成功执行过的配方 ID（RecipePerformed 门控用）。
+        /// 每次进入新节点清空：阶段 2 提前做掉的 R030 不能把 ST4 直接带过去。
+        /// </summary>
+        private readonly HashSet<string> _performedRecipeIds = new HashSet<string>(StringComparer.Ordinal);
+
         private string _currentNodeId;
         private string _currentSceneId;
         private CaseStage _caseStage = CaseStage.None;
@@ -100,7 +106,16 @@ namespace CoolingGame.Core
 
         public event Action GameStarted;
         public event Action<CardState> CardArrived;
+
+        /// <summary>桌面清空（ClearCards 节点）：表现层应销毁全部卡的视图。</summary>
         public event Action CardsCleared;
+
+        /// <summary>
+        /// 只移除了部分卡（RemoveNonPersonCards 节点）：参数是被移除卡的 ID（按原桌面顺序）。
+        /// 表现层不能清空全部，只销毁这些卡的视图。
+        /// </summary>
+        public event Action<IReadOnlyList<string>> CardsRemoved;
+
         public event Action<CardState> CardRevealed;
         public event Action<string> CardInspected;
         public event Action<ClueEntry> ClueRecorded;
@@ -399,8 +414,10 @@ namespace CoolingGame.Core
         {
             contextCardIds ??= Array.Empty<string>();
 
-            // 1. 结案后禁止再行动（但还能改答案）
-            if (IsCaseFilled)
+            // 1. 终局后禁止再行动。
+            //    不能按 IsCaseFilled 拦：Q05 填满后要先进 ST4（移除旧非人物卡、揭示新卡、等待调查 I13），
+            //    真正结案是 ST5 把 IsEnded 置真；按 IsCaseFilled 拦会让 ST4 的 R030 永远做不了。
+            if (IsEnded)
             {
                 return Fail(ActionFailure.CaseClosed, "案件已经有了结论，无法再行动。");
             }
@@ -458,6 +475,11 @@ namespace CoolingGame.Core
             };
 
             best.HasBeenUsed = true;
+
+            // 记下「当前节点进入之后成功执行过的配方」，供 RecipePerformed 门控判断。
+            // 空产出 / 耗尽主卡的配方同样算成功（R030 空产出、R025 耗尽 I00 都要记录）；
+            // 失败路径在上面的校验里都已提前 return，不会误记。
+            _performedRecipeIds.Add(best.Id);
 
             if (best.ShowDialogueIds != null)
             {
@@ -776,14 +798,22 @@ namespace CoolingGame.Core
 
             if (_cards.TryGetValue(cardId, out CardState existing))
             {
-                // 幂等：已经拥有就不再发一次（ST1 和 case.json 都发 I00）
-                if (existing.Zone == CardZone.Consumed)
+                // 幂等：已经拥有且还在场就不再发一次（ST1 和 case.json 都发 I00）。
+                if (existing.Zone != CardZone.Consumed)
                 {
-                    existing.Zone = zone;
-                    existing.IsFaceUp = isFaceUp;
+                    return null;
                 }
 
-                return null;
+                // 已经收起 / 消耗的旧卡被重新发放（例如 P02 在 ST3 切回警局时被收起，
+                // ST4 又要求它重新出现）：视为在当前场景重新放回桌面，清掉收起标记；
+                // 返回状态让调用方照常触发 CardArrived，表现层复用已有视图重新显形。
+                // 本节点新发的 I12/I13 在 RemoveNonPersonCards 之后才 AddCard，不会走到这里。
+                existing.Zone = zone;
+                existing.IsFaceUp = isFaceUp;
+                existing.IsNew = !isFaceUp;
+                existing.IsParked = false;
+                existing.AcquiredSceneId = _currentSceneId;
+                return existing;
             }
 
             CardData definition = _bundle.FindCard(cardId);
@@ -966,6 +996,37 @@ namespace CoolingGame.Core
             _cards.Clear();
             _orderedCards.Clear();
             CardsCleared?.Invoke();
+        }
+
+        /// <summary>
+        /// 移除当前会话里所有非人物卡（地点 / 物品，含已收起的旧卡与占位卡）。
+        /// 人物卡与 _orderedCards 的相对顺序保持不变；被移除卡的 ID 通过 CardsRemoved 通知表现层。
+        /// </summary>
+        private void RemoveNonPersonCards()
+        {
+            var removedIds = new List<string>();
+            for (int i = _orderedCards.Count - 1; i >= 0; i--)
+            {
+                CardState card = _orderedCards[i];
+                if (card == null || card.Definition == null || card.Definition.Category == CardCategory.Person)
+                {
+                    continue;
+                }
+
+                _orderedCards.RemoveAt(i);
+                _cards.Remove(card.Id);
+                card.Zone = CardZone.Consumed;
+                card.IsParked = false;
+                removedIds.Add(card.Id);
+            }
+
+            if (removedIds.Count == 0)
+            {
+                return;
+            }
+
+            removedIds.Reverse(); // 按原桌面顺序通知
+            CardsRemoved?.Invoke(removedIds);
         }
 
         private void AddWarning(string message)

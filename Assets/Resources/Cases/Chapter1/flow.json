@@ -9,10 +9,12 @@
       "EnterGates": [],
       "SwitchToSceneId": "S00",
       "ClearCards": false,
+      "RemoveNonPersonCards": false,
       "GrantCardIds": [
         "I00"
       ],
       "AddQuestionPageIds": [],
+      "AddQuestionPagesToFront": false,
       "RemoveQuestionPageIds": [],
       "SetFlags": [],
       "EnterDialogueId": null,
@@ -34,6 +36,7 @@
       "EnterGates": [],
       "SwitchToSceneId": "S04",
       "ClearCards": true,
+      "RemoveNonPersonCards": false,
       "GrantCardIds": [
         "MP01",
         "MP02",
@@ -43,9 +46,12 @@
       "AddQuestionPageIds": [
         "Q04"
       ],
-      "RemoveQuestionPageIds": [],
+      "AddQuestionPagesToFront": true,
+      "RemoveQuestionPageIds": [
+        "Q03"
+      ],
       "SetFlags": [],
-      "EnterDialogueId": null,
+      "EnterDialogueId": "VN27",
       "EnterNewspaperId": null,
       "CompletedGate": {
         "Kind": "QuestionPageCompleted",
@@ -64,14 +70,17 @@
       "EnterGates": [],
       "SwitchToSceneId": "S00",
       "ClearCards": false,
+      "RemoveNonPersonCards": false,
       "GrantCardIds": [
-        "I00ST3",
-        "P08"
+        "I00ST3"
       ],
       "AddQuestionPageIds": [
         "Q05"
       ],
+      "AddQuestionPagesToFront": false,
       "RemoveQuestionPageIds": [
+        "Q01",
+        "Q02",
         "Q04"
       ],
       "SetFlags": [],
@@ -88,14 +97,46 @@
     },
     {
       "Id": "ST4",
+      "Kind": "Stage",
+      "CaseStage": "Stage2",
+      "DisplayName": "Q05 后揭示",
+      "EnterGates": [],
+      "SwitchToSceneId": "S00",
+      "ClearCards": false,
+      "RemoveNonPersonCards": true,
+      "GrantCardIds": [
+        "P08",
+        "I12",
+        "I13",
+        "P02"
+      ],
+      "AddQuestionPageIds": [],
+      "AddQuestionPagesToFront": false,
+      "RemoveQuestionPageIds": [],
+      "SetFlags": [],
+      "EnterDialogueId": null,
+      "EnterNewspaperId": null,
+      "CompletedGate": {
+        "Kind": "RecipePerformed",
+        "TargetId": "R030",
+        "Count": 1
+      },
+      "CompletedDialogueId": null,
+      "CompletedNewspaperId": null,
+      "NextNodeId": "ST5"
+    },
+    {
+      "Id": "ST5",
       "Kind": "Ending",
       "CaseStage": "None",
       "DisplayName": "结案",
       "EnterGates": [],
       "SwitchToSceneId": null,
-      "ClearCards": false,
+      "ClearCards": true,
+      "RemoveNonPersonCards": false,
       "GrantCardIds": [],
       "AddQuestionPageIds": [],
+      "AddQuestionPagesToFront": false,
       "RemoveQuestionPageIds": [],
       "SetFlags": [],
       "EnterDialogueId": "VN26",

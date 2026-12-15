@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using CoolingGame.Core;
 using CoolingGame.Runtime.Data;
 using NUnit.Framework;
@@ -164,6 +165,146 @@ namespace CoolingGame.Tests
                         page.Id + "/" + slot.Id + " 没有任何可接受的输入");
                 }
             }
+        }
+
+        [Test]
+        public void Chapter1_NewFlowFieldsAndGatesParse()
+        {
+            CaseBundle bundle = LoadChapter1();
+
+            FlowNodeData st2 = bundle.FindFlowNode("ST2");
+            FlowNodeData st3 = bundle.FindFlowNode("ST3");
+            FlowNodeData st4 = bundle.FindFlowNode("ST4");
+            FlowNodeData st5 = bundle.FindFlowNode("ST5");
+            Assert.IsNotNull(st2, "ST2 不存在");
+            Assert.IsNotNull(st3, "ST3 不存在");
+            Assert.IsNotNull(st4, "ST4 不存在");
+            Assert.IsNotNull(st5, "ST5 不存在");
+
+            // ST2：清桌 + 发 4 张 + Q04 插到最前 + 移除 Q03 + 进门 VN27 + 完成 VN02/N03
+            Assert.IsTrue(st2.ClearCards, "ST2 要清桌");
+            CollectionAssert.AreEqual(new[] { "MP01", "MP02", "I10", "S04" }, st2.GrantCardIds);
+            Assert.IsTrue(st2.AddQuestionPagesToFront, "ST2 的 Q04 必须插到问题本最前");
+            CollectionAssert.AreEqual(new[] { "Q04" }, st2.AddQuestionPageIds);
+            CollectionAssert.AreEqual(new[] { "Q03" }, st2.RemoveQuestionPageIds);
+            Assert.AreEqual("VN27", st2.EnterDialogueId);
+            Assert.AreEqual(GateKind.QuestionPageCompleted, st2.CompletedGate.Kind);
+            Assert.AreEqual("Q04", st2.CompletedGate.TargetId);
+            Assert.AreEqual("VN02", st2.CompletedDialogueId);
+            Assert.AreEqual("N03", st2.CompletedNewspaperId);
+            Assert.AreEqual("ST3", st2.NextNodeId);
+
+            // ST3：切回 S00、不清桌、发 I00ST3、Q05 追加到末尾、移除 Q01/Q02/Q04
+            Assert.AreEqual("S00", st3.SwitchToSceneId);
+            Assert.IsFalse(st3.ClearCards, "ST3 不清桌（人物卡与跨场景卡要保留）");
+            Assert.IsFalse(st3.AddQuestionPagesToFront, "ST3 的 Q05 追加在末尾");
+            CollectionAssert.AreEqual(new[] { "I00ST3" }, st3.GrantCardIds);
+            CollectionAssert.AreEqual(new[] { "Q05" }, st3.AddQuestionPageIds);
+            CollectionAssert.AreEqual(new[] { "Q01", "Q02", "Q04" }, st3.RemoveQuestionPageIds);
+            Assert.AreEqual(GateKind.QuestionPageCompleted, st3.CompletedGate.Kind);
+            Assert.AreEqual("Q05", st3.CompletedGate.TargetId);
+            Assert.IsNull(st3.CompletedDialogueId);
+            Assert.IsNull(st3.CompletedNewspaperId);
+            Assert.AreEqual("ST4", st3.NextNodeId);
+
+            // ST4：先移除旧非人物卡、再发 P08/I12/I13/P02；门控 RecipePerformed R030
+            Assert.IsTrue(st4.RemoveNonPersonCards, "ST4 必须先移除旧的非人物卡");
+            Assert.IsFalse(st4.ClearCards, "ST4 不能用 ClearCards（会连人物卡一起清掉）");
+            CollectionAssert.AreEqual(new[] { "P08", "I12", "I13", "P02" }, st4.GrantCardIds);
+            Assert.IsNotNull(st4.CompletedGate);
+            Assert.AreEqual(GateKind.RecipePerformed, st4.CompletedGate.Kind);
+            Assert.AreEqual("R030", st4.CompletedGate.TargetId);
+            Assert.IsNull(st4.CompletedDialogueId);
+            Assert.IsNull(st4.CompletedNewspaperId);
+            Assert.AreEqual("ST5", st4.NextNodeId);
+
+            // ST5：Ending、清桌、VN26
+            Assert.AreEqual(FlowNodeKind.Ending, st5.Kind);
+            Assert.AreEqual(CaseStage.None, st5.CaseStage);
+            Assert.IsTrue(st5.ClearCards);
+            Assert.AreEqual("VN26", st5.EnterDialogueId);
+            Assert.IsNull(st5.CompletedGate);
+            Assert.IsNull(st5.NextNodeId);
+
+            // 新卡 / 配方契约
+            CardData i12 = bundle.FindCard("I12");
+            CardData i13 = bundle.FindCard("I13");
+            Assert.IsNotNull(i12, "I12 画师的短刀 应已导入");
+            Assert.AreEqual(CardCategory.Item, i12.Category);
+            Assert.IsFalse(i12.CrossScene);
+            Assert.IsNotNull(i13, "I13 染血的衣服 应已导入");
+            Assert.AreEqual(CardCategory.Item, i13.Category);
+            Assert.IsFalse(i13.CrossScene);
+
+            Assert.IsNotNull(bundle.FindRecipe("R020"));
+            CollectionAssert.Contains(bundle.FindRecipe("R020").OutputCardIds, "I12");
+            CollectionAssert.Contains(bundle.FindRecipe("R028").OutputCardIds, "I13");
+            CollectionAssert.Contains(bundle.FindRecipe("R029").OutputCardIds, "I13");
+            CollectionAssert.Contains(bundle.FindRecipe("R002").ShowDialogueIds, "VN04");
+            CollectionAssert.Contains(bundle.FindRecipe("R003").ShowDialogueIds, "VN05");
+
+            RecipeData r030 = bundle.FindRecipe("R030");
+            Assert.IsNotNull(r030, "R030 不存在");
+            Assert.AreEqual(ActionKind.Investigate, r030.Action);
+            Assert.AreEqual("I13", r030.PrimaryCardId, "R030 应调查 I13");
+            Assert.AreEqual(CaseStage.Stage2, r030.RequiredCaseStage, "R030 属于阶段 2（ST2/ST3/ST4 都是 Stage2）");
+            Assert.IsTrue(string.IsNullOrEmpty(r030.RequiredDetectiveId), "R030 不要求办案人（阶段 2 提前与 ST4 都可执行）");
+            Assert.AreEqual(0, r030.RequiredContextCardIds.Count, "R030 不要求上下文卡");
+            Assert.AreEqual(0, r030.ConsumedCardIds.Count, "R030 不消耗 I13，必须可重复执行");
+            Assert.AreEqual(0, r030.OutputCardIds.Count, "R030 为空产出，也要记录为已执行");
+            Assert.AreEqual(0, r030.OutputClueIds.Count);
+            Assert.AreEqual(0, r030.ShowDialogueIds.Count);
+            Assert.IsNull(r030.OutputNewspaperId);
+        }
+
+        [Test]
+        public void Chapter1_ValidateHasNoGateTargetErrors()
+        {
+            CaseBundle bundle = LoadChapter1();
+            List<ContentIssue> issues = bundle.Validate();
+            List<ContentIssue> gateErrors = issues.FindAll(i => i.Code == "gate-target");
+
+            Assert.IsEmpty(
+                gateErrors,
+                "门控目标应全部可解析：\n" + string.Join("\n", gateErrors.ConvertAll(e => e.ToString())));
+        }
+
+        [Test]
+        public void OldFlowJson_WithoutNewFields_StillLoads()
+        {
+            // 契约向后兼容：旧 flow.json 没有 RemoveNonPersonCards / AddQuestionPagesToFront 时，
+            // 应取默认值 false，而不是报未知/缺失字段。
+            string dir = Chapter1Directory;
+            string legacyFlow = File.ReadAllText(Path.Combine(dir, "flow.json"));
+            legacyFlow = Regex.Replace(
+                legacyFlow,
+                "^\\s*\"(RemoveNonPersonCards|AddQuestionPagesToFront)\"\\s*:\\s*(true|false),?\\s*\\r?\\n",
+                string.Empty,
+                RegexOptions.Multiline);
+            StringAssert.DoesNotContain("RemoveNonPersonCards", legacyFlow);
+            StringAssert.DoesNotContain("AddQuestionPagesToFront", legacyFlow);
+
+            CaseBundle bundle = CaseJsonLoader.LoadFromText(
+                File.ReadAllText(Path.Combine(dir, "case.json")),
+                File.ReadAllText(Path.Combine(dir, "cards.json")),
+                File.ReadAllText(Path.Combine(dir, "clues.json")),
+                File.ReadAllText(Path.Combine(dir, "scenes.json")),
+                File.ReadAllText(Path.Combine(dir, "detectives.json")),
+                File.ReadAllText(Path.Combine(dir, "dialogues.json")),
+                File.ReadAllText(Path.Combine(dir, "newspapers.json")),
+                File.ReadAllText(Path.Combine(dir, "recipes.json")),
+                File.ReadAllText(Path.Combine(dir, "questionPages.json")),
+                legacyFlow);
+
+            Assert.IsFalse(bundle.FindFlowNode("ST4").RemoveNonPersonCards, "旧 JSON 缺 RemoveNonPersonCards 应默认 false");
+            Assert.IsFalse(bundle.FindFlowNode("ST2").AddQuestionPagesToFront, "旧 JSON 缺 AddQuestionPagesToFront 应默认 false");
+            Assert.IsTrue(bundle.FindFlowNode("ST2").ClearCards, "其余字段应照常解析");
+            Assert.IsFalse(bundle.HasErrors(bundle.Validate()), "旧 JSON 仍应通过契约校验");
+
+            var session = new CaseSession(bundle);
+            Assert.IsTrue(session.Start());
+            Assert.AreEqual("ST1", session.CurrentNodeId);
+            Assert.AreEqual("I00", session.Cards[0].Id);
         }
 
         [Test]

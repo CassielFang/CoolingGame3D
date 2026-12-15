@@ -1,0 +1,351 @@
+根目录: D:\Project\ProfessionalGameProject\MiChengShuangTan3D
+数据目录: D:\Project\ProfessionalGameProject\MiChengShuangTan3D\Assets\Resources\Cases\Chapter1
+
+=== 1. 静态数据与流程契约 ===
+[PASS] CaseBundle.Validate 无错误
+数据量: cards=29 clues=34 recipes=30 pages=5 dialogues=27 newspapers=3 flows=5
+[PASS] I12 存在
+[PASS] I12 类别为 Item
+[PASS] P03 仍被排除
+[PASS] I11.CrossScene=true
+[PASS] R020 输出 I12
+[PASS] R001 不再播放 VN04/VN05
+[PASS] R002 播放 VN04
+[PASS] R003 播放 VN05
+[PASS] OpeningDialogueId 指向存在的对话: VN00
+[PASS] 开场黑屏文本为设定内容 (1894年9月)
+[PASS] 流程节点 ST1..ST5 均存在
+ST2: ST2 kind=Stage stage=Stage2 scene=S04 clear=True grant=[MP01,MP02,I10,S04] add=[Q04] remove=[Q03] removeNonPerson=False addToFront=True enterDlg=VN27 completedGate=QuestionPageCompleted:Q04 completedDlg=VN02 completedNews=N03 next=ST3
+[PASS] ST2 有 EnterDialogueId
+[PASS] ST2 EnterDialogue 为“三天后”黑屏
+[PASS] ST2 移除 Q03
+[PASS] ST2 添加 Q04
+[PASS] ST2 AddQuestionPagesToFront=true
+[PASS] ST2 发放 MP01/MP02/I10/S04
+[PASS] ST2 完成门为 Q04
+[PASS] ST1 完成播放 VN01 并进入 ST2
+[PASS] ST2 完成播放 VN02
+[PASS] ST2 完成触发 N03
+[PASS] ST2 Next=ST3
+ST3: ST3 kind=Stage stage=Stage2 scene=S00 clear=False grant=[I00ST3] add=[Q05] remove=[Q01,Q02,Q04] removeNonPerson=False addToFront=False enterDlg=<null> completedGate=QuestionPageCompleted:Q05 completedDlg=<null> completedNews=<null> next=ST4
+[PASS] ST3 移除 Q01/Q02/Q04
+[PASS] ST3 添加 Q05
+[PASS] ST3 发放 I00ST3
+[PASS] ST3 不再发放 P08
+[PASS] ST3 完成门为 Q05
+[PASS] ST3 完成无对话
+[PASS] ST3 完成无报纸
+[PASS] ST3 Next=ST4
+ST4: ST4 kind=Stage stage=Stage2 scene=S00 clear=False grant=[P08,I12,I13,P02] add=[] remove=[] removeNonPerson=True addToFront=False enterDlg=<null> completedGate=RecipePerformed:R030 completedDlg=<null> completedNews=<null> next=ST5
+[PASS] ST4 为 Stage 且 RemoveNonPersonCards=true
+[PASS] ST4 发放 P08/I12/I13/P02
+[PASS] ST4 完成门为 RecipePerformed:R030
+[PASS] ST4 Next=ST5
+[PASS] ST4 进入无对话
+ST5: ST5 kind=Ending stage=None scene=<null> clear=True grant=[] add=[] remove=[] removeNonPerson=False addToFront=False enterDlg=VN26 completedGate=<null> completedDlg=<null> completedNews=<null> next=<null>
+[PASS] ST5 为 Ending
+[PASS] ST5 ClearCards=true
+[PASS] ST5 进入播放 VN26
+[PASS] ST5 无 Next
+[PASS] VN26 存在
+
+=== 3. 场景B：正常流程（不在阶段2提前调查 I13） ===
+    [event] STAGE=Stage1
+    [event] FLOW -> ST1 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] usable=[I00]
+    [event] DIALOGUE VN00
+[PASS] Start 后节点 ST1
+[PASS] Start 请求开场黑屏对话
+开场事件: STAGE=Stage1 | FLOW:ST1 | DIALOGUE:VN00
+初始卡: I00
+    [event] NEWS N01
+  OK R001 I00 Investigate => cards=[I01,I02] clues=[] scene=- news=N01 dlg=[] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=1 clues=0 ended=False pages=[] usable=[]
+[PASS] R001 不触发 VN04/VN05
+  OK R002 I01 Investigate => cards=[I03,I04,I05] clues=[] scene=- news=- dlg=[VN04] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=2 clues=0 ended=False pages=[] usable=[I02]
+    [event] DIALOGUE(recipe) VN04
+[PASS] 调查 I01 触发 VN04
+  OK R003 I02 Investigate => cards=[I06,I07,I08] clues=[] scene=- news=- dlg=[VN05] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=3 clues=0 ended=False pages=[] usable=[I03,I04,I05]
+    [event] DIALOGUE(recipe) VN05
+[PASS] 调查 I02 触发 VN05
+    [event] PAGE+ Q01
+  OK R004 I03 Investigate => cards=[] clues=[C01,C02,C03] scene=- news=- dlg=[VN06] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=4 clues=3 ended=False pages=[Q01] usable=[I03,I04,I05,I06,I07,I08]
+    [event] DIALOGUE(recipe) VN06
+  OK R005 I04 Investigate => cards=[S02] clues=[C04,C05,C06] scene=- news=- dlg=[VN07] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=5 clues=6 ended=False pages=[Q01] usable=[I03,I04,I05,I06,I07,I08]
+    [event] DIALOGUE(recipe) VN07
+  OK R006 I05 Investigate => cards=[] clues=[C07,C08] scene=- news=- dlg=[VN08] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=6 clues=8 ended=False pages=[Q01] usable=[I03,I04,I05,I06,I07,I08,S02]
+    [event] DIALOGUE(recipe) VN08
+    [event] PAGE+ Q02
+  OK R007 I06 Investigate => cards=[I09] clues=[C09,C10,C11] scene=- news=- dlg=[VN09] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=7 clues=11 ended=False pages=[Q01,Q02] usable=[I03,I04,I05,I06,I07,I08,S02]
+    [event] DIALOGUE(recipe) VN09
+  OK R008 I07 Investigate => cards=[S03] clues=[C12,C13,C14] scene=- news=- dlg=[VN10] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=8 clues=14 ended=False pages=[Q01,Q02] usable=[I03,I04,I05,I06,I07,I08,S02,I09]
+    [event] DIALOGUE(recipe) VN10
+  OK R009 I08 Investigate => cards=[] clues=[C15,C16] scene=- news=- dlg=[VN11] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=9 clues=16 ended=False pages=[Q01,Q02] usable=[I03,I04,I05,I06,I07,I08,S02,I09,S03]
+    [event] DIALOGUE(recipe) VN11
+    [event] PAGE+ Q03
+  OK R012 I09 Investigate => cards=[] clues=[C17] scene=- news=- dlg=[VN14] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=10 clues=17 ended=False pages=[Q01,Q02,Q03] usable=[I03,I04,I05,I06,I07,I08,S02,I09,S03]
+    [event] DIALOGUE(recipe) VN14
+  OK R010 S02 Go => cards=[P06,S00] clues=[] scene=S02 news=- dlg=[VN12] ; node=ST1 stage=Stage1 scene=S02 det=MP01 time=11 clues=17 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03]
+    [event] DIALOGUE(recipe) VN12
+  OK R011 P06 Talk => cards=[] clues=[C18,C19] scene=- news=- dlg=[VN13] ; node=ST1 stage=Stage1 scene=S02 det=MP01 time=12 clues=19 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,P06,S00]
+    [event] DIALOGUE(recipe) VN13
+    [event] NEWS N02
+  OK R013 S00 Go => cards=[] clues=[] scene=S00 news=N02 dlg=[] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=13 clues=19 ended=False pages=[Q01,Q02,Q03] usable=[I03,I04,I05,I06,I07,I08,S02,I09,S03,S00]
+  OK R014 S03 Go => cards=[P07] clues=[] scene=S03 news=- dlg=[VN15] ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=14 clues=19 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00]
+    [event] DIALOGUE(recipe) VN15
+  OK R015 P07 Talk => cards=[] clues=[C20,C21,C22] scene=- news=- dlg=[VN16] ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00,P07]
+    [event] DIALOGUE(recipe) VN16
+填 Q03 前页面: Q01(empty),Q02(empty),Q03(empty)
+  ANSWER Q03.motive <- C05 => True ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00,P07]
+  ANSWER Q03.motive_money <- C04 => True ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00,P07]
+    [event] DIALOGUE VN01
+    [event] STAGE=Stage2
+    [event] PAGE- Q03
+    [event] PAGE+ Q04
+    [event] DIALOGUE VN27
+    [event] FLOW -> ST2 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04]
+  ANSWER Q03.appearance <- C17 => True ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04]
+[PASS] Q03 完成进入 ST2
+[PASS] ST2 后 Q03 已移除
+[PASS] ST2 页面应为 Q04,Q01,Q02（实际 Q04,Q01,Q02）
+[PASS] ST2 Primary=Q04
+[PASS] ST2 进入前播放 VN01
+[PASS] ST2 进入播放三天后黑屏
+[PASS] ST2 进入时 N03 尚未触发
+[PASS] ST2 未发放 P08
+[PASS] ST2 发放 MP01/MP02/I10/S04
+[PASS] ST2 初始没有 P01/P02（需要 S04 Go）
+  DETECTIVE already MP01
+  OK R016 S04 Go => cards=[P01,P02,S00] clues=[] scene=- news=- dlg=[VN17] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=16 clues=22 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04]
+    [event] DIALOGUE(recipe) VN17
+[PASS] S04 Go(MP01) 走 R016
+[PASS] R016 发放 P01/P02/S00
+  OK R018 P01 Talk => cards=[I11] clues=[C23,C24] scene=- news=- dlg=[VN18] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=17 clues=24 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00]
+    [event] DIALOGUE(recipe) VN18
+[PASS] P01 Talk(MP01) 走 R018
+[PASS] R018 产出 I11
+  DETECTIVE -> MP02
+  OK R019 P01 Talk + [I10] => cards=[] clues=[C25] scene=- news=- dlg=[VN19] ; node=ST2 stage=Stage2 scene=S04 det=MP02 time=18 clues=25 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11]
+    [event] DIALOGUE(recipe) VN19
+[PASS] P01 Talk(MP02)+I10 走 R019
+  DETECTIVE -> MP01
+  OK R020 P02 Talk => cards=[I12] clues=[C26,C27,C28] scene=- news=- dlg=[VN20] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=19 clues=28 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11]
+    [event] DIALOGUE(recipe) VN20
+[PASS] P02 Talk(MP01) 走 R020
+[PASS] R020 产出 I12
+  DETECTIVE -> MP02
+  OK R021 P02 Talk + [I10] => cards=[] clues=[C29] scene=- news=- dlg=[VN21] ; node=ST2 stage=Stage2 scene=S04 det=MP02 time=20 clues=29 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11,I12]
+    [event] DIALOGUE(recipe) VN21
+[PASS] P02 Talk(MP02)+I10 走 R021
+    [event] NEWS N03
+    [event] DIALOGUE VN02
+    [event] PAGE- Q01
+    [event] PAGE- Q02
+    [event] PAGE- Q04
+    [event] PAGE+ Q05
+    [event] FLOW -> ST3 ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=21 clues=30 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11,I00ST3]
+  OK R022 P02 Talk + [I11] => cards=[] clues=[C30] scene=- news=- dlg=[VN22] ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=21 clues=30 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11,I00ST3]
+    [event] DIALOGUE(recipe) VN22
+[PASS] P02 Talk(MP02)+I11 走 R022
+[PASS] Q04 完成进入 ST3
+[PASS] ST3 页面仅 Q05（实际 Q05）
+[PASS] ST3 Primary=Q05
+[PASS] ST3 仍未发放 P08
+[PASS] ST3 发放 I00ST3
+[PASS] ST3 I11 跨场景仍可用
+[PASS] Q04 完成时触发 N03 一次
+[PASS] ST3 未结束
+  DETECTIVE already MP02
+  OK R027 I00ST3 Investigate + [I11] => cards=[] clues=[C34] scene=- news=- dlg=[VN25] ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=22 clues=31 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11]
+    [event] DIALOGUE(recipe) VN25
+[PASS] I00ST3+I11 走 R027
+[PASS] R027 产出 C34
+[PASS] 拿到 C34 后仍在 ST3（等待 Q05）
+  ANSWER Q05.culprit <- C23 => True ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=22 clues=31 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11]
+  ANSWER Q05.weapon <- C28 => True ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=22 clues=31 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11]
+    [event] FLOW -> ST4 ; node=ST4 stage=Stage2 scene=S00 det=MP02 time=22 clues=31 ended=False pages=[Q05*] usable=[MP01,MP02,P02,P08,I12,I13]
+  ANSWER Q05.evidence <- C34 => True ; node=ST4 stage=Stage2 scene=S00 det=MP02 time=22 clues=31 ended=False pages=[Q05*] usable=[MP01,MP02,P02,P08,I12,I13]
+[PASS] Q05 完成进入 ST4（预期揭示节点）
+[PASS] Q05 填完后 IsCaseFilled=true
+[PASS] Q05 填完后尚未 Ending
+[PASS] 进入 ST4 时尚未请求 VN26
+[PASS] ST4 不再重复触发 N03
+ST4 可用: MP01,MP02,P02,P08,I12,I13
+ST4 收起: P01
+[PASS] ST4 已移除旧非人物卡 I10
+[PASS] ST4 已移除旧非人物卡 I11
+[PASS] ST4 已移除旧非人物卡 I00ST3
+[PASS] ST4 已移除旧非人物卡 S00
+[PASS] ST4 已移除旧非人物卡 S04
+[PASS] ST4 保留人物卡 MP01/MP02
+[PASS] ST4 保留人物卡 P01
+[PASS] ST4 发放 P08 且可用
+[PASS] ST4 发放 I12 且可用
+[PASS] ST4 发放 I13 且可用
+[PASS] ST4 发放 P02 且可用
+[PASS] ST4 页面仍为 Q05
+  DETECTIVE already MP02
+    [event] STAGE=None
+    [event] DIALOGUE VN26
+    [event] FLOW -> ST5 ; node=ST5 stage=None scene=S00 det=MP02 time=23 clues=31 ended=True pages=[Q05*] usable=[]
+  OK R030 I13 Investigate => cards=[] clues=[] scene=- news=- dlg=[] ; node=ST5 stage=None scene=S00 det=MP02 time=23 clues=31 ended=True pages=[Q05*] usable=[]
+[PASS] ST4 调查 I13 走 R030
+[PASS] ST4 执行 R030 后进入 ST5
+[PASS] ST5 为 Ending（IsEnded=true）
+[PASS] 结局请求 VN26 一次
+[PASS] ST5 ClearCards 后无可用卡
+结局事件尾部: DIALOGUE:VN22 | DIALOGUE:VN25 | FLOW:ST4 | STAGE=None | DIALOGUE:VN26 | FLOW:ST5
+[PASS] Ending 后拒绝继续行动
+
+=== 2. 场景A：阶段2提前获得 I13 并调查 R030，之后再完成 Q05 ===
+    [event] STAGE=Stage1
+    [event] FLOW -> ST1 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] usable=[I00]
+    [event] DIALOGUE VN00
+[PASS] Start 后节点 ST1
+[PASS] Start 请求开场黑屏对话
+开场事件: STAGE=Stage1 | FLOW:ST1 | DIALOGUE:VN00
+初始卡: I00
+    [event] NEWS N01
+  OK R001 I00 Investigate => cards=[I01,I02] clues=[] scene=- news=N01 dlg=[] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=1 clues=0 ended=False pages=[] usable=[]
+[PASS] R001 不触发 VN04/VN05
+  OK R002 I01 Investigate => cards=[I03,I04,I05] clues=[] scene=- news=- dlg=[VN04] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=2 clues=0 ended=False pages=[] usable=[I02]
+    [event] DIALOGUE(recipe) VN04
+[PASS] 调查 I01 触发 VN04
+  OK R003 I02 Investigate => cards=[I06,I07,I08] clues=[] scene=- news=- dlg=[VN05] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=3 clues=0 ended=False pages=[] usable=[I03,I04,I05]
+    [event] DIALOGUE(recipe) VN05
+[PASS] 调查 I02 触发 VN05
+    [event] PAGE+ Q01
+  OK R004 I03 Investigate => cards=[] clues=[C01,C02,C03] scene=- news=- dlg=[VN06] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=4 clues=3 ended=False pages=[Q01] usable=[I03,I04,I05,I06,I07,I08]
+    [event] DIALOGUE(recipe) VN06
+  OK R005 I04 Investigate => cards=[S02] clues=[C04,C05,C06] scene=- news=- dlg=[VN07] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=5 clues=6 ended=False pages=[Q01] usable=[I03,I04,I05,I06,I07,I08]
+    [event] DIALOGUE(recipe) VN07
+  OK R006 I05 Investigate => cards=[] clues=[C07,C08] scene=- news=- dlg=[VN08] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=6 clues=8 ended=False pages=[Q01] usable=[I03,I04,I05,I06,I07,I08,S02]
+    [event] DIALOGUE(recipe) VN08
+    [event] PAGE+ Q02
+  OK R007 I06 Investigate => cards=[I09] clues=[C09,C10,C11] scene=- news=- dlg=[VN09] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=7 clues=11 ended=False pages=[Q01,Q02] usable=[I03,I04,I05,I06,I07,I08,S02]
+    [event] DIALOGUE(recipe) VN09
+  OK R008 I07 Investigate => cards=[S03] clues=[C12,C13,C14] scene=- news=- dlg=[VN10] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=8 clues=14 ended=False pages=[Q01,Q02] usable=[I03,I04,I05,I06,I07,I08,S02,I09]
+    [event] DIALOGUE(recipe) VN10
+  OK R009 I08 Investigate => cards=[] clues=[C15,C16] scene=- news=- dlg=[VN11] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=9 clues=16 ended=False pages=[Q01,Q02] usable=[I03,I04,I05,I06,I07,I08,S02,I09,S03]
+    [event] DIALOGUE(recipe) VN11
+    [event] PAGE+ Q03
+  OK R012 I09 Investigate => cards=[] clues=[C17] scene=- news=- dlg=[VN14] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=10 clues=17 ended=False pages=[Q01,Q02,Q03] usable=[I03,I04,I05,I06,I07,I08,S02,I09,S03]
+    [event] DIALOGUE(recipe) VN14
+  OK R010 S02 Go => cards=[P06,S00] clues=[] scene=S02 news=- dlg=[VN12] ; node=ST1 stage=Stage1 scene=S02 det=MP01 time=11 clues=17 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03]
+    [event] DIALOGUE(recipe) VN12
+  OK R011 P06 Talk => cards=[] clues=[C18,C19] scene=- news=- dlg=[VN13] ; node=ST1 stage=Stage1 scene=S02 det=MP01 time=12 clues=19 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,P06,S00]
+    [event] DIALOGUE(recipe) VN13
+    [event] NEWS N02
+  OK R013 S00 Go => cards=[] clues=[] scene=S00 news=N02 dlg=[] ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=13 clues=19 ended=False pages=[Q01,Q02,Q03] usable=[I03,I04,I05,I06,I07,I08,S02,I09,S03,S00]
+  OK R014 S03 Go => cards=[P07] clues=[] scene=S03 news=- dlg=[VN15] ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=14 clues=19 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00]
+    [event] DIALOGUE(recipe) VN15
+  OK R015 P07 Talk => cards=[] clues=[C20,C21,C22] scene=- news=- dlg=[VN16] ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00,P07]
+    [event] DIALOGUE(recipe) VN16
+填 Q03 前页面: Q01(empty),Q02(empty),Q03(empty)
+  ANSWER Q03.motive <- C05 => True ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00,P07]
+  ANSWER Q03.motive_money <- C04 => True ; node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] usable=[S02,S03,S00,P07]
+    [event] DIALOGUE VN01
+    [event] STAGE=Stage2
+    [event] PAGE- Q03
+    [event] PAGE+ Q04
+    [event] DIALOGUE VN27
+    [event] FLOW -> ST2 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04]
+  ANSWER Q03.appearance <- C17 => True ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04]
+[PASS] Q03 完成进入 ST2
+[PASS] ST2 后 Q03 已移除
+[PASS] ST2 页面应为 Q04,Q01,Q02（实际 Q04,Q01,Q02）
+[PASS] ST2 Primary=Q04
+[PASS] ST2 进入前播放 VN01
+[PASS] ST2 进入播放三天后黑屏
+[PASS] ST2 进入时 N03 尚未触发
+[PASS] ST2 未发放 P08
+[PASS] ST2 发放 MP01/MP02/I10/S04
+[PASS] ST2 初始没有 P01/P02（需要 S04 Go）
+  DETECTIVE already MP01
+  OK R016 S04 Go => cards=[P01,P02,S00] clues=[] scene=- news=- dlg=[VN17] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=16 clues=22 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04]
+    [event] DIALOGUE(recipe) VN17
+[PASS] S04 Go(MP01) 走 R016
+[PASS] R016 发放 P01/P02/S00
+  OK R018 P01 Talk => cards=[I11] clues=[C23,C24] scene=- news=- dlg=[VN18] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=17 clues=24 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00]
+    [event] DIALOGUE(recipe) VN18
+[PASS] P01 Talk(MP01) 走 R018
+[PASS] R018 产出 I11
+  OK R020 P02 Talk => cards=[I12] clues=[C26,C27,C28] scene=- news=- dlg=[VN20] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=18 clues=27 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11]
+    [event] DIALOGUE(recipe) VN20
+[PASS] P02 Talk(MP01) 走 R020
+[PASS] R020 产出 I12
+  OK R028 P02 Talk => cards=[I13] clues=[] scene=- news=- dlg=[] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=19 clues=27 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11,I12]
+[PASS] P02 Talk(MP01) 再次执行走 R028
+[PASS] 阶段2提前获得 I13
+  OK R030 I13 Investigate => cards=[] clues=[] scene=- news=- dlg=[] ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=20 clues=27 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11,I12,I13]
+[PASS] 阶段2提前调查 I13 走 R030
+[PASS] 阶段2提前 R030 后仍在 ST2、未结束
+  DETECTIVE -> MP02
+  OK R019 P01 Talk + [I10] => cards=[] clues=[C25] scene=- news=- dlg=[VN19] ; node=ST2 stage=Stage2 scene=S04 det=MP02 time=21 clues=28 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11,I12,I13]
+    [event] DIALOGUE(recipe) VN19
+[PASS] P01 Talk(MP02)+I10 走 R019
+  DETECTIVE already MP02
+  OK R021 P02 Talk + [I10] => cards=[] clues=[C29] scene=- news=- dlg=[VN21] ; node=ST2 stage=Stage2 scene=S04 det=MP02 time=22 clues=29 ended=False pages=[Q04,Q01,Q02] usable=[MP01,MP02,I10,S04,P01,P02,S00,I11,I12,I13]
+    [event] DIALOGUE(recipe) VN21
+[PASS] P02 Talk(MP02)+I10 走 R021
+    [event] NEWS N03
+    [event] DIALOGUE VN02
+    [event] PAGE- Q01
+    [event] PAGE- Q02
+    [event] PAGE- Q04
+    [event] PAGE+ Q05
+    [event] FLOW -> ST3 ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=23 clues=30 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11,I00ST3]
+  OK R022 P02 Talk + [I11] => cards=[] clues=[C30] scene=- news=- dlg=[VN22] ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=23 clues=30 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11,I00ST3]
+    [event] DIALOGUE(recipe) VN22
+[PASS] P02 Talk(MP02)+I11 走 R022
+[PASS] Q04 完成进入 ST3
+[PASS] ST3 页面仅 Q05（实际 Q05）
+[PASS] ST3 Primary=Q05
+[PASS] ST3 仍未发放 P08
+[PASS] ST3 发放 I00ST3
+[PASS] ST3 I11 跨场景仍可用
+[PASS] Q04 完成时触发 N03 一次
+[PASS] ST3 未结束
+  DETECTIVE already MP02
+  OK R027 I00ST3 Investigate + [I11] => cards=[] clues=[C34] scene=- news=- dlg=[VN25] ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=24 clues=31 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11]
+    [event] DIALOGUE(recipe) VN25
+[PASS] I00ST3+I11 走 R027
+[PASS] R027 产出 C34
+[PASS] 拿到 C34 后仍在 ST3（等待 Q05）
+  ANSWER Q05.culprit <- C23 => True ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=24 clues=31 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11]
+  ANSWER Q05.weapon <- C28 => True ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=24 clues=31 ended=False pages=[Q05] usable=[MP01,MP02,I10,S04,S00,I11]
+    [event] FLOW -> ST4 ; node=ST4 stage=Stage2 scene=S00 det=MP02 time=24 clues=31 ended=False pages=[Q05*] usable=[MP01,MP02,P02,P08,I12,I13]
+  ANSWER Q05.evidence <- C34 => True ; node=ST4 stage=Stage2 scene=S00 det=MP02 time=24 clues=31 ended=False pages=[Q05*] usable=[MP01,MP02,P02,P08,I12,I13]
+[PASS] Q05 完成进入 ST4（预期揭示节点）
+[PASS] Q05 填完后 IsCaseFilled=true
+[PASS] Q05 填完后尚未 Ending
+[PASS] 进入 ST4 时尚未请求 VN26
+[PASS] ST4 不再重复触发 N03
+[PASS] 阶段2已执行 R030 不会让 Q05 后直接跳过 ST4
+ST4 可用: MP01,MP02,P02,P08,I12,I13
+ST4 收起: P01
+[PASS] ST4 已移除旧非人物卡 I10
+[PASS] ST4 已移除旧非人物卡 I11
+[PASS] ST4 已移除旧非人物卡 I00ST3
+[PASS] ST4 已移除旧非人物卡 S00
+[PASS] ST4 已移除旧非人物卡 S04
+[PASS] ST4 保留人物卡 MP01/MP02
+[PASS] ST4 保留人物卡 P01
+[PASS] ST4 发放 P08 且可用
+[PASS] ST4 发放 I12 且可用
+[PASS] ST4 发放 I13 且可用
+[PASS] ST4 发放 P02 且可用
+[PASS] ST4 页面仍为 Q05
+  DETECTIVE already MP02
+    [event] STAGE=None
+    [event] DIALOGUE VN26
+    [event] FLOW -> ST5 ; node=ST5 stage=None scene=S00 det=MP02 time=25 clues=31 ended=True pages=[Q05*] usable=[]
+  OK R030 I13 Investigate => cards=[] clues=[] scene=- news=- dlg=[] ; node=ST5 stage=None scene=S00 det=MP02 time=25 clues=31 ended=True pages=[Q05*] usable=[]
+[PASS] ST4 调查 I13 走 R030
+[PASS] ST4 执行 R030 后进入 ST5
+[PASS] ST5 为 Ending（IsEnded=true）
+[PASS] 结局请求 VN26 一次
+[PASS] ST5 ClearCards 后无可用卡
+结局事件尾部: DIALOGUE:VN22 | DIALOGUE:VN25 | FLOW:ST4 | STAGE=None | DIALOGUE:VN26 | FLOW:ST5
+[PASS] Ending 后拒绝继续行动
+
+=== 结果 ===
+全部通过。

@@ -18,10 +18,7 @@
     "OutputSceneId": null,
     "OutputQuestionPageIds": [],
     "OutputNewspaperId": "N01",
-    "ShowDialogueIds": [
-      "VN04",
-      "VN05"
-    ],
+    "ShowDialogueIds": [],
     "ConsumedCardIds": [
       "I00"
     ],
@@ -48,7 +45,9 @@
     "OutputSceneId": null,
     "OutputQuestionPageIds": [],
     "OutputNewspaperId": null,
-    "ShowDialogueIds": [],
+    "ShowDialogueIds": [
+      "VN04"
+    ],
     "ConsumedCardIds": [
       "I01"
     ],
@@ -75,7 +74,9 @@
     "OutputSceneId": null,
     "OutputQuestionPageIds": [],
     "OutputNewspaperId": null,
-    "ShowDialogueIds": [],
+    "ShowDialogueIds": [
+      "VN05"
+    ],
     "ConsumedCardIds": [
       "I02"
     ],
@@ -539,7 +540,9 @@
       "C27",
       "C28"
     ],
-    "OutputCardIds": [],
+    "OutputCardIds": [
+      "I12"
+    ],
     "SetFlags": [],
     "OutputSceneId": null,
     "OutputQuestionPageIds": [],

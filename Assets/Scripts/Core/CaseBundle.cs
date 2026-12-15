@@ -930,6 +930,13 @@ namespace CoolingGame.Core
                         }
 
                         break;
+                    case GateKind.RecipePerformed:
+                        if (FindRecipe(gate.TargetId) == null)
+                        {
+                            issues.Add(Error("gate-target", gwhere, "目标配方不存在：" + gate.TargetId));
+                        }
+
+                        break;
                 }
             }
         }

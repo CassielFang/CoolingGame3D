@@ -159,6 +159,15 @@
     "ArtKey": "",
     "Description": "斯威克东区教堂的祭坛彩绘\n为画师塞德里克所画，尚未完成",
     "ClueId": null,
+    "CrossScene": true
+  },
+  {
+    "Id": "I12",
+    "DisplayName": "画师的短刀",
+    "Category": "Item",
+    "ArtKey": "",
+    "Description": "用于裁布、刮颜料的短刀\n属于画师塞德里克\n沾满了各种颜料，看不出是否沾过血",
+    "ClueId": null,
     "CrossScene": false
   },
   {

@@ -117,6 +117,7 @@ InitTestScene*.unity*
 __pycache__/
 *.py[cod]
 .pytest_cache/
+Tools/logic-editor/.venv/
 Tools/logic-editor/preview_*.png
 
 # 本地打包/临时压缩文件

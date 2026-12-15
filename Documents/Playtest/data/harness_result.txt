@@ -1,0 +1,226 @@
+=== 1. 载入并校验真实 Chapter1 数据 ===
+cards=28 clues=34 recipes=30 pages=5 dialogues=25 newspapers=3 flows=4
+errors=0 warnings=0
+
+=== 2. 结构/内容契约检查（对照设定集） ===
+I12 定义存在? False ; 产出 I12 的配方: 
+P03 定义存在? False ; MP01/MP02/SP01-04: MP01=True,MP02=True,SP01=False,SP02=False,SP03=False,SP04=False
+VN03 脚本存在? False ; 全部脚本: VN01,VN02,VN26,VN04,VN05,VN06,VN07,VN08,VN09,VN10,VN11,VN12,VN13,VN14,VN15,VN16,VN17,VN18,VN19,VN20,VN21,VN22,VN23,VN24,VN25
+VN02 lines=12 最后一句=[神父一时语塞，雪莉便趁这个空挡示意了一下莫里森，一起将塞德里克带走了。]
+Q04 Description=[用教堂标志放在中间\n下面写着“线索：0/7"] RequiredClueCount=8 RequiredClueIds=C23,C24,C25,C26,C27,C28,C29,C30
+Q04 有格子? False ; Q04 是否“进度页”: 0 格 + 8 线索
+I11.CrossScene=False ; I13.CrossScene=False ; I13 产出配方: R028,R029
+C34 产出配方: R027
+case.OpeningDialogueId=<null> ; ST1.EnterDialogueId=<null>
+ST1=ST1 kind=Stage stage=Stage1 scene=S00 clear=False grant=[I00] add=[] remove=[] enterDlg=<null> enterNews=<null> completedGate=QuestionPageCompleted:Q03 completedDlg=VN01 completedNews=<null> next=ST2
+ST2=ST2 kind=Stage stage=Stage2 scene=S04 clear=True grant=[MP01,MP02,I10,S04] add=[Q04] remove=[] enterDlg=<null> enterNews=<null> completedGate=QuestionPageCompleted:Q04 completedDlg=VN02 completedNews=N03 next=ST3
+ST3=ST3 kind=Stage stage=Stage2 scene=S00 clear=False grant=[I00ST3,P08] add=[Q05] remove=[Q04] enterDlg=<null> enterNews=<null> completedGate=QuestionPageCompleted:Q05 completedDlg=<null> completedNews=<null> next=ST4
+ST4=ST4 kind=Ending stage=None scene= clear=False grant=[] add=[] remove=[] enterDlg=VN26 enterNews=<null> completedGate=: completedDlg=<null> completedNews=<null> next=<null>
+Q03 是否移除: 仅 ST3 removes=[Q04] (ST2 removes=[])
+问题页定义顺序: Q01,Q02,Q03,Q04,Q05
+报纸: N01:斯威克的连环杀手 sections=9 | N02:“奥姆拉迪纳”已经进入英国 sections=9 | N03:连环杀手落网 sections=7
+R001 ShowDialogue=[VN04,VN05] ; R002=[] ; R003=[]
+R028=R028 primary=P02 action=Talk ctx=[] det=MP01 stage=Stage2 outCards=[I13] outClues=[] dlg=[] consume=[]
+R029=R029 primary=P02 action=Talk ctx=[] det=MP02 stage=Stage2 outCards=[I13] outClues=[] dlg=[] consume=[]
+R030=R030 primary=I13 action=Investigate ctx=[] det=<any> stage=Stage2 outCards=[] outClues=[] dlg=[] consume=[]
+
+=== 3. 按正常流程完整试玩（真实 C# 规则层） ===
+
+--- FULL: 开局 ---
+    [event] STAGE=Stage1
+    [event] FLOW -> ST1 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+START node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+  OK R001 I00 Investigate => cards=[I01,I02] clues=[] scene=- news=N01 dlg=[VN04,VN05] consume=[I00] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+  OK R002 I01 Investigate => cards=[I03,I04,I05] clues=[] scene=- news=- dlg=[] consume=[I01] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+  OK R003 I02 Investigate => cards=[I06,I07,I08] clues=[] scene=- news=- dlg=[] consume=[I02] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+    [event] PAGE+ Q01 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=4 clues=3 ended=False pages=[Q01] primary=Q01 cards=[I03,I04,I05,I06,I07,I08] parked=[]
+  OK R004 I03 Investigate => cards=[] clues=[C01,C02,C03] scene=- news=- dlg=[VN06] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+  OK R005 I04 Investigate => cards=[S02] clues=[C04,C05,C06] scene=- news=- dlg=[VN07] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+  OK R006 I05 Investigate => cards=[] clues=[C07,C08] scene=- news=- dlg=[VN08] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+    [event] PAGE+ Q02 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=7 clues=11 ended=False pages=[Q01,Q02] primary=Q01 cards=[I03,I04,I05,I06,I07,I08,S02] parked=[]
+  OK R007 I06 Investigate => cards=[I09] clues=[C09,C10,C11] scene=- news=- dlg=[VN09] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+  OK R008 I07 Investigate => cards=[S03] clues=[C12,C13,C14] scene=- news=- dlg=[VN10] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+  OK R009 I08 Investigate => cards=[] clues=[C15,C16] scene=- news=- dlg=[VN11] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+    [event] PAGE+ Q03 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=10 clues=17 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[I03,I04,I05,I06,I07,I08,S02,I09,S03] parked=[]
+  OK R012 I09 Investigate => cards=[] clues=[C17] scene=- news=- dlg=[VN14] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R010 S02 Go => cards=[P06,S00] clues=[] scene=S02 news=- dlg=[VN12] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R011 P06 Talk => cards=[] clues=[C18,C19] scene=- news=- dlg=[VN13] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R013 S00 Go => cards=[] clues=[] scene=S00 news=N02 dlg=[] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+  OK R014 S03 Go => cards=[P07] clues=[] scene=S03 news=- dlg=[VN15] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+  OK R015 P07 Talk => cards=[] clues=[C20,C21,C22] scene=- news=- dlg=[VN16] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+填 Q03 前页面: Q01(empty),Q02(empty),Q03(empty)
+  ANSWER Q03.motive <- C05 => True ; events=[FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02] ; 状态: node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[S02,S03,S00,P07] parked=[I03,I04,I05,I06,I07,I08,I09,P06]
+  ANSWER Q03.motive_money <- C04 => True ; events=[FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02] ; 状态: node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[S02,S03,S00,P07] parked=[I03,I04,I05,I06,I07,I08,I09,P06]
+    [event] STAGE=Stage2
+    [event] PAGE+ Q04 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04*] primary=Q01 cards=[] parked=[]
+    [event] FLOW -> ST2 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+  ANSWER Q03.appearance <- C17 => True ; events=[PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2] ; 状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+ST2 落地状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+ST2 页面（Primary 应为 Pages[0]）: Q01(empty),Q02(empty),Q03(full)(correct),Q04(empty) ; Primary=Q01
+ST2 当前页 Q04 是 Primary? False ; Q03 仍在? True ; Q01/Q02 仍在? True/True
+ST2 可用卡: MP01,MP02,I10,S04 ; 是否有 P01/P02: False/False
+
+--- FULL: ST2 继续（面板 Replay 的步骤） ---
+补做面板漏掉的一步：把 ST2 发到桌上的『东区教堂 S04』拿去『前往』，才会出现 P01/P02（R016）
+  OK R016 S04 Go => cards=[P01,P02,S00] clues=[] scene=- news=- dlg=[VN17] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  OK R018 P01 Talk => cards=[I11] clues=[C23,C24] scene=- news=- dlg=[VN18] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  DETECTIVE -> MP02 => True ; 当前=MP02
+  OK R019 P01 Talk + [I10] => cards=[] clues=[C25] scene=- news=- dlg=[VN19] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  DETECTIVE -> MP01 => True ; 当前=MP01
+  OK R020 P02 Talk => cards=[] clues=[C26,C27,C28] scene=- news=- dlg=[VN20] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+--- 检查 I13 在第二阶段能否提前出现（设计说 Q05 完成后才出现） ---
+  OK R028 P02 Talk => cards=[I13] clues=[] scene=- news=- dlg=[] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+I13 当前: I13 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S04 ; 调查 I13（R030）...
+  OK R030 I13 Investigate => cards=[] clues=[] scene=- news=- dlg=[] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+调查 I13 后状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=21 clues=28 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04,P01,P02,S00,I11,I13] parked=[]
+  DETECTIVE -> MP02 => True ; 当前=MP02
+  OK R021 P02 Talk + [I10] => cards=[] clues=[C29] scene=- news=- dlg=[VN21] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+    [event] PAGE- Q04
+    [event] PAGE+ Q05 ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=23 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,S00] parked=[P01,P02,I11,I13]
+    [event] FLOW -> ST3 ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=23 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,S00,I00ST3,P08] parked=[P01,P02,I11,I13]
+  OK R022 P02 Talk + [I11] => cards=[] clues=[C30] scene=- news=- dlg=[VN22] consume=[] ; events-so-far=[STAGE=Stage2 | PAGE+Q04 | FLOW->ST2 | NEWS N03 | DIALOGUE VN02 | PAGE-Q04 | PAGE+Q05 | FLOW->ST3]
+ST3 落地状态: node=ST3 stage=Stage2 scene=S00 det=MP02 time=23 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,S00,I00ST3,P08] parked=[P01,P02,I11,I13]
+ST3 页面: Q01(empty),Q02(empty),Q03(full)(correct),Q05(empty) ; Q04 已移除? True
+ST3 可用卡: MP01,MP02,I10,S04,S00,I00ST3,P08
+ST3 被收起卡: P01,P02,I11,I13
+I11: I11 zone=Consumed faceUp=True new=False parked=True usable=False acquiredScene=S04 ; IsUsable=False ; Zone=Consumed
+I00ST3: I00ST3 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S00 ; GetActions=Investigate avail=True reason=None slots=1 min=1
+
+--- 3c. 正常 ST3 状态下的回头路探索 ---
+  DETECTIVE -> MP01 => True ; 当前=MP01
+  OK R016 S04 Go => cards=[] clues=[] scene=S04 news=- dlg=[VN17] consume=[] ; events-so-far=[STAGE=Stage2 | PAGE+Q04 | FLOW->ST2 | NEWS N03 | DIALOGUE VN02 | PAGE-Q04 | PAGE+Q05 | FLOW->ST3]
+ST3 S04 Go(MP01) 成功? True ; P01: P01 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S04 ; P02: P02 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S04
+  OK R018 P01 Talk => cards=[] clues=[] scene=- news=- dlg=[VN18] consume=[] ; events-so-far=[STAGE=Stage2 | PAGE+Q04 | FLOW->ST2 | NEWS N03 | DIALOGUE VN02 | PAGE-Q04 | PAGE+Q05 | FLOW->ST3]
+ST3 P01 Talk(MP01) 成功? True ; I11: I11 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S04
+  FAIL I00ST3 Investigate + [I11] => UnknownCard: 这张卡现在无法使用。 | 状态: node=ST3 stage=Stage2 scene=S04 det=MP01 time=25 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,P01,P02,S00,I11,I13] parked=[I00ST3,P08]
+ST3 调查 I00ST3+I11 成功? False ; Notebook 有 C34? False ; ended=False
+复活 I11 后 I00ST3 被收起: I00ST3 zone=Consumed faceUp=True new=False parked=True usable=False acquiredScene=S00 ; P08: P08 zone=Consumed faceUp=True new=False parked=True usable=False acquiredScene=S00 ; 当前场景=S04
+  DETECTIVE -> MP01 => False ; 当前=MP01
+  FAIL S00 Go => NoMatchingRecipe: 这样似乎行不通。 | 状态: node=ST3 stage=Stage2 scene=S04 det=MP01 time=25 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,P01,P02,S00,I11,I13] parked=[I00ST3,P08]
+从 S04 尝试 S00 Go(MP01): False ; 场景=S04
+  DETECTIVE -> MP02 => True ; 当前=MP02
+  FAIL S00 Go => NoMatchingRecipe: 这样似乎行不通。 | 状态: node=ST3 stage=Stage2 scene=S04 det=MP02 time=25 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,P01,P02,S00,I11,I13] parked=[I00ST3,P08]
+从 S04 尝试 S00 Go(MP02): False ; 场景=S04
+S00 卡状态: S00 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S04 ; GetActions(S00)=
+
+--- PANEL-STAGE3: 开局 ---
+    [event] STAGE=Stage1
+    [event] FLOW -> ST1 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+START node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+  OK R001 I00 Investigate => cards=[I01,I02] clues=[] scene=- news=N01 dlg=[VN04,VN05] consume=[I00] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+  OK R002 I01 Investigate => cards=[I03,I04,I05] clues=[] scene=- news=- dlg=[] consume=[I01] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+  OK R003 I02 Investigate => cards=[I06,I07,I08] clues=[] scene=- news=- dlg=[] consume=[I02] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+    [event] PAGE+ Q01 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=4 clues=3 ended=False pages=[Q01] primary=Q01 cards=[I03,I04,I05,I06,I07,I08] parked=[]
+  OK R004 I03 Investigate => cards=[] clues=[C01,C02,C03] scene=- news=- dlg=[VN06] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+  OK R005 I04 Investigate => cards=[S02] clues=[C04,C05,C06] scene=- news=- dlg=[VN07] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+  OK R006 I05 Investigate => cards=[] clues=[C07,C08] scene=- news=- dlg=[VN08] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+    [event] PAGE+ Q02 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=7 clues=11 ended=False pages=[Q01,Q02] primary=Q01 cards=[I03,I04,I05,I06,I07,I08,S02] parked=[]
+  OK R007 I06 Investigate => cards=[I09] clues=[C09,C10,C11] scene=- news=- dlg=[VN09] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+  OK R008 I07 Investigate => cards=[S03] clues=[C12,C13,C14] scene=- news=- dlg=[VN10] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+  OK R009 I08 Investigate => cards=[] clues=[C15,C16] scene=- news=- dlg=[VN11] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+    [event] PAGE+ Q03 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=10 clues=17 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[I03,I04,I05,I06,I07,I08,S02,I09,S03] parked=[]
+  OK R012 I09 Investigate => cards=[] clues=[C17] scene=- news=- dlg=[VN14] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R010 S02 Go => cards=[P06,S00] clues=[] scene=S02 news=- dlg=[VN12] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R011 P06 Talk => cards=[] clues=[C18,C19] scene=- news=- dlg=[VN13] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R013 S00 Go => cards=[] clues=[] scene=S00 news=N02 dlg=[] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+  OK R014 S03 Go => cards=[P07] clues=[] scene=S03 news=- dlg=[VN15] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+  OK R015 P07 Talk => cards=[] clues=[C20,C21,C22] scene=- news=- dlg=[VN16] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+填 Q03 前页面: Q01(empty),Q02(empty),Q03(empty)
+  ANSWER Q03.motive <- C05 => True ; events=[FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02] ; 状态: node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[S02,S03,S00,P07] parked=[I03,I04,I05,I06,I07,I08,I09,P06]
+  ANSWER Q03.motive_money <- C04 => True ; events=[FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02] ; 状态: node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[S02,S03,S00,P07] parked=[I03,I04,I05,I06,I07,I08,I09,P06]
+    [event] STAGE=Stage2
+    [event] PAGE+ Q04 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04*] primary=Q01 cards=[] parked=[]
+    [event] FLOW -> ST2 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+  ANSWER Q03.appearance <- C17 => True ; events=[PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2] ; 状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+ST2 落地状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+ST2 页面（Primary 应为 Pages[0]）: Q01(empty),Q02(empty),Q03(full)(correct),Q04(empty) ; Primary=Q01
+ST2 当前页 Q04 是 Primary? False ; Q03 仍在? True ; Q01/Q02 仍在? True/True
+ST2 可用卡: MP01,MP02,I10,S04 ; 是否有 P01/P02: False/False
+
+--- 3b. 复现 G+M 面板 Stage3 回放（Replay 原样，不补 Go S04） ---
+  FAIL P01 Talk => UnknownCard: 这张卡现在无法使用。 | 状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+面板 Stage3 第一步 P01 Talk 成功? False ; 预期失败原因应是 P01 不在桌面（ST2 只发了 MP01/MP02/I10/S04，P01/P02 来自前往 S04 的 R016）
+面板 Stage3 回放状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+
+=== 4. 修复假设实验：仅把 I11 改为 CrossScene=true 后重走全流程 ===
+
+--- I11-CROSSSCENE: 开局 ---
+    [event] STAGE=Stage1
+    [event] FLOW -> ST1 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+START node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+  OK R001 I00 Investigate => cards=[I01,I02] clues=[] scene=- news=N01 dlg=[VN04,VN05] consume=[I00] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+  OK R002 I01 Investigate => cards=[I03,I04,I05] clues=[] scene=- news=- dlg=[] consume=[I01] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+  OK R003 I02 Investigate => cards=[I06,I07,I08] clues=[] scene=- news=- dlg=[] consume=[I02] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01]
+    [event] PAGE+ Q01 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=4 clues=3 ended=False pages=[Q01] primary=Q01 cards=[I03,I04,I05,I06,I07,I08] parked=[]
+  OK R004 I03 Investigate => cards=[] clues=[C01,C02,C03] scene=- news=- dlg=[VN06] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+  OK R005 I04 Investigate => cards=[S02] clues=[C04,C05,C06] scene=- news=- dlg=[VN07] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+  OK R006 I05 Investigate => cards=[] clues=[C07,C08] scene=- news=- dlg=[VN08] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01]
+    [event] PAGE+ Q02 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=7 clues=11 ended=False pages=[Q01,Q02] primary=Q01 cards=[I03,I04,I05,I06,I07,I08,S02] parked=[]
+  OK R007 I06 Investigate => cards=[I09] clues=[C09,C10,C11] scene=- news=- dlg=[VN09] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+  OK R008 I07 Investigate => cards=[S03] clues=[C12,C13,C14] scene=- news=- dlg=[VN10] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+  OK R009 I08 Investigate => cards=[] clues=[C15,C16] scene=- news=- dlg=[VN11] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02]
+    [event] PAGE+ Q03 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=10 clues=17 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[I03,I04,I05,I06,I07,I08,S02,I09,S03] parked=[]
+  OK R012 I09 Investigate => cards=[] clues=[C17] scene=- news=- dlg=[VN14] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R010 S02 Go => cards=[P06,S00] clues=[] scene=S02 news=- dlg=[VN12] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R011 P06 Talk => cards=[] clues=[C18,C19] scene=- news=- dlg=[VN13] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03]
+  OK R013 S00 Go => cards=[] clues=[] scene=S00 news=N02 dlg=[] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+  OK R014 S03 Go => cards=[P07] clues=[] scene=S03 news=- dlg=[VN15] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+  OK R015 P07 Talk => cards=[] clues=[C20,C21,C22] scene=- news=- dlg=[VN16] consume=[] ; events-so-far=[STAGE=Stage1 | FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02]
+填 Q03 前页面: Q01(empty),Q02(empty),Q03(empty)
+  ANSWER Q03.motive <- C05 => True ; events=[FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02] ; 状态: node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[S02,S03,S00,P07] parked=[I03,I04,I05,I06,I07,I08,I09,P06]
+  ANSWER Q03.motive_money <- C04 => True ; events=[FLOW->ST1 | NEWS N01 | PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02] ; 状态: node=ST1 stage=Stage1 scene=S03 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03] primary=Q01 cards=[S02,S03,S00,P07] parked=[I03,I04,I05,I06,I07,I08,I09,P06]
+    [event] STAGE=Stage2
+    [event] PAGE+ Q04 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04*] primary=Q01 cards=[] parked=[]
+    [event] FLOW -> ST2 ; node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+  ANSWER Q03.appearance <- C17 => True ; events=[PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2] ; 状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+ST2 落地状态: node=ST2 stage=Stage2 scene=S04 det=MP01 time=15 clues=22 ended=False pages=[Q01,Q02,Q03*,Q04] primary=Q01 cards=[MP01,MP02,I10,S04] parked=[]
+ST2 页面（Primary 应为 Pages[0]）: Q01(empty),Q02(empty),Q03(full)(correct),Q04(empty) ; Primary=Q01
+ST2 当前页 Q04 是 Primary? False ; Q03 仍在? True ; Q01/Q02 仍在? True/True
+ST2 可用卡: MP01,MP02,I10,S04 ; 是否有 P01/P02: False/False
+
+--- I11-CROSSSCENE: ST2 继续（面板 Replay 的步骤） ---
+补做面板漏掉的一步：把 ST2 发到桌上的『东区教堂 S04』拿去『前往』，才会出现 P01/P02（R016）
+  OK R016 S04 Go => cards=[P01,P02,S00] clues=[] scene=- news=- dlg=[VN17] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  OK R018 P01 Talk => cards=[I11] clues=[C23,C24] scene=- news=- dlg=[VN18] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  DETECTIVE -> MP02 => True ; 当前=MP02
+  OK R019 P01 Talk + [I10] => cards=[] clues=[C25] scene=- news=- dlg=[VN19] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  DETECTIVE -> MP01 => True ; 当前=MP01
+  OK R020 P02 Talk => cards=[] clues=[C26,C27,C28] scene=- news=- dlg=[VN20] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+  DETECTIVE -> MP02 => True ; 当前=MP02
+  OK R021 P02 Talk + [I10] => cards=[] clues=[C29] scene=- news=- dlg=[VN21] consume=[] ; events-so-far=[PAGE+Q01 | PAGE+Q02 | PAGE+Q03 | NEWS N02 | DIALOGUE VN01 | STAGE=Stage2 | PAGE+Q04 | FLOW->ST2]
+    [event] PAGE- Q04
+    [event] PAGE+ Q05 ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=21 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,S00,I11] parked=[P01,P02]
+    [event] FLOW -> ST3 ; node=ST3 stage=Stage2 scene=S00 det=MP02 time=21 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,S00,I11,I00ST3,P08] parked=[P01,P02]
+  OK R022 P02 Talk + [I11] => cards=[] clues=[C30] scene=- news=- dlg=[VN22] consume=[] ; events-so-far=[STAGE=Stage2 | PAGE+Q04 | FLOW->ST2 | NEWS N03 | DIALOGUE VN02 | PAGE-Q04 | PAGE+Q05 | FLOW->ST3]
+ST3 落地状态: node=ST3 stage=Stage2 scene=S00 det=MP02 time=21 clues=30 ended=False pages=[Q01,Q02,Q03*,Q05] primary=Q01 cards=[MP01,MP02,I10,S04,S00,I11,I00ST3,P08] parked=[P01,P02]
+ST3 页面: Q01(empty),Q02(empty),Q03(full)(correct),Q05(empty) ; Q04 已移除? True
+ST3 可用卡: MP01,MP02,I10,S04,S00,I11,I00ST3,P08
+ST3 被收起卡: P01,P02
+I11: I11 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S04 ; IsUsable=True ; Zone=Board
+I00ST3: I00ST3 zone=Board faceUp=True new=False parked=False usable=True acquiredScene=S00 ; GetActions=Investigate avail=True reason=None slots=1 min=1
+
+--- I11-CROSSSCENE: ST3 尝试拿 C34 并完成 Q05 ---
+  DETECTIVE -> MP02 => False ; 当前=MP02
+  OK R027 I00ST3 Investigate + [I11] => cards=[] clues=[C34] scene=- news=- dlg=[VN25] consume=[I00ST3] ; events-so-far=[STAGE=Stage2 | PAGE+Q04 | FLOW->ST2 | NEWS N03 | DIALOGUE VN02 | PAGE-Q04 | PAGE+Q05 | FLOW->ST3]
+拿 C34 成功? True ; Notebook 有 C34? True
+尝试填写 Q05：culprit=C23 weapon=C28 evidence=C34
+Q05.culprit <- C23 => True
+Q05.weapon  <- C28 => True
+    [event] STAGE=None
+    [event] FLOW -> ST4 ; node=ST4 stage=None scene=S00 det=MP02 time=22 clues=31 ended=True pages=[Q01,Q02,Q03*,Q05*] primary=Q01 cards=[MP01,MP02,I10,S04,S00,I11,P08] parked=[P01,P02]
+Q05.evidence<- C34 => True
+Q05 状态: Q01(empty),Q02(empty),Q03(full)(correct),Q05(full)(correct) ; IsCaseFilled=True ; IsCaseSolved=True
+SolveAutomatically() => True ; IsCaseFilled=True
+终态: node=ST4 ended=True ; 最后事件: PAGE+Q04 ; FLOW->ST2 ; NEWS N03 ; DIALOGUE VN02 ; PAGE-Q04 ; PAGE+Q05 ; FLOW->ST3 ; STAGE=None ; DIALOGUE VN26 ; FLOW->ST4
+结局（VN26）已触发，流程通关。
+
+=== 5. 额外行为检查 ===
+    [event] STAGE=Stage1
+    [event] FLOW -> ST1 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[] primary=- cards=[I00] parked=[]
+    [event] PAGE+ Q05 ; node=ST1 stage=Stage1 scene=S00 det=MP01 time=0 clues=0 ended=False pages=[Q05] primary=Q05 cards=[I00] parked=[]
+Q05 自动填充: dead=P04 auto=True ; dead2=P05 auto=True
+Q05 玩家是否拥有 P04/P05 卡: P04=False P05=False
+Q01 slots: dead=>C04 | culprit=>C23,C24,C25,C26,C27 | weapon=>C28 | evidence=>C34
+Q04 game text says 0/7? True ; design says 0/8
+
+=== 输出结束 ===

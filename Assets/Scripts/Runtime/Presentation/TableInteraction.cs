@@ -530,6 +530,7 @@ namespace CoolingGame.Runtime.Presentation
         {
             _session.CardArrived += OnCardArrived;
             _session.CardsCleared += OnCardsCleared;
+            _session.CardsRemoved += OnCardsRemoved;
             _session.DialogueRequested += OnDialogueRequested;
             _session.NewspaperTriggered += OnNewspaper;
             _session.SceneChanged += OnSceneChanged;
@@ -1566,6 +1567,83 @@ namespace CoolingGame.Runtime.Presentation
             _views.Clear();
             _dealIndex = 0;
             ClearSelection();
+        }
+
+        /// <summary>
+        /// 只移除了部分卡（RemoveNonPersonCards）：只销毁这些卡的视图，人物卡视图必须保留。
+        /// 同时清掉发牌队列 / 教学高亮 / 卡槽 / 选中状态里对它们的引用。
+        /// 不能走 OnCardsCleared：那会把人物卡视图一起销毁。
+        /// </summary>
+        private void OnCardsRemoved(IReadOnlyList<string> cardIds)
+        {
+            if (cardIds == null || cardIds.Count == 0)
+            {
+                return;
+            }
+
+            var removed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string cardId in cardIds)
+            {
+                if (!string.IsNullOrEmpty(cardId))
+                {
+                    removed.Add(cardId);
+                }
+            }
+
+            if (removed.Count == 0)
+            {
+                return;
+            }
+
+            // 1. 还没发出去的：从队列里剔掉。正在飞的那张由 DealLoop / FlyTo 的 view == null 兜底。
+            if (_dealQueue.Count > 0)
+            {
+                var keep = new List<DealRequest>(_dealQueue.Count);
+                while (_dealQueue.Count > 0)
+                {
+                    DealRequest request = _dealQueue.Dequeue();
+                    if (request.View != null && !removed.Contains(request.View.CardId))
+                    {
+                        keep.Add(request);
+                    }
+                }
+
+                foreach (DealRequest request in keep)
+                {
+                    _dealQueue.Enqueue(request);
+                }
+            }
+
+            // 2. 开场教学高亮
+            _tutorTargets.RemoveAll(view => view == null || removed.Contains(view.CardId));
+            _tutorIndex = Mathf.Min(_tutorIndex, _tutorTargets.Count - 1);
+
+            // 3. 选中的附加卡、卡槽里的卡
+            bool primaryRemoved = !string.IsNullOrEmpty(_primaryId) && removed.Contains(_primaryId);
+            _context.RemoveAll(cardId => removed.Contains(cardId));
+            foreach (string cardId in removed)
+            {
+                _slotCards.Remove(cardId);
+            }
+
+            // 4. 只销毁被移除卡的视图（人物卡不在此列）
+            foreach (string cardId in removed)
+            {
+                RemoveView(cardId);
+            }
+
+            // 5. 选择状态：主卡没了就完整清一次；否则保留选择，重算确认键 / 卡槽
+            if (primaryRemoved)
+            {
+                ClearSelection();
+            }
+            else
+            {
+                RefreshConfirmState();
+            }
+
+            // 6. 按最新会话状态刷新剩下的视图（人物卡保留、被收起的隐藏）
+            RefreshCardVisibility();
         }
 
         private void EnsureView(CardState card)
