@@ -259,6 +259,22 @@ namespace CoolingGame.Core
             return true;
         }
 
+        /// <summary>
+        /// 清空当前办案人选择。玩法层要求“先点办案人，再点主卡”，
+        /// 每次行动结束后都要重新点办案人卡，所以这里允许回到未选择状态。
+        /// </summary>
+        public void ClearDetective()
+        {
+            if (string.IsNullOrEmpty(_activeDetectiveId))
+            {
+                return;
+            }
+
+            _activeDetectiveId = null;
+            DetectiveChanged?.Invoke(null);
+            RunAfterMutation();
+        }
+
         // ────────────────────────────────────────────────────────────────
         // 查询
         // ────────────────────────────────────────────────────────────────

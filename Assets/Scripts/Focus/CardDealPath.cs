@@ -6,10 +6,9 @@ namespace FocusTest
 {
     /// <summary>
     /// 发牌路线：新卡从 **屏幕左上角** 的牌堆飞进来（由 TableInteraction 负责起点），
-    /// 再飞到规划好的格子上。方向只走正左或正右，并且是 **远离桌面中心**：
-    /// 来源卡在中心左边就往左发，在右边就往右发；来源卡在开批时已经被消耗/销毁的话，
-    /// 来源格本身也会被拿来发牌，不留空。
-    /// 目标格已经有牌时，沿同一个方向往后延一格，直到找到空格（桌边为止）。
+    /// 再飞到网格 **右半侧** 的格子上，并且始终向右（+X）排列。
+    /// 从右半侧最左一列开始向右找空格，本行排满后再换到相邻行。
+    /// 目标格已经有牌时，沿同一行往后延一格，直到找到空格（桌边为止）。
     /// 格宽只有半张卡，所以相邻两张会部分重叠。
     ///
     /// 由 TableInteraction 按 <see cref="ICardDealPath"/> 查找并调用；
@@ -26,24 +25,17 @@ namespace FocusTest
         [SerializeField] private TableInteraction table;
 
         [Header("路线")]
-        [Tooltip("来源卡还在桌上时，第一张新卡离它隔几格（1 = 紧挨着来源卡）。来源卡已被消耗/销毁时忽略这个值，直接从来源格开始发；目标格被占时会沿方向继续往后延")]
-        [SerializeField, Min(0)] private int startOffsetCells = 1;
-
-        [Tooltip("来源正好和中心同一列（没有左右之分）时的方向：X 为负 = 正左，X 为正 = 正右；Y 分量不使用")]
-        [SerializeField] private Vector2 fallbackDirection = new Vector2(-1f, 1f);
 
         /// <summary>这条路线已经占住的格子（牌可能还在飞）。跨批保留，避免不同批次的落点打架。</summary>
         private readonly HashSet<Vector2Int> _claimed = new HashSet<Vector2Int>();
 
         private bool _batchOpen;
-        private bool _hasSource;
         private bool _warnedMissingGrid;
 
         private Vector2Int _startCell;
         private Vector2Int _step;
-
-        /// <summary>这批第一张卡离起点格几格（来源还在桌上时避开它，不在时从起点格开始）。</summary>
-        private int _startDistance = 1;
+        private int _firstColumn;
+        private int _anchorRow;
 
         /// <summary>来源卡位置对应的格子（世界 XZ，Y 不用）。</summary>
         public Vector2Int StartCell => _startCell;
@@ -58,21 +50,26 @@ namespace FocusTest
             bool sourceStillOnTable)
         {
             _batchOpen = true;
-            _hasSource = !string.IsNullOrEmpty(sourceCardId);
-            _startDistance = sourceStillOnTable ? Mathf.Max(1, startOffsetCells) : 0;
+            bool hasSource = !string.IsNullOrEmpty(sourceCardId);
 
             CardGridSnap targetGrid = ResolveGrid();
             if (targetGrid == null)
             {
-                _step = FallbackStep();
+                _step = new Vector2Int(1, 0);
                 _startCell = Vector2Int.zero;
+                _firstColumn = 0;
+                _anchorRow = 0;
                 return;
             }
 
-            // 没有来源时，起点就是桌面中心的格子。
-            Vector3 anchor = _hasSource ? sourcePosition : areaCenter;
-            _startCell = targetGrid.WorldToCell(anchor);
-            _step = ResolveStep(anchor, areaCenter);
+            // 新卡统一从网格右半侧发：起点取右半侧最左一列，
+            // 行优先沿用来源卡所在行，没有来源时用桌面中心行。
+            Vector3 anchor = hasSource ? sourcePosition : areaCenter;
+            Vector2Int anchorCell = targetGrid.WorldToCell(anchor);
+            _firstColumn = Mathf.Clamp((targetGrid.Columns + 1) / 2, 0, targetGrid.Columns - 1);
+            _anchorRow = Mathf.Clamp(anchorCell.y, 0, targetGrid.Rows - 1);
+            _startCell = new Vector2Int(_firstColumn, _anchorRow);
+            _step = new Vector2Int(1, 0);
         }
 
         public bool TryGetTarget(int index, out Vector3 target)
@@ -85,33 +82,29 @@ namespace FocusTest
                 return false;
             }
 
-            // 沿方向一格一格往外排；序号只在本批内递增，所以换批会从头数。
-            int distance = _startDistance + Mathf.Max(0, index);
-
-            // 目标格已经有牌（或已经被这批前面的牌占住）时，就沿同一个方向往后延一格，
-            // 一直延到空格为止；延到桌子外面还没找到，就返回 false 让调用方兜底。
-            int maxScan = targetGrid.Columns + targetGrid.Rows;
-            for (int i = 0; i < maxScan; i++)
+            // 只从网格右半侧 [firstColumn, Columns) 找位置：
+            // 先扫锚定行，再交替扫相邻行（下、上、下、上……）；每行从左向右找空格。
+            // 这样同一批发出的新卡会向右排列，本行满了才换行。
+            for (int rowOffset = 0; rowOffset < targetGrid.Rows; rowOffset++)
             {
-                int step = distance + i;
-                var candidate = new Vector2Int(
-                    _startCell.x + _step.x * step,
-                    _startCell.y + _step.y * step);
-
-                if (candidate.x < 0 || candidate.y < 0
-                    || candidate.x >= targetGrid.Columns || candidate.y >= targetGrid.Rows)
-                {
-                    return false;
-                }
-
-                if (_claimed.Contains(candidate) || !targetGrid.IsCellFree(candidate))
+                int row = _anchorRow + ((rowOffset & 1) == 0 ? rowOffset / 2 : -(rowOffset + 1) / 2);
+                if (row < 0 || row >= targetGrid.Rows)
                 {
                     continue;
                 }
 
-                _claimed.Add(candidate);
-                target = targetGrid.CellCenterWorld(candidate);
-                return true;
+                for (int column = _firstColumn; column < targetGrid.Columns; column++)
+                {
+                    var candidate = new Vector2Int(column, row);
+                    if (_claimed.Contains(candidate) || !targetGrid.IsCellFree(candidate))
+                    {
+                        continue;
+                    }
+
+                    _claimed.Add(candidate);
+                    target = targetGrid.CellCenterWorld(candidate);
+                    return true;
+                }
             }
 
             return false;
@@ -127,40 +120,6 @@ namespace FocusTest
             _claimed.Clear();
         }
 
-        /// <summary>
-        /// 从来源卡 **背离桌面中心** 的方向，只取正左 / 正右：
-        /// 来源在中心左边就往左发，在右边就往右发。
-        /// </summary>
-        private Vector2Int ResolveStep(Vector3 from, Vector3 to)
-        {
-            float dx = from.x - to.x;
-
-            // 网格列号往 +X 长，所以世界 +X 对应列号 +1。
-            if (dx > 0.0001f)
-            {
-                return new Vector2Int(1, 0);
-            }
-
-            if (dx < -0.0001f)
-            {
-                return new Vector2Int(-1, 0);
-            }
-
-            // 来源正好在中心列：没有左右之分，用备用方向。
-            return FallbackStep();
-        }
-
-        /// <summary>来源正好在中心列时的走向：只取正左 / 正右。</summary>
-        private Vector2Int FallbackStep()
-        {
-            float x = fallbackDirection.x;
-            if (Mathf.Abs(x) < 0.0001f)
-            {
-                x = -1f;
-            }
-
-            return new Vector2Int(x > 0f ? 1 : -1, 0);
-        }
 
         private CardGridSnap ResolveGrid()
         {
@@ -205,31 +164,23 @@ namespace FocusTest
                 return;
             }
 
-            // 没跑起来时用备用方向画一条示例路线，方便在 Scene 视图里对格子。
-            Vector2Int step = _step == Vector2Int.zero ? FallbackStep() : _step;
-
-            Vector3 center = Table != null
-                ? new Vector3(Table.PlayAreaCenter.x, 0f, Table.PlayAreaCenter.y)
-                : Vector3.zero;
-
-            // 顺带把网格建出来（编辑模式没有 Awake）
-            Vector2Int start = targetGrid.WorldToCell(center);
+            // 没跑起来时画一条右半侧示例路线，方便在 Scene 视图里对格子。
             if (targetGrid.Columns <= 0 || targetGrid.Rows <= 0)
             {
                 return;
             }
 
-            Gizmos.color = new Color(1f, 0.5f, 0.15f, 0.9f);
-            Vector3 previous = targetGrid.CellCenterWorld(start);
-            for (int i = 0; i < 6; i++)
-            {
-                int distance = startOffsetCells + i;
-                Vector2Int cell = new Vector2Int(
-                    start.x + step.x * distance,
-                    start.y + step.y * distance);
-                cell.x = Mathf.Clamp(cell.x, 0, targetGrid.Columns - 1);
-                cell.y = Mathf.Clamp(cell.y, 0, targetGrid.Rows - 1);
+            int firstColumn = Mathf.Clamp((targetGrid.Columns + 1) / 2, 0, targetGrid.Columns - 1);
+            Vector3 center = Table != null
+                ? new Vector3(Table.PlayAreaCenter.x, 0f, Table.PlayAreaCenter.y)
+                : Vector3.zero;
+            int row = targetGrid.WorldToCell(center).y;
+            Vector3 previous = targetGrid.CellCenterWorld(new Vector2Int(firstColumn, row));
 
+            Gizmos.color = new Color(1f, 0.5f, 0.15f, 0.9f);
+            for (int column = firstColumn; column < targetGrid.Columns; column++)
+            {
+                Vector2Int cell = new Vector2Int(column, row);
                 Vector3 point = targetGrid.CellCenterWorld(cell) + Vector3.up * 0.03f;
                 Gizmos.DrawLine(previous + Vector3.up * 0.03f, point);
                 Gizmos.DrawWireSphere(point, 0.03f);

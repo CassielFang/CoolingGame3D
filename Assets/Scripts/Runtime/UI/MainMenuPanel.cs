@@ -115,21 +115,9 @@ namespace CoolingGame.Runtime.UI
             bgRect.offsetMax = Vector2.zero;
             var bgImage = bg.GetComponent<Image>();
             bgImage.sprite = background != null ? background : LoadBackground();
-            bgImage.color = new Color(0.82f, 0.82f, 0.82f, 1f);
+            bgImage.color = Color.white;
             bgImage.preserveAspect = false;
             bgImage.raycastTarget = false;
-
-            // 暗角压暗，方便读字
-            var dim = new GameObject("Dim", typeof(RectTransform), typeof(Image));
-            dim.transform.SetParent(canvasGo.transform, false);
-            var dimRect = dim.GetComponent<RectTransform>();
-            dimRect.anchorMin = Vector2.zero;
-            dimRect.anchorMax = Vector2.one;
-            dimRect.offsetMin = Vector2.zero;
-            dimRect.offsetMax = Vector2.zero;
-            var dimImage = dim.GetComponent<Image>();
-            dimImage.color = new Color(0.02f, 0.02f, 0.03f, 0.45f);
-            dimImage.raycastTarget = false;
 
             // 封面期间吞掉所有点击：下面的游戏 UI / 右下角按钮不会误触
             var blocker = new GameObject("ClickBlocker", typeof(RectTransform), typeof(Image));
@@ -143,17 +131,13 @@ namespace CoolingGame.Runtime.UI
             blockerImage.color = new Color(0f, 0f, 0f, 0f);
             blockerImage.raycastTarget = true;
 
-            // 标题
-            MakeText(canvasGo.transform, "迷 城 双 探", 96f, new Vector2(0f, 220f), new Color(0.93f, 0.90f, 0.82f, 1f));
-            MakeText(canvasGo.transform, "THE TWIN DETECTIVES", 28f, new Vector2(0f, 140f), new Color(0.72f, 0.68f, 0.6f, 1f));
-
-            // 进入提示：屏幕中下，反复淡入 -> 停留 -> 淡出
+            // 进入提示：屏幕中下偏左，反复淡入 -> 停留 -> 淡出
             GameObject hint = MakeText(canvasGo.transform, "按 任 意 键 进 入", 30f, Vector2.zero, new Color(0.78f, 0.74f, 0.66f, 1f));
             var hintRect = hint.GetComponent<RectTransform>();
             hintRect.anchorMin = new Vector2(0.5f, 0f);
             hintRect.anchorMax = new Vector2(0.5f, 0f);
             hintRect.pivot = new Vector2(0.5f, 0.5f);
-            hintRect.anchoredPosition = new Vector2(0f, 150f);
+            hintRect.anchoredPosition = new Vector2(-90f, 150f);
 
             var hintGroup = hint.AddComponent<CanvasGroup>();
             hintGroup.alpha = 0f;

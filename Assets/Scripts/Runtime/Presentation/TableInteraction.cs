@@ -72,95 +72,179 @@ namespace CoolingGame.Runtime.Presentation
         private TalkView _talkView;
         private bool _talkPending;
 
-        /// <summary>开场教学：依次高亮桌上前三张卡，点一下就换下一张。</summary>
-        private void StartTutorial()
+        /// <summary>MP01 第一次出现时的教学阶段。</summary>
+        private enum Mp01TutorialPhase
         {
-            _tutorTargets.Clear();
-            _tutorIndex = -1;
-
-            foreach (CardView view in _views.Values)
-            {
-                // 开局时桌面可能被主菜单暂时藏起来，这里不看 active，只看有没有卡
-                if (view != null && view.Card != null)
-                {
-                    _tutorTargets.Add(view);
-                }
-            }
-
-            if (_tutorTargets.Count == 0)
-            {
-                return;
-            }
-
-            _tutorTargets.Sort((a, b) => string.CompareOrdinal(a.CardId, b.CardId));
-            if (_tutorTargets.Count > tutorCardCount)
-            {
-                _tutorTargets.RemoveRange(tutorCardCount, _tutorTargets.Count - tutorCardCount);
-            }
-
-            _tutorIndex = 0;
-            ShowTutorHighlight();
+            None,
+            Animating,
+            WaitMp01,
+            WaitI01,
+            WaitInvestigate,
         }
 
-        private void ShowTutorHighlight()
+        private Mp01TutorialPhase _mp01TutorialPhase;
+        private CardView _tutorialGlowView;
+        private bool _mp01TutorialDone;
+
+        private bool Mp01TutorialActive => _mp01TutorialPhase != Mp01TutorialPhase.None;
+
+        /// <summary>教学期间只有当前带光晕的目标才允许点击/拖动。</summary>
+        private bool IsCardAllowedByTutorial(string cardId)
+        {
+            if (!Mp01TutorialActive)
+            {
+                return true;
+            }
+
+            if (_mp01TutorialPhase == Mp01TutorialPhase.WaitMp01)
+            {
+                return cardId == "MP01";
+            }
+
+            if (_mp01TutorialPhase == Mp01TutorialPhase.WaitI01)
+            {
+                return cardId == "I01";
+            }
+
+            return false;
+        }
+
+        private TutorGlowSettings ResolveTutorGlow()
         {
             TableConfig config = ResolveTableConfig();
-            TutorGlowSettings glow = config != null ? config.TutorGlow : TutorGlowSettings.Default;
-
-            // 教学期间，桌上还没点过的教学卡一起闪，玩家一眼能看出"这几张都要点"
-            for (int i = 0; i < _tutorTargets.Count; i++)
-            {
-                CardView view = _tutorTargets[i];
-                if (view == null)
-                {
-                    continue;
-                }
-
-                TutorHighlight.Attach(view.gameObject, glow);
-            }
+            return config != null ? config.TutorGlow : TutorGlowSettings.Default;
         }
 
-        /// <summary>玩家点过一张卡，教学挪到下一张；三张都点过就结束。</summary>
-        private void AdvanceTutorial()
+        /// <summary>MP01 第一次发到桌上后开始一段引导：MP01 → I01 → 调查按钮。</summary>
+        private void TryStartMp01Tutorial()
         {
-            if (_tutorIndex < 0)
+            if (_mp01TutorialDone || Mp01TutorialActive)
             {
                 return;
             }
 
-            var current = _tutorIndex < _tutorTargets.Count ? _tutorTargets[_tutorIndex] : null;
-            if (current != null)
+            if (_session == null || _session.CurrentCaseStage != CaseStage.Stage1)
             {
-                var old = current.GetComponentInChildren<TutorHighlight>(true);
+                return;
+            }
+
+            if (_session.GetCard("MP01") == null)
+            {
+                return;
+            }
+
+            if (!_views.TryGetValue("MP01", out CardView view) || view == null)
+            {
+                return;
+            }
+
+            if (!view.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+
+            StartCoroutine(Mp01TutorialStartRoutine(view));
+        }
+
+        private System.Collections.IEnumerator Mp01TutorialStartRoutine(CardView view)
+        {
+            _mp01TutorialPhase = Mp01TutorialPhase.Animating;
+            ClearTutorialCardGlow();
+            _panel?.HideTutorialGlow();
+            RefreshCardsInteractable();
+
+            CardState state = _session.GetCard("MP01");
+            if (state != null && !state.IsFaceUp && _session.Reveal("MP01"))
+            {
+                yield return FlipCardVisual(view);
+            }
+
+            if (view == null)
+            {
+                _mp01TutorialPhase = Mp01TutorialPhase.None;
+                RefreshCardsInteractable();
+                yield break;
+            }
+
+            _mp01TutorialPhase = Mp01TutorialPhase.WaitMp01;
+            ShowTutorialCardGlow(view);
+            RefreshCardsInteractable();
+        }
+
+        private System.Collections.IEnumerator Mp01TutorialRevealI01Routine()
+        {
+            _mp01TutorialPhase = Mp01TutorialPhase.Animating;
+            ClearTutorialCardGlow();
+            RefreshCardsInteractable();
+
+            if (!_views.TryGetValue("I01", out CardView view) || view == null)
+            {
+                FinishMp01Tutorial();
+                yield break;
+            }
+
+            CardState state = _session.GetCard("I01");
+            if (state != null && !state.IsFaceUp && _session.Reveal("I01"))
+            {
+                yield return FlipCardVisual(view);
+            }
+
+            if (view == null)
+            {
+                FinishMp01Tutorial();
+                yield break;
+            }
+
+            _mp01TutorialPhase = Mp01TutorialPhase.WaitI01;
+            ShowTutorialCardGlow(view);
+            RefreshCardsInteractable();
+        }
+
+        private void EnterMp01InvestigateStep()
+        {
+            _mp01TutorialPhase = Mp01TutorialPhase.WaitInvestigate;
+            ClearTutorialCardGlow();
+            _panel?.ShowTutorialGlow(ActionKind.Investigate, ResolveTutorGlow());
+            RefreshCardsInteractable();
+        }
+
+        private void FinishMp01Tutorial()
+        {
+            _mp01TutorialDone = true;
+            _mp01TutorialPhase = Mp01TutorialPhase.None;
+            ClearTutorialCardGlow();
+            _panel?.HideTutorialGlow();
+            RefreshCardsInteractable();
+        }
+
+        private void ShowTutorialCardGlow(CardView view)
+        {
+            ClearTutorialCardGlow();
+            if (view == null)
+            {
+                return;
+            }
+
+            TutorHighlight.Attach(view.gameObject, ResolveTutorGlow());
+            _tutorialGlowView = view;
+        }
+
+        private void ClearTutorialCardGlow()
+        {
+            if (_tutorialGlowView != null)
+            {
+                var old = _tutorialGlowView.GetComponentInChildren<TutorHighlight>(true);
                 if (old != null)
                 {
                     Destroy(old.gameObject);
                 }
             }
 
-            _tutorIndex++;
-            if (_tutorIndex >= _tutorTargets.Count)
-            {
-                // 教学还没满三张、而正好有新卡出现，就继续教下一张
-                if (_tutorTargets.Count < tutorCardCount)
-                {
-                    foreach (CardView view in _views.Values)
-                    {
-                        if (view != null && view.Card != null && !_tutorTargets.Contains(view))
-                        {
-                            _tutorTargets.Add(view);
-                            ShowTutorHighlight();
-                            return;
-                        }
-                    }
-                }
-
-                _tutorIndex = -1;
-                return;
-            }
-
-            ShowTutorHighlight();
+            _tutorialGlowView = null;
         }
+
+        /// <summary>玩家选中 / 确认调查的提示流程是否还在进行。</summary>
+        internal bool IsMp01TutorialActive => Mp01TutorialActive;
 
         /// <summary>开局第一批发牌不弹感叹号，之后的才算"笔记本有变化"。</summary>
         private bool _gameStarted;
@@ -170,11 +254,6 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>笔记本里有玩家还没看的新内容。</summary>
         private bool _notebookHasNews;
 
-        [Tooltip("开场教学高亮几张卡")]
-        [SerializeField] private int tutorCardCount = 3;
-
-        private readonly List<CardView> _tutorTargets = new List<CardView>();
-        private int _tutorIndex = -1;
         private TableProp _pressedProp;
 
         /// <summary>场景里的统一配置（卡牌缩放从它取）。没有就不缩放。</summary>
@@ -502,6 +581,10 @@ namespace CoolingGame.Runtime.Presentation
 
                 _session.Start();
 
+                // case.json 的 StartingDetectiveId 只作为数据层的默认值/回放兜底；
+                // 正式玩法必须由玩家先点办案人卡，再点主卡，所以开局不自动占着办案人。
+                _session.ClearDetective();
+
                 // 卡牌只能落在桌面区域内（发牌、拖放都受这个限制）
                 CardInteract.PlayArea = new Bounds(
                     new Vector3(playAreaCenter.x, 0.05f, playAreaCenter.y),
@@ -517,9 +600,6 @@ namespace CoolingGame.Runtime.Presentation
 
                 // 按当前地点摆好地点卡（警局里不该出现"前往警察局"）
                 RefreshCardVisibility();
-
-                // 开场教学：把桌上前几张卡描一圈闪烁的边框，提示玩家去点
-                StartTutorial();
             }
             catch (Exception exception)
             {
@@ -643,6 +723,12 @@ namespace CoolingGame.Runtime.Presentation
         private void OnFlowNodeEntered(FlowNodeData node)
         {
             CloseDealBatch();
+
+            // 离线跳转/异常流程导致教学来不及结束就换阶段时，收掉教学状态。
+            if (Mp01TutorialActive && node != null && node.Id != "ST1")
+            {
+                FinishMp01Tutorial();
+            }
         }
 
         /// <summary>
@@ -799,7 +885,7 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             Keyboard keys = Keyboard.current;
-            if (keys != null && keys.nKey.wasPressedThisFrame && _notebook != null)
+            if (keys != null && keys.nKey.wasPressedThisFrame && _notebook != null && !Mp01TutorialActive)
             {
                 _panel?.Hide();
                 ClearSelection();
@@ -848,7 +934,12 @@ namespace CoolingGame.Runtime.Presentation
                 }
                 else if (moved <= clickTolerance && string.IsNullOrEmpty(_pressedCardId))
                 {
-                    ClearSelection();
+                    // 教学期间点空桌不取消教学流程；平时点空桌才清掉办案人阴影。
+                    if (!Mp01TutorialActive)
+                    {
+                        ClearSelection();
+                        _portraits?.ClearDeskPortrait();
+                    }
                 }
 
                 _pressedCardId = null;
@@ -903,6 +994,11 @@ namespace CoolingGame.Runtime.Presentation
 
         private void OnPropClicked(TableProp prop)
         {
+            if (Mp01TutorialActive)
+            {
+                return;
+            }
+
             if (prop == null)
             {
                 return;
@@ -1064,6 +1160,12 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // MP01 教学期间只有带光晕的目标可点。
+            if (!IsCardAllowedByTutorial(cardId))
+            {
+                return;
+            }
+
             // 点办案人卡（莫里森 / 雪莉）= 切换当前办案人。
             // 有些配方必须换人来才能触发（剧本里的「⇄ 切换办案人」）。
             if (card.Definition.Category == CardCategory.Person
@@ -1076,6 +1178,14 @@ namespace CoolingGame.Runtime.Presentation
                     _panel.Hide();
                     ClearSelection();
                     ShowToast("现在是 " + card.Definition.DisplayName + " 办案");
+                }
+
+                // 办案人选中后立绘常驻在阴影里；对白里同一张图会亮起，结束后再收回阴影。
+                ShowDetectiveDeskPortrait(cardId);
+
+                if (_mp01TutorialPhase == Mp01TutorialPhase.WaitMp01 && cardId == "MP01")
+                {
+                    StartCoroutine(Mp01TutorialRevealI01Routine());
                 }
 
                 return;
@@ -1105,21 +1215,46 @@ namespace CoolingGame.Runtime.Presentation
             SelectPrimary(cardId);
 
             // 点人物卡：把这个人物的立绘推出来（不播对白）
-            if (card.Definition.Category == CardCategory.Person && artCatalog != null)
+            if (card.Definition.Category == CardCategory.Person)
             {
-                Texture2D portrait = artCatalog.PortraitOf("char/" + cardId.ToLowerInvariant() + "_default");
-                if (portrait != null)
-                {
-                    _portraits.ShowSingle(portrait, leftSide: true);
-                }
+                ShowCardPortrait(cardId);
             }
+
+            if (_mp01TutorialPhase == Mp01TutorialPhase.WaitI01 && cardId == "I01")
+            {
+                EnterMp01InvestigateStep();
+            }
+        }
+
+        /// <summary>点非办案人的人物卡时展示默认立绘；已有办案人阴影时放到右侧，别把阴影顶掉。</summary>
+        private void ShowCardPortrait(string cardId)
+        {
+            if (artCatalog == null || _portraits == null)
+            {
+                return;
+            }
+
+            Texture2D portrait = artCatalog.PortraitOf(PortraitKeyOf(cardId));
+            if (portrait != null)
+            {
+                _portraits.ShowCardPortrait(portrait);
+            }
+        }
+
+        /// <summary>办案人卡：常驻左侧阴影，直到换办案人或点空桌。</summary>
+        private void ShowDetectiveDeskPortrait(string cardId)
+        {
+            if (artCatalog == null || _portraits == null)
+            {
+                return;
+            }
+
+            Texture2D portrait = artCatalog.PortraitOf(PortraitKeyOf(cardId));
+            _portraits.ShowDeskPortrait(portrait);
         }
 
         private void SelectPrimary(string cardId)
         {
-            // 玩家真的点了卡，教学往下走
-            AdvanceTutorial();
-
             _session.Inspect(cardId);
             _primaryId = cardId;
             _context.Clear();
@@ -1401,6 +1536,14 @@ namespace CoolingGame.Runtime.Presentation
             }
             if (result.Success)
             {
+                // 教学要求的最后一次点击：I01 的「调查」确认成功，教学结束。
+                if (_mp01TutorialPhase == Mp01TutorialPhase.WaitInvestigate
+                    && primary == "I01"
+                    && _selectedAction == ActionKind.Investigate)
+                {
+                    FinishMp01Tutorial();
+                }
+
                 // 被消耗的卡要从桌上消失（I00/I01/I02 这些文件夹）
                 foreach (string consumedId in result.ConsumedCardIds)
                 {
@@ -1419,6 +1562,9 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 ClearSelection(keepTalkView: _talkPending);
+
+                // 一次行动完成后回到“未选办案人”，下一步仍须先点办案人卡再点主卡。
+                _session.ClearDetective();
 
                 // 配方的即时对白（VN04/VN05 这种）随 ActionResult 返回，由这里播
                 if (result.ShowDialogueIds.Count > 0)
@@ -1466,6 +1612,13 @@ namespace CoolingGame.Runtime.Presentation
 
         private void OnCancel()
         {
+            // 教学调查步骤只有"调查"这一个带光晕的出口；此时取消会把操作栏和光晕一起收掉，
+            // 而所有卡牌仍处于教学锁中，玩家会卡死。直接忽略这次取消。
+            if (_mp01TutorialPhase == Mp01TutorialPhase.WaitInvestigate)
+            {
+                return;
+            }
+
             ClearSelection();
         }
 
@@ -1661,11 +1814,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
             }
 
-            // 2. 开场教学高亮
-            _tutorTargets.RemoveAll(view => view == null || removed.Contains(view.CardId));
-            _tutorIndex = Mathf.Min(_tutorIndex, _tutorTargets.Count - 1);
-
-            // 3. 选中的附加卡、卡槽里的卡
+            // 2. 选中的附加卡、卡槽里的卡
             bool primaryRemoved = !string.IsNullOrEmpty(_primaryId) && removed.Contains(_primaryId);
             _context.RemoveAll(cardId => removed.Contains(cardId));
             foreach (string cardId in removed)
@@ -1914,13 +2063,6 @@ namespace CoolingGame.Runtime.Presentation
                     view.gameObject.SetActive(true);
                 }
 
-                // 教学还没教满三张 → 新卡直接接上高亮
-                if (_tutorIndex >= 0 && _tutorTargets.Count < tutorCardCount && !_tutorTargets.Contains(view))
-                {
-                    _tutorTargets.Add(view);
-                    ShowTutorHighlight();
-                }
-
                 // 严格按逻辑状态定朝向：逻辑背面朝上，视觉就背面朝上
                 CardState state = _session.GetCard(view.CardId);
                 if (state != null)
@@ -1961,6 +2103,9 @@ namespace CoolingGame.Runtime.Presentation
             // 桌上没有牌在飞了，路线记的临时占位可以清掉
             _dealPath?.ClearClaims();
             _dealing = false;
+
+            // MP01（R001 产出）发到桌上后，开始第一次办案人教学。
+            TryStartMp01Tutorial();
         }
 
         private System.Collections.IEnumerator FlyTo(
@@ -2296,6 +2441,7 @@ namespace CoolingGame.Runtime.Presentation
         }
 
         private bool _cardsLocked;
+        private bool _cardsInteractable = true;
 
         /// <summary>桌面上有前景界面时锁住卡牌（只在状态切换时遍历一次）。</summary>
         private void SetCardsLocked(bool locked)
@@ -2309,11 +2455,18 @@ namespace CoolingGame.Runtime.Presentation
             SetCardsInteractable(!locked);
         }
 
-        /// <summary>剧情播放时把桌面卡牌的拖拽关掉，播完再打开。</summary>
+        /// <summary>剧情/界面/教学三把锁合成后的状态；教学期间只有带光晕的目标卡可操作。</summary>
         private void SetCardsInteractable(bool value)
         {
-            foreach (CardView view in _views.Values)
+            _cardsInteractable = value;
+            RefreshCardsInteractable();
+        }
+
+        private void RefreshCardsInteractable()
+        {
+            foreach (KeyValuePair<string, CardView> pair in _views)
             {
+                CardView view = pair.Value;
                 if (view == null)
                 {
                     continue;
@@ -2322,7 +2475,7 @@ namespace CoolingGame.Runtime.Presentation
                 var interact = view.GetComponent<CardInteract>();
                 if (interact != null)
                 {
-                    interact.enabled = value;
+                    interact.enabled = _cardsInteractable && IsCardAllowedByTutorial(pair.Key);
                 }
             }
         }

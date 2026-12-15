@@ -64,6 +64,9 @@ namespace CoolingGame.Runtime.UI
         private Texture2D _leftDesired;
         private Texture2D _rightDesired;
 
+        // 桌面常驻的办案人阴影底线：对白 HideAll / 换人后都回到这里，直到玩家主动清空桌面。
+        private Texture2D _deskTexture;
+
         // 归位点。用 localPosition 记：换图改 sizeDelta 不会动它。
         private Vector3 _leftHome;
         private Vector3 _rightHome;
@@ -144,8 +147,41 @@ namespace CoolingGame.Runtime.UI
 
         public void HideAll()
         {
+            // 有办案人基线时，对白/黑屏/插图这一层收起后回到左侧阴影；
+            // 只有空桌 ClearDeskPortrait 才真正把基线清掉。
+            if (_deskTexture != null)
+            {
+                SetSide(right, null, false);
+                SetSide(left, _deskTexture, true);
+                return;
+            }
+
             SetSide(left, null, false);
             SetSide(right, null, false);
+        }
+
+        /// <summary>
+        /// 办案人选中后常驻在左侧阴影里。之后对白让同一张图亮起时，会自然呈现“从阴影里出来”的效果；
+        /// 对白/黑屏结束后 HideAll 又把这张图收回阴影。
+        /// </summary>
+        public void ShowDeskPortrait(Texture2D texture)
+        {
+            _deskTexture = texture;
+            if (texture == null)
+            {
+                HideAll();
+                return;
+            }
+
+            SetSide(right, null, false);
+            SetSide(left, texture, true);
+        }
+
+        /// <summary>玩家点了空桌面：清掉常驻阴影，并收起当前立绘。</summary>
+        public void ClearDeskPortrait()
+        {
+            _deskTexture = null;
+            HideAll();
         }
 
         /// <summary>按对白的一行更新左右立绘。</summary>
@@ -157,6 +193,13 @@ namespace CoolingGame.Runtime.UI
             Texture2D rightTexture = string.IsNullOrEmpty(rightKey) || artCatalog == null
                 ? null
                 : artCatalog.PortraitOf(rightKey);
+
+            // 对白左位没人时，桌面办案人的阴影仍留在那里（不随对白消失）。
+            if (leftTexture == null && _deskTexture != null)
+            {
+                leftTexture = _deskTexture;
+                leftDimmed = true;
+            }
 
             SetSide(left, leftTexture, leftDimmed);
             SetSide(right, rightTexture, rightDimmed);
@@ -175,6 +218,26 @@ namespace CoolingGame.Runtime.UI
             }
 
             SetSide(leftSide ? left : right, texture, false);
+        }
+
+        /// <summary>
+        /// 点击普通人物卡（证人 / 嫌疑人）：没有办案人阴影时放左侧亮显；
+        /// 已有办案人阴影时放右侧亮显，保证左侧阴影不消失。
+        /// </summary>
+        public void ShowCardPortrait(Texture2D texture)
+        {
+            if (texture == null)
+            {
+                return;
+            }
+
+            if (_deskTexture == null)
+            {
+                ShowSingle(texture, leftSide: true);
+                return;
+            }
+
+            SetSide(right, texture, false);
         }
 
         private void SetSide(RawImage target, Texture2D texture, bool dimmed)

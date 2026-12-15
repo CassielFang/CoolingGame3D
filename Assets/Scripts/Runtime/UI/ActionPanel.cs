@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CoolingGame.Core;
+using CoolingGame.Runtime.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,6 +55,11 @@ namespace CoolingGame.Runtime.UI
         private readonly List<Button> _slotButtons = new List<Button>();
         private ActionKind? _selectedAction;
         private IReadOnlyList<ActionOption> _options;
+
+        private RawImage _tutorialGlow;
+        private Texture2D _tutorialGlowTexture;
+        private TutorGlowSettings _tutorialGlowSettings = TutorGlowSettings.Default;
+        private float _tutorialGlowTime;
 
         public event Action<ActionKind> ActionSelected;
         public event Action ConfirmClicked;
@@ -159,6 +165,7 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
+            HideTutorialGlow();
             root.gameObject.SetActive(true);
             if (title != null) title.text = titleText;
             _selectedAction = null;
@@ -251,9 +258,133 @@ namespace CoolingGame.Runtime.UI
 
         public void Hide()
         {
+            HideTutorialGlow();
             if (root != null)
             {
                 root.gameObject.SetActive(false);
+            }
+        }
+
+        /// <summary>教学：给指定行动按钮加一圈与外发光同参数的呼吸光晕。</summary>
+        public void ShowTutorialGlow(ActionKind action, TutorGlowSettings settings)
+        {
+            HideTutorialGlow();
+            if (root == null)
+            {
+                return;
+            }
+
+            Button target = null;
+            for (int i = 0; i < _actionButtons.Count; i++)
+            {
+                if (_actionButtons[i] != null && _actionButtons[i].name == "Action_" + action)
+                {
+                    target = _actionButtons[i];
+                    break;
+                }
+            }
+
+            if (target == null)
+            {
+                return;
+            }
+
+            _tutorialGlowSettings = settings.Clamped();
+
+            var glowGo = new GameObject("TutorialGlow", typeof(RectTransform), typeof(RawImage));
+            glowGo.transform.SetParent(target.transform, false);
+            glowGo.transform.SetAsFirstSibling();
+
+            var rect = glowGo.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(-28f, -28f);
+            rect.offsetMax = new Vector2(28f, 28f);
+
+            _tutorialGlow = glowGo.GetComponent<RawImage>();
+            _tutorialGlow.texture = ResolveTutorialGlowTexture();
+            _tutorialGlow.raycastTarget = false;
+            _tutorialGlowTime = 0f;
+            ApplyTutorialGlowColor();
+        }
+
+        public void HideTutorialGlow()
+        {
+            if (_tutorialGlow != null)
+            {
+                Destroy(_tutorialGlow.gameObject);
+            }
+
+            _tutorialGlow = null;
+        }
+
+        private Texture2D ResolveTutorialGlowTexture()
+        {
+            if (_tutorialGlowTexture != null)
+            {
+                return _tutorialGlowTexture;
+            }
+
+            // 程序化生成一张白边透明心的柔光贴图：卡牌那圈长条光框贴到横向按钮上会变形，
+            // 这里只要沿用 TutorGlowSettings 的颜色/闪烁/透明度节奏即可。
+            const int size = 128;
+            _tutorialGlowTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "ActionButtonTutorialGlow",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x + 0.5f) / size;
+                    float ny = (y + 0.5f) / size;
+                    float edge = Mathf.Min(Mathf.Min(nx, 1f - nx), Mathf.Min(ny, 1f - ny));
+                    float a = Mathf.Clamp01(1f - edge / 0.16f);
+                    a = a * a;
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            }
+
+            _tutorialGlowTexture.SetPixels32(pixels);
+            _tutorialGlowTexture.Apply();
+            return _tutorialGlowTexture;
+        }
+
+        private void ApplyTutorialGlowColor()
+        {
+            if (_tutorialGlow == null)
+            {
+                return;
+            }
+
+            float pulse = _tutorialGlowSettings.EvaluateBlink(_tutorialGlowTime);
+            float alpha = _tutorialGlowSettings.AlphaMin
+                + pulse * (_tutorialGlowSettings.AlphaMax - _tutorialGlowSettings.AlphaMin);
+            Color color = _tutorialGlowSettings.Color * _tutorialGlowSettings.Intensity;
+            color.a = alpha;
+            _tutorialGlow.color = color;
+        }
+
+        private void Update()
+        {
+            if (_tutorialGlow == null)
+            {
+                return;
+            }
+
+            _tutorialGlowTime += Time.deltaTime;
+            ApplyTutorialGlowColor();
+        }
+
+        private void OnDestroy()
+        {
+            if (_tutorialGlowTexture != null)
+            {
+                Destroy(_tutorialGlowTexture);
             }
         }
 
