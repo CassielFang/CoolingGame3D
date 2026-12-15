@@ -532,28 +532,30 @@ MonoBehaviour:
   body: {fileID: 0}
   closeButton: {fileID: 0}
   font: {fileID: 11400000, guid: d135e2076e55e5542ad51a69dac48330, type: 2}
+  serifFont: {fileID: 11400000, guid: 0d2f8ad4efdac15419b64ca435d74b86, type: 2}
+  bodyFont: {fileID: 11400000, guid: b2bdaac053cf244469bfa0dcb0a5a751, type: 2}
+  boldFont: {fileID: 11400000, guid: d135e2076e55e5542ad51a69dac48330, type: 2}
   fontSizes:
-    masthead: 94
-    mastheadEn: 17
+    masthead: 88
+    mastheadEn: 15
     issueTop: 14
-    issueBottom: 18
-    issueRightTop: 13
-    issueRightBottom: 21
-    volume: 15
-    headline: 54
-    headlineMin: 30
+    issueBottom: 15
+    issueRightTop: 14
+    issueRightBottom: 20
+    volume: 13
+    headline: 50
+    headlineMin: 28
     caption: 13
-    noticeTitle: 14
-    noticeBody: 18
+    noticeTitle: 20
+    noticeBody: 15
     dateLine: 18
-    subhead: 36
-    article: 20
-    articleLineSpacing: 10
-    articleParagraphSpacing: 20
-    articleAutoSize: 0
-    articleMin: 13
-    sideTitle: 28
-    sideSubtitle: 14
+    subhead: 30
+    article: 23
+    articleLineSpacing: 8
+    articleParagraphSpacing: 30
+    articleAutoSize: 1
+    articleMin: 16
+  layoutVersion: 2
 --- !u!1 &2299264402542320049
 GameObject:
   m_ObjectHideFlags: 0

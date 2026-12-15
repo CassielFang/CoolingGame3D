@@ -1,3 +1,4 @@
+using System.Text;
 using CoolingGame.Core;
 using TMPro;
 using UnityEngine;
@@ -7,8 +8,9 @@ namespace CoolingGame.Runtime.UI
 {
     /// <summary>
     /// 报纸：桌角的报纸物件点开后铺满屏幕。
-    /// 版式在运行时按《斯威克邮报》头版模板重建：报头、期号、标题、左图右文、警局通告。
-    /// 数据仍来自 <see cref="NewspaperData"/>：Body 第一行是期号/日期，第二行是副标题，其余是正文。
+    /// 版式按《斯威克邮报》1920×1080 头版模板在运行时重建：报头、角标、期号、标题、
+    /// 左图右文与警局通告。数据仍来自 <see cref="NewspaperData"/>：Body 第一行是期号/日期，
+    /// 第二行是副标题，其余是正文；Sections 的第 0/1 段同样是日期行与副标题，正文从第 2 段起。
     /// </summary>
     public sealed class NewspaperPanel : MonoBehaviour
     {
@@ -21,59 +23,84 @@ namespace CoolingGame.Runtime.UI
 
         private TMPro.TMP_SpriteAsset _stainSprite;
         [SerializeField] private Button closeButton;
+
+        [Header("字体")]
+        [Tooltip("旧预制体字段，保留作后备字体引用。")]
         [SerializeField] private TMP_FontAsset font;
+        [Tooltip("报头/主标题/副标题：香萃积雪宋。")]
+        [SerializeField] private TMP_FontAsset serifFont;
+        [Tooltip("日期行/图注/通告正文/角标：寒蝉 Con Regular。")]
+        [SerializeField] private TMP_FontAsset bodyFont;
+        [Tooltip("正文/通告标题/角标：寒蝉 Bold。")]
+        [SerializeField] private TMP_FontAsset boldFont;
 
         [Header("字体大小")]
-        [Tooltip("按 1400×941 的纸面尺寸标定；运行时打开报纸时应用，Play 中修改这里可实时预览。")]
+        [Tooltip("按 1920×1080 的纸面尺寸标定；运行时打开报纸时应用，Play 中修改这里可实时预览。")]
         [SerializeField] private NewspaperFontSizes fontSizes = new NewspaperFontSizes();
+
+        [SerializeField, HideInInspector] private int layoutVersion = 0;
+
+        private const int CurrentLayoutVersion = 2;
+        private const float PaperWidth = 1920f;
+        private const float PaperHeight = 1080f;
 
         [System.Serializable]
         public sealed class NewspaperFontSizes
         {
             [Header("报头")]
-            [Tooltip("“斯威克邮报”报名")] public float masthead = 94f;
-            [Tooltip("THE SWICK POST")] public float mastheadEn = 17f;
+            [Tooltip("“斯威克邮报”报名")] public float masthead = 88f;
+            [Tooltip("THE SWICK POST")] public float mastheadEn = 15f;
             [Tooltip("左上 EST. 1882 · SWICK")] public float issueTop = 14f;
-            [Tooltip("左上 每日晨刊 · 便士版")] public float issueBottom = 18f;
-            [Tooltip("右上 FRONT PAGE")] public float issueRightTop = 13f;
-            [Tooltip("右上 头版特刊")] public float issueRightBottom = 21f;
+            [Tooltip("左上 每日晨刊 · 便士版")] public float issueBottom = 15f;
+            [Tooltip("右上 FRONT PAGE")] public float issueRightTop = 14f;
+            [Tooltip("右上 头版特刊")] public float issueRightBottom = 20f;
 
             [Header("卷期与主标题")]
-            [Tooltip("VOL. XIII ... / PRICE: ONE PENNY")] public float volume = 15f;
-            [Tooltip("报纸大标题")] public float headline = 54f;
-            [Tooltip("大标题放不下时的最小字号")] public float headlineMin = 30f;
+            [Tooltip("VOL. XIII ... / PRICE: ONE PENNY")] public float volume = 13f;
+            [Tooltip("报纸大标题")] public float headline = 50f;
+            [Tooltip("大标题放不下时的最小字号")] public float headlineMin = 28f;
 
             [Header("左栏")]
             [Tooltip("FIG. 1 图注")] public float caption = 13f;
-            [Tooltip("治安通告标题")] public float noticeTitle = 14f;
-            [Tooltip("治安通告正文")] public float noticeBody = 18f;
+            [Tooltip("治安通告标题")] public float noticeTitle = 20f;
+            [Tooltip("治安通告正文")] public float noticeBody = 15f;
 
             [Header("右栏")]
             [Tooltip("红色日期行")] public float dateLine = 18f;
-            [Tooltip("加粗副标题")] public float subhead = 36f;
-            [Tooltip("正文")] public float article = 20f;
-            [Tooltip("正文行距（TMP lineSpacing）")] public float articleLineSpacing = 10f;
-            [Tooltip("正文段距（TMP paragraphSpacing）")] public float articleParagraphSpacing = 20f;
-            [Tooltip("正文是否按文本框自动缩字；关闭时严格使用上面的字号")] public bool articleAutoSize = false;
-            [Tooltip("自动缩字时的最小字号")] public float articleMin = 13f;
-
-            [Header("左上悬浮小标")]
-            [Tooltip("“维多利亚时代情报 ·《斯威克邮报》”")] public float sideTitle = 28f;
-            [Tooltip("小标副标题")] public float sideSubtitle = 14f;
+            [Tooltip("加粗副标题")] public float subhead = 30f;
+            [Tooltip("正文")] public float article = 23f;
+            [Tooltip("正文行距（TMP lineSpacing，字体大小的百分比附加量）")] public float articleLineSpacing = 8f;
+            [Tooltip("正文段距（TMP paragraphSpacing，字体大小的百分比附加量）")] public float articleParagraphSpacing = 30f;
+            [Tooltip("正文是否按文本框自动缩字；关闭时严格使用上面的字号")] public bool articleAutoSize = true;
+            [Tooltip("自动缩字时的最小字号")] public float articleMin = 16f;
         }
 
-        private static readonly Color Ink = new Color(0.102f, 0.090f, 0.075f, 1f);
-        private static readonly Color InkSoft = new Color(0.227f, 0.208f, 0.176f, 1f);
-        private static readonly Color Red = new Color(0.620f, 0.169f, 0.145f, 1f);
-        private static readonly Color LabelText = new Color(0.910f, 0.878f, 0.816f, 1f);
-        private static readonly Color LabelSub = new Color(0.690f, 0.660f, 0.600f, 1f);
+        private static readonly Color Ink = new Color32(20, 19, 19, 255);
+        private static readonly Color InkSoft = new Color32(90, 88, 86, 255);
+        private static readonly Color Red = new Color32(140, 35, 35, 255);
+        private static readonly Color NoticeInk = new Color32(42, 40, 39, 255);
 
         private RectTransform _paper;
+        private TMP_Text _masthead;
+        private TMP_Text _mastheadEn;
+        private TMP_Text _issueLeftTop;
+        private TMP_Text _issueLeftBottom;
+        private TMP_Text _issueRightTop;
+        private TMP_Text _issueRightBottom;
+        private TMP_Text _volumeLeft;
+        private TMP_Text _volumeRight;
         private TMP_Text _headline;
+        private Image _illustration;
+        private TMP_Text _caption;
+        private TMP_Text _noticeTitle;
+        private TMP_Text _noticeBody;
         private TMP_Text _dateLine;
         private TMP_Text _subhead;
         private TMP_Text _article;
-        private Sprite _closeSprite;
+        private TMP_FontAsset _serif;
+        private TMP_FontAsset _body;
+        private TMP_FontAsset _bold;
+
         private bool _built;
 
         public bool IsOpen => root != null && root.gameObject.activeSelf;
@@ -82,15 +109,24 @@ namespace CoolingGame.Runtime.UI
 
         private void Awake()
         {
-            if (fontSizes == null || fontSizes.masthead <= 0f)
+            if (root == null)
             {
+                root = transform.Find("Root") as RectTransform;
+            }
+
+            if (fontSizes == null || fontSizes.masthead <= 0f || layoutVersion < CurrentLayoutVersion)
+            {
+                // 旧预制体序列化了 1400×941 时期的字号；统一迁移到 1920×1080 模板默认值。
                 fontSizes = new NewspaperFontSizes();
+                layoutVersion = CurrentLayoutVersion;
             }
 
             if (font == null && title != null)
             {
                 font = title.font;
             }
+
+            ResolveFonts();
 
             if (closeButton != null)
             {
@@ -161,6 +197,17 @@ namespace CoolingGame.Runtime.UI
         // 版式
         // ------------------------------------------------------------------
 
+        private void ResolveFonts()
+        {
+            TMP_FontAsset fallback = font != null ? font : TMP_Settings.defaultFontAsset;
+            _serif = serifFont != null ? serifFont : fallback;
+            _body = bodyFont != null ? bodyFont : fallback;
+            _bold = boldFont != null ? boldFont : fallback;
+            if (_serif == null) _serif = TMP_Settings.defaultFontAsset;
+            if (_body == null) _body = _serif;
+            if (_bold == null) _bold = _body;
+        }
+
         private void EnsureLayout()
         {
             if (_built)
@@ -174,17 +221,8 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
-            if (font == null && title != null)
-            {
-                font = title.font;
-            }
-
-            if (font == null)
-            {
-                font = TMP_Settings.defaultFontAsset;
-            }
-
-            if (font == null)
+            ResolveFonts();
+            if (_serif == null)
             {
                 return;
             }
@@ -193,22 +231,34 @@ namespace CoolingGame.Runtime.UI
             if (_paper.TryGetComponent(out Image paperImage))
             {
                 paperImage.raycastTarget = true;
+                Sprite background = Resources.Load<Sprite>("UI/Newspaper/Background");
+                if (background != null)
+                {
+                    paperImage.sprite = background;
+                    paperImage.color = Color.white;
+                    paperImage.preserveAspect = true;
+                }
             }
 
-            // 预制体如果已经按新版式生成过，直接取引用。
-            if (_paper.Find("Masthead") != null)
-            {
-                BindBuilt();
-                _built = true;
-                return;
-            }
+            _paper.anchorMin = new Vector2(0.5f, 0.5f);
+            _paper.anchorMax = new Vector2(0.5f, 0.5f);
+            _paper.pivot = new Vector2(0.5f, 0.5f);
+            _paper.anchoredPosition = Vector2.zero;
+            _paper.sizeDelta = new Vector2(PaperWidth, PaperHeight);
 
-            // 旧预制体只有 Title / Body / 收起按钮，先停用再销毁，避免打开瞬间闪一下。
+            // 旧预制体里的节点是 1400×941 时期的排版，全部停用并销毁后按新模板重建。
             for (int i = _paper.childCount - 1; i >= 0; i--)
             {
                 GameObject child = _paper.GetChild(i).gameObject;
                 child.SetActive(false);
                 Destroy(child);
+            }
+
+            Transform sideLabel = transform.Find("Root/SideLabel");
+            if (sideLabel != null)
+            {
+                sideLabel.gameObject.SetActive(false);
+                Destroy(sideLabel.gameObject);
             }
 
             BuildLayout();
@@ -222,186 +272,95 @@ namespace CoolingGame.Runtime.UI
                 fontSizes = new NewspaperFontSizes();
             }
 
-            // 报头
-            var masthead = CreateText(_paper, "Masthead",
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -115f), new Vector2(0f, 140f), fontSizes.masthead, Ink, TextAlignmentOptions.Center);
-            masthead.text = "斯威克邮报";
-            masthead.characterSpacing = 14f;
+            _illustration = CreateImage(_paper, "Illustration", 305f, 446f, 641f, 407f, Color.white);
 
-            var mastheadEn = CreateText(_paper, "MastheadEn",
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -230f), new Vector2(0f, 24f), fontSizes.mastheadEn, InkSoft, TextAlignmentOptions.Center);
-            mastheadEn.text = "THE SWICK POST";
-            mastheadEn.characterSpacing = 8f;
+            // 参考图实测（1920×1080，左上原点）反推的框顶；Top 对齐时文字升部贴框顶。
+            _masthead = CreateText(_paper, "Masthead", 430f, 182.5f, 1100f, 100f, _serif,
+                fontSizes.masthead, Ink, TextAlignmentOptions.Top, 37f);
+            _masthead.text = "斯威克邮报";
 
-            // 左上角刊号框
-            CreateText(_paper, "IssueLeftTop",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(116f, -163f), new Vector2(170f, 24f), fontSizes.issueTop, Ink, TextAlignmentOptions.TopLeft)
-                .text = "EST. 1882 · SWICK";
+            _mastheadEn = CreateText(_paper, "MastheadEn", 430f, 281f, 1100f, 24f, _body,
+                fontSizes.mastheadEn, InkSoft, TextAlignmentOptions.Top, 12f);
+            _mastheadEn.text = "THE SWICK POST";
 
-            CreateText(_paper, "IssueLeftBottom",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(116f, -193f), new Vector2(170f, 26f), fontSizes.issueBottom, Ink, TextAlignmentOptions.TopLeft)
-                .text = "每日晨刊 · 便士版";
+            _issueLeftTop = CreateText(_paper, "IssueLeftTop", 306f, 212f, 152f, 24f, _bold,
+                fontSizes.issueTop, Ink, TextAlignmentOptions.Top);
+            _issueLeftTop.text = "EST. 1882 · SWICK";
 
-            // 右上角头版框
-            CreateText(_paper, "IssueRightTop",
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-76f, -163f), new Vector2(150f, 22f), fontSizes.issueRightTop, Red, TextAlignmentOptions.TopRight)
-                .text = "FRONT PAGE";
+            _issueLeftBottom = CreateText(_paper, "IssueLeftBottom", 306f, 248f, 152f, 32f, _body,
+                fontSizes.issueBottom, Ink, TextAlignmentOptions.Top);
+            _issueLeftBottom.text = "每日晨刊 · 便士版";
 
-            CreateText(_paper, "IssueRightBottom",
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-76f, -193f), new Vector2(150f, 28f), fontSizes.issueRightBottom, Red, TextAlignmentOptions.TopRight)
-                .text = "头版特刊";
+            _issueRightTop = CreateText(_paper, "IssueRightTop", 1474f, 212f, 150f, 24f, _bold,
+                fontSizes.issueRightTop, Red, TextAlignmentOptions.Top);
+            _issueRightTop.text = "FRONT PAGE";
 
-            // 卷期行
-            CreateText(_paper, "VolumeLeft",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(102f, -262f), new Vector2(640f, 22f), fontSizes.volume, InkSoft, TextAlignmentOptions.TopLeft)
-                .text = "VOL. XIII  NO. 274   |   SWICK, ENGLAND";
+            _issueRightBottom = CreateText(_paper, "IssueRightBottom", 1474f, 248f, 150f, 34f, _body,
+                fontSizes.issueRightBottom, Red, TextAlignmentOptions.Top);
+            _issueRightBottom.text = "头版特刊";
 
-            CreateText(_paper, "VolumeRight",
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-76f, -262f), new Vector2(400f, 22f), fontSizes.volume, InkSoft, TextAlignmentOptions.TopRight)
-                .text = "PRICE: ONE PENNY";
+            _volumeLeft = CreateText(_paper, "VolumeLeft", 316f, 315f, 420f, 22f, _body,
+                fontSizes.volume, InkSoft, TextAlignmentOptions.TopLeft);
+            _volumeLeft.text = "VOL. XIII  NO. 274   |   SWICK, ENGLAND";
 
-            // 主标题（数据驱动；字号与最小字号由 ApplySizes 应用）
-            _headline = CreateText(_paper, "Headline",
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -297f), new Vector2(0f, 70f), fontSizes.headline, Ink, TextAlignmentOptions.Center);
+            _volumeRight = CreateText(_paper, "VolumeRight", 1247f, 315f, 400f, 22f, _body,
+                fontSizes.volume, InkSoft, TextAlignmentOptions.TopRight);
+            _volumeRight.text = "PRICE: ONE PENNY";
 
-            // 左下图注 + 警局通告
-            CreateText(_paper, "Caption",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(102f, -756f), new Vector2(640f, 22f), fontSizes.caption, new Color(0.27f, 0.25f, 0.22f, 1f), TextAlignmentOptions.TopLeft)
-                .text = "FIG. 1 — BRICK LANE, EAST SWICK IN THE NIGHT FOG";
+            _headline = CreateText(_paper, "Headline", 305f, 360f, 1350f, 70f, _serif,
+                fontSizes.headline, Ink, TextAlignmentOptions.Top);
+            _headline.text = "";
 
-            CreateText(_paper, "NoticeTitle",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(118f, -795f), new Vector2(620f, 22f), fontSizes.noticeTitle, Red, TextAlignmentOptions.TopLeft)
-                .text = "斯威克东区警局治安通告 / POLICE NOTICE";
+            _caption = CreateText(_paper, "Caption", 315f, 860f, 641f, 22f, _body,
+                fontSizes.caption, InkSoft, TextAlignmentOptions.TopLeft);
+            _caption.text = "";
 
-            CreateText(_paper, "NoticeBody",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(118f, -815f), new Vector2(620f, 58f), fontSizes.noticeBody, Ink, TextAlignmentOptions.TopLeft)
-                .text = "近期夜间浓雾频发，请各位市民尽量减少深夜独行砖瓦巷一带。\n如发现可疑人员或异常线索，请立即向东区警署莫里森警长报告。";
+            _noticeTitle = CreateText(_paper, "NoticeTitle", 323f, 903f, 600f, 26f, _bold,
+                fontSizes.noticeTitle, Red, TextAlignmentOptions.TopLeft);
+            _noticeTitle.text = "斯威克东区警局治安通告 / POLICE NOTICE";
 
-            // 右栏
-            _dateLine = CreateText(_paper, "DateLine",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(790f, -390f), new Vector2(520f, 22f), fontSizes.dateLine, Red, TextAlignmentOptions.TopLeft);
-            _dateLine.characterSpacing = 0.5f;
+            _noticeBody = CreateText(_paper, "NoticeBody", 323f, 931f, 605f, 48f, _body,
+                fontSizes.noticeBody, NoticeInk, TextAlignmentOptions.TopLeft);
+            _noticeBody.text = "近期夜间浓雾频发，请各位市民尽量减少深夜独行砖瓦巷一带。\n如发现可疑人员或异常线索，请立即向东区警署莫里森警长报告。";
+            _noticeBody.lineSpacing = 26f;
 
-            _subhead = CreateText(_paper, "Subhead",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(790f, -416f), new Vector2(530f, 46f), fontSizes.subhead, Ink, TextAlignmentOptions.TopLeft);
+            _dateLine = CreateText(_paper, "DateLine", 1005f, 450f, 650f, 24f, _bold,
+                fontSizes.dateLine, Red, TextAlignmentOptions.TopLeft);
+            _dateLine.text = "";
 
-            _article = CreateText(_paper, "Article",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(790f, -462f), new Vector2(530f, 468f), fontSizes.article, Ink, TextAlignmentOptions.TopLeft);
+            _subhead = CreateText(_paper, "Subhead", 1005f, 478f, 650f, 40f, _serif,
+                fontSizes.subhead, Ink, TextAlignmentOptions.TopLeft);
+            _subhead.text = "";
 
-            // 屏幕左上角悬浮小标（在报纸外，始终压在纸面上）
-            BuildSideLabel();
+            _article = CreateText(_paper, "Article", 1005f, 522f, 650f, 462f, _bold,
+                fontSizes.article, Ink, TextAlignmentOptions.TopLeft);
+            _article.text = "";
 
-            // 圆形关闭按钮
-            BuildCloseButton();
-
-            ApplySizes();
-        }
-
-        private void BuildSideLabel()
-        {
-            if (root == null)
-            {
-                return;
-            }
-
-            var labelGo = new GameObject("SideLabel", typeof(RectTransform));
-            var label = (RectTransform)labelGo.transform;
-            label.SetParent(root, false);
-            label.anchorMin = new Vector2(0f, 1f);
-            label.anchorMax = new Vector2(0f, 1f);
-            label.pivot = new Vector2(0f, 1f);
-            label.anchoredPosition = new Vector2(36f, -16f);
-            label.sizeDelta = new Vector2(560f, 86f);
-
-            CreateImage(label, "RedBar",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -4f), new Vector2(4f, 46f), Red, null);
-
-            var sideTitle = CreateText(label, "SideTitle",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(16f, 0f), new Vector2(540f, 34f), fontSizes.sideTitle, LabelText, TextAlignmentOptions.TopLeft);
-            sideTitle.text = "维多利亚时代情报 ·《斯威克邮报》";
-            sideTitle.characterSpacing = 1f;
-
-            var sideSub = CreateText(label, "SideSub",
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(16f, -36f), new Vector2(540f, 20f), fontSizes.sideSubtitle, LabelSub, TextAlignmentOptions.TopLeft);
-            sideSub.text = "随探案进度实时更新舆论与社会暗线 · 还原1895年英伦风貌";
-            sideSub.characterSpacing = 0.5f;
-        }
-
-        private void BuildCloseButton()
-        {
-            var go = new GameObject("Close",
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(_paper, false);
-            rect.anchorMin = new Vector2(1f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(-28f, -88f);
-            rect.sizeDelta = new Vector2(64f, 64f);
-
-            var image = go.GetComponent<Image>();
-            image.sprite = GetCloseSprite();
-            image.color = Color.white;
-            image.preserveAspect = true;
-            image.raycastTarget = true;
-
-            var button = go.GetComponent<Button>();
-            button.targetGraphic = image;
+            Sprite closeSprite = Resources.Load<Sprite>("UI/Newspaper/Close");
+            Image closeImage = CreateImage(_paper, "Close", 1638f, 102f, 96f, 96f, Color.white);
+            closeImage.sprite = closeSprite;
+            closeImage.preserveAspect = true;
+            closeImage.raycastTarget = true;
+            var button = closeImage.gameObject.AddComponent<Button>();
+            button.targetGraphic = closeImage;
             button.transition = Selectable.Transition.None;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            var navigation = button.navigation;
+            navigation.mode = Navigation.Mode.None;
+            button.navigation = navigation;
             button.onClick.AddListener(Close);
-        }
+            closeButton = button;
 
-        private void BindBuilt()
-        {
-            _headline = FindText("Headline");
-            _dateLine = FindText("DateLine");
-            _subhead = FindText("Subhead");
-            _article = FindText("Article");
-            Transform close = _paper.Find("Close");
-            if (close != null && close.TryGetComponent(out Button button))
+            // 参考版式：左上角血迹压住角标与报头左缘，置于最上层但不拦截点击。
+            Sprite bloodStain = Resources.Load<Sprite>("UI/Newspaper/Stain");
+            if (bloodStain != null)
             {
-                button.onClick.AddListener(Close);
-            }
-
-            // 烘焙进预制体的 X 只有运行时生成的贴图，sprite 会丢；这里补回。
-            if (close != null && close.TryGetComponent(out Image closeImage) && closeImage.sprite == null)
-            {
-                closeImage.sprite = GetCloseSprite();
-                closeImage.color = Color.white;
-                closeImage.preserveAspect = true;
+                Image stainImage = CreateImage(_paper, "BloodStain", 188f, 50f, 432f, 453f, Color.white);
+                stainImage.sprite = bloodStain;
+                stainImage.preserveAspect = true;
+                stainImage.raycastTarget = false;
             }
 
             ApplySizes();
-        }
-
-        private TMP_Text FindText(string name)
-        {
-            if (_paper == null)
-            {
-                return null;
-            }
-
-            Transform child = _paper.Find(name);
-            return child != null ? child.GetComponent<TMP_Text>() : null;
         }
 
         private void ApplySizes()
@@ -416,61 +375,63 @@ namespace CoolingGame.Runtime.UI
                 fontSizes = new NewspaperFontSizes();
             }
 
-            SetSize(FindText("Masthead"), fontSizes.masthead);
-            SetSize(FindText("MastheadEn"), fontSizes.mastheadEn);
-            SetSize(FindText("IssueLeftTop"), fontSizes.issueTop);
-            SetSize(FindText("IssueLeftBottom"), fontSizes.issueBottom);
-            SetSize(FindText("IssueRightTop"), fontSizes.issueRightTop);
-            SetSize(FindText("IssueRightBottom"), fontSizes.issueRightBottom);
-            SetSize(FindText("VolumeLeft"), fontSizes.volume);
-            SetSize(FindText("VolumeRight"), fontSizes.volume);
-            SetSize(FindText("Caption"), fontSizes.caption);
-            SetSize(FindText("NoticeTitle"), fontSizes.noticeTitle);
-            SetSize(FindText("NoticeBody"), fontSizes.noticeBody);
-            SetSize(FindText("DateLine"), fontSizes.dateLine);
+            SetSize(_masthead, fontSizes.masthead);
+            SetSize(_mastheadEn, fontSizes.mastheadEn);
+            SetSize(_issueLeftTop, fontSizes.issueTop);
+            SetSize(_issueLeftBottom, fontSizes.issueBottom, 11f);
+            SetSize(_issueRightTop, fontSizes.issueRightTop);
+            SetSize(_issueRightBottom, fontSizes.issueRightBottom);
+            SetSize(_volumeLeft, fontSizes.volume);
+            SetSize(_volumeRight, fontSizes.volume);
+            SetSize(_caption, fontSizes.caption);
+            SetSize(_noticeTitle, fontSizes.noticeTitle);
+            SetSize(_noticeBody, fontSizes.noticeBody);
+            SetSize(_dateLine, fontSizes.dateLine);
+            SetSize(_subhead, fontSizes.subhead);
 
-            TMP_Text headline = _headline != null ? _headline : FindText("Headline");
-            if (headline != null)
+            if (_headline != null)
             {
-                headline.enableAutoSizing = true;
-                headline.fontSizeMin = Mathf.Max(1f, fontSizes.headlineMin);
-                headline.fontSizeMax = Mathf.Max(headline.fontSizeMin, fontSizes.headline);
-                headline.fontSize = fontSizes.headline;
+                float max = Mathf.Max(1f, fontSizes.headline);
+                float min = Mathf.Clamp(fontSizes.headlineMin, 1f, max);
+                _headline.enableAutoSizing = true;
+                _headline.fontSizeMin = min;
+                _headline.fontSizeMax = max;
+                _headline.fontSize = max;
             }
 
-            TMP_Text subhead = _subhead != null ? _subhead : FindText("Subhead");
-            SetSize(subhead, fontSizes.subhead);
-
-            TMP_Text article = _article != null ? _article : FindText("Article");
-            if (article != null)
+            if (_article != null)
             {
-                article.enableAutoSizing = fontSizes.articleAutoSize;
-                article.fontSizeMin = Mathf.Max(1f, fontSizes.articleMin);
-                article.fontSizeMax = Mathf.Max(article.fontSizeMin, fontSizes.article);
-                article.fontSize = fontSizes.article;
-                article.lineSpacing = fontSizes.articleLineSpacing;
-                article.paragraphSpacing = fontSizes.articleParagraphSpacing;
+                float max = Mathf.Max(1f, fontSizes.article);
+                float min = Mathf.Clamp(fontSizes.articleMin, 1f, max);
+                _article.enableAutoSizing = fontSizes.articleAutoSize;
+                _article.fontSizeMin = min;
+                _article.fontSizeMax = max;
+                _article.fontSize = max;
+                _article.lineSpacing = fontSizes.articleLineSpacing;
+                _article.paragraphSpacing = fontSizes.articleParagraphSpacing;
             }
-
-            SetSize(FindTextPath("Root/SideLabel/SideTitle"), fontSizes.sideTitle);
-            SetSize(FindTextPath("Root/SideLabel/SideSub"), fontSizes.sideSubtitle);
         }
 
-        private static void SetSize(TMP_Text text, float size)
+        private static void SetSize(TMP_Text text, float size, float autoSizeMin = 0f)
         {
             if (text == null)
             {
                 return;
             }
 
-            text.enableAutoSizing = false;
-            text.fontSize = Mathf.Max(1f, size);
-        }
-
-        private TMP_Text FindTextPath(string path)
-        {
-            Transform child = transform.Find(path);
-            return child != null ? child.GetComponent<TMP_Text>() : null;
+            float max = Mathf.Max(1f, size);
+            if (autoSizeMin > 0f && autoSizeMin < max)
+            {
+                text.enableAutoSizing = true;
+                text.fontSizeMin = Mathf.Max(1f, autoSizeMin);
+                text.fontSizeMax = max;
+                text.fontSize = max;
+            }
+            else
+            {
+                text.enableAutoSizing = false;
+                text.fontSize = max;
+            }
         }
 
         private void OnValidate()
@@ -499,29 +460,61 @@ namespace CoolingGame.Runtime.UI
             string subhead = lines.Length > 1 ? lines[1].Trim() : "";
             string article = lines.Length > 2 ? string.Join("\n", lines, 2, lines.Length - 2).Trim() : "";
 
-            // 有分段数据：未解锁的段落用污渍遮住（策划后续改 json 的 UnlockClueId 即可）
             if (data.Sections != null && data.Sections.Count > 0)
             {
-                var builder = new System.Text.StringBuilder();
-                foreach (NewspaperSectionData section in data.Sections)
+                if (string.IsNullOrEmpty(issue) && data.Sections[0] != null)
                 {
-                    if (section == null || string.IsNullOrEmpty(section.Text))
-                    {
-                        continue;
-                    }
-
-                    bool unlocked = string.IsNullOrEmpty(section.UnlockClueId)
-                                    || (_session != null && _session.Notebook.Contains(section.UnlockClueId));
-
-                    builder.AppendLine(unlocked ? section.Text : StainLine(section.Text.Length));
+                    issue = (data.Sections[0].Text ?? "").Trim();
                 }
 
-                article = builder.ToString().Trim();
+                if (string.IsNullOrEmpty(subhead) && data.Sections.Count > 1 && data.Sections[1] != null)
+                {
+                    subhead = (data.Sections[1].Text ?? "").Trim();
+                }
+
+                // Sections[0] 是日期行、Sections[1] 是副标题，不能再拼进正文。
+                if (data.Sections.Count > 2)
+                {
+                    var builder = new StringBuilder();
+                    for (int i = 2; i < data.Sections.Count; i++)
+                    {
+                        NewspaperSectionData section = data.Sections[i];
+                        if (section == null || string.IsNullOrEmpty(section.Text))
+                        {
+                            continue;
+                        }
+
+                        bool unlocked = string.IsNullOrEmpty(section.UnlockClueId)
+                                        || (_session != null && _session.Notebook.Contains(section.UnlockClueId));
+
+                        builder.AppendLine(unlocked ? section.Text : StainLine(section.Text.Length));
+                    }
+
+                    article = builder.ToString().Trim();
+                }
             }
 
             if (_headline != null) _headline.text = WrapTitle(data.Title);
             if (_dateLine != null) _dateLine.text = string.IsNullOrEmpty(issue) ? "斯威克邮报" : issue;
             if (_subhead != null) _subhead.text = subhead;
+            if (_caption != null) _caption.text = CaptionFor(data.Id);
+
+            if (_illustration != null)
+            {
+                Sprite illustration = string.IsNullOrEmpty(data.Id)
+                    ? null
+                    : Resources.Load<Sprite>("UI/Newspaper/" + data.Id);
+                if (illustration == null)
+                {
+                    illustration = Resources.Load<Sprite>("UI/Newspaper/N01");
+                }
+
+                _illustration.sprite = illustration;
+                _illustration.enabled = illustration != null;
+                _illustration.preserveAspect = false;
+                _illustration.color = Color.white;
+            }
+
             if (_article != null)
             {
                 // 正文里的污渍用美术的污渍图（TMP 内嵌 sprite）
@@ -536,6 +529,21 @@ namespace CoolingGame.Runtime.UI
                 }
 
                 _article.text = article;
+            }
+        }
+
+        private static string CaptionFor(string id)
+        {
+            switch (id)
+            {
+                case "N01":
+                    return "FIG. 1 — BRICK LANE, EAST SWICK IN THE NIGHT FOG";
+                case "N02":
+                    return "FIG. 2 — POLICE CORDON, EAST SWICK";
+                case "N03":
+                    return "FIG. 3 — EAST SWICK CHURCH, MOONLIT ALTAR";
+                default:
+                    return "";
             }
         }
 
@@ -573,24 +581,25 @@ namespace CoolingGame.Runtime.UI
         // ------------------------------------------------------------------
 
         private TextMeshProUGUI CreateText(Transform parent, string name,
-            Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
-            Vector2 position, Vector2 size, float fontSize, Color color, TextAlignmentOptions alignment)
+            float x, float y, float width, float height, TMP_FontAsset textFont,
+            float fontSize, Color color, TextAlignmentOptions alignment, float characterSpacing = 0f)
         {
             var go = new GameObject(name,
                 typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
             var rect = (RectTransform)go.transform;
             rect.SetParent(parent, false);
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.pivot = pivot;
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
 
             var text = go.GetComponent<TextMeshProUGUI>();
-            text.font = font;
+            text.font = textFont;
             text.fontSize = fontSize;
             text.color = color;
             text.alignment = alignment;
+            text.characterSpacing = characterSpacing;
             text.raycastTarget = false;
             text.textWrappingMode = TextWrappingModes.Normal;
             text.overflowMode = TextOverflowModes.Overflow;
@@ -598,82 +607,21 @@ namespace CoolingGame.Runtime.UI
         }
 
         private static Image CreateImage(Transform parent, string name,
-            Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot,
-            Vector2 position, Vector2 size, Color color, Sprite sprite)
+            float x, float y, float width, float height, Color color)
         {
-            var go = new GameObject(name,
-                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             var rect = (RectTransform)go.transform;
             rect.SetParent(parent, false);
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.pivot = pivot;
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(width, height);
 
             var image = go.GetComponent<Image>();
-            image.sprite = sprite;
             image.color = color;
             image.raycastTarget = false;
             return image;
-        }
-
-        private Sprite GetCloseSprite()
-        {
-            if (_closeSprite != null)
-            {
-                return _closeSprite;
-            }
-
-            const int size = 128;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                name = "NewspaperClose",
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp,
-            };
-
-            var pixels = new Color32[size * size];
-            var disk = new Color32(32, 30, 27, 255);
-            var ring = new Color32(190, 184, 171, 255);
-            var cross = new Color32(240, 236, 226, 255);
-            var clear = new Color32(0, 0, 0, 0);
-            const float half = (size - 1) * 0.5f;
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = x - half;
-                    float dy = y - half;
-                    float distance = Mathf.Sqrt(dx * dx + dy * dy);
-
-                    Color32 color = clear;
-                    if (distance <= 58f)
-                    {
-                        color = disk;
-                    }
-                    else if (distance <= 61f)
-                    {
-                        color = ring;
-                    }
-
-                    bool onCross = (Mathf.Abs(dx - dy) <= 4.2f || Mathf.Abs(dx + dy) <= 4.2f)
-                                   && Mathf.Abs(dx) <= 26f && Mathf.Abs(dy) <= 26f;
-                    if (onCross)
-                    {
-                        color = cross;
-                    }
-
-                    pixels[y * size + x] = color;
-                }
-            }
-
-            texture.SetPixels32(pixels);
-            texture.Apply();
-            _closeSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
-            _closeSprite.name = "NewspaperClose";
-            return _closeSprite;
         }
     }
 }

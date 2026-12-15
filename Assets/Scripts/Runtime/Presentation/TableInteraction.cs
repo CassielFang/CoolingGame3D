@@ -588,9 +588,55 @@ namespace CoolingGame.Runtime.Presentation
         /// </summary>
         private void OnActionResolved(ActionResult result)
         {
+            if (result != null && result.Success && _notebook != null && result.NewClues.Count > 0)
+            {
+                PlayClueFlight(result.NewClues);
+            }
+
             _pendingActionSourceId = null;
             _pendingActionSourcePosition = Vector3.zero;
             CloseDealBatch();
+        }
+
+        /// <summary>
+        /// 合成完成后，新线索从主卡所在位置飞向桌角的笔记本。
+        /// </summary>
+        private void PlayClueFlight(IReadOnlyList<ClueEntry> clues)
+        {
+            Camera cam = Camera.main;
+            Vector2 from = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            if (cam != null && _pendingActionSourcePosition != Vector3.zero)
+            {
+                Vector3 screen = cam.WorldToScreenPoint(_pendingActionSourcePosition);
+                if (screen.z >= 0f)
+                {
+                    from = new Vector2(screen.x, screen.y);
+                }
+            }
+
+            // 目标优先是桌面上那个合着的笔记本；找不到就退到屏幕右上角。
+            Vector2 to = new Vector2(Screen.width * 0.86f, Screen.height * 0.82f);
+            TableProp notebookProp = null;
+            var props = FindObjectsByType<TableProp>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < props.Length; i++)
+            {
+                if (props[i] != null && props[i].Kind == TableProp.PropKind.Notebook)
+                {
+                    notebookProp = props[i];
+                    break;
+                }
+            }
+
+            if (notebookProp != null && cam != null)
+            {
+                Vector3 screen = cam.WorldToScreenPoint(notebookProp.transform.position);
+                if (screen.z >= 0f)
+                {
+                    to = new Vector2(screen.x, screen.y);
+                }
+            }
+
+            _notebook.PlayClueFlight(clues, from, to);
         }
 
         /// <summary>进入阶段节点：一个节点发的牌是一批，节点结束就收口。</summary>

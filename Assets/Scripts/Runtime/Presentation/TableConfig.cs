@@ -126,14 +126,14 @@ public class TableConfig : MonoBehaviour
 
     [Header("右下角按钮（退出 / 重开）")]
     [Tooltip("按钮宽高，单位是参考分辨率 1920×1080 下的像素；图标按原比例显示")]
-    [SerializeField, Range(20f, 400f)] private float buttonWidth = 150f;
-    [SerializeField, Range(20f, 400f)] private float buttonHeight = 150f;
+    [SerializeField, Range(20f, 400f)] private float buttonWidth = 120f;
+    [SerializeField, Range(20f, 400f)] private float buttonHeight = 120f;
 
     [Tooltip("按钮距屏幕右边 / 下边的边距")]
-    [SerializeField, Range(0f, 200f)] private float buttonMargin = 30f;
+    [SerializeField, Range(0f, 200f)] private float buttonMargin = 24f;
 
     [Tooltip("两个按钮之间的间距")]
-    [SerializeField, Range(0f, 200f)] private float buttonGap = 20f;
+    [SerializeField, Range(0f, 200f)] private float buttonGap = 16f;
 
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);

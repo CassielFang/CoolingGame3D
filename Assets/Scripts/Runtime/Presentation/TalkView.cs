@@ -42,6 +42,8 @@ namespace CoolingGame.Runtime.Presentation
 
         private GameObject _portraitRoot;
         private Material _portraitMaterial;
+        private GameObject _backdropRoot;
+        private Material _backdropMaterial;
         private Coroutine _routine;
         private bool _active;
 
@@ -86,6 +88,13 @@ namespace CoolingGame.Runtime.Presentation
             _savedLightIntensity = keyLight != null ? keyLight.intensity : 1f;
             _savedAmbient = RenderSettings.ambientLight;
 
+            // 场景背景是从俯视桌面切到"坐在桌边"时真正拉开的空间，
+            // 没有对应地点背景图时退回纯色氛围。
+            TableEnvironment environment = FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
+            Texture2D backdrop = environment != null && catalog != null
+                ? catalog.BackgroundOf("scene/" + environment.CurrentSceneId)
+                : null;
+            ShowBackdrop(backdrop);
             ShowPortrait(texture);
 
             if (_routine != null) StopCoroutine(_routine);
@@ -148,6 +157,7 @@ namespace CoolingGame.Runtime.Presentation
             if (!entering)
             {
                 HidePortrait();
+                HideBackdrop();
 
                 // 交谈结束，桌角物件放回去
                 foreach (var prop in FindObjectsByType<TableProp>(FindObjectsInactive.Include))
@@ -238,6 +248,99 @@ namespace CoolingGame.Runtime.Presentation
             if (_portraitRoot != null)
             {
                 _portraitRoot.SetActive(false);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_backdropRoot == null || !_backdropRoot.activeSelf || targetCamera == null)
+            {
+                return;
+            }
+
+            // 背景板是相机的子物体，始终垂直于视线、在立绘和桌子后面。
+            // 交谈镜头目前是正交相机，所以不能按 FOV 算；两种投影都兜住。
+            const float distance = 8f;
+            float height = targetCamera.orthographic
+                ? targetCamera.orthographicSize * 2f
+                : 2f * distance * Mathf.Tan(targetCamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float width = height * Mathf.Max(0.1f, targetCamera.aspect);
+            _backdropRoot.transform.localPosition = new Vector3(0f, 0f, distance);
+            _backdropRoot.transform.localRotation = Quaternion.identity;
+            _backdropRoot.transform.localScale = new Vector3(width, height, 1f);
+        }
+
+        private void ShowBackdrop(Texture2D texture)
+        {
+            if (texture == null)
+            {
+                HideBackdrop();
+                return;
+            }
+
+            if (_backdropRoot == null)
+            {
+                _backdropRoot = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                _backdropRoot.name = "TalkBackdrop";
+                _backdropRoot.transform.SetParent(targetCamera.transform, false);
+                _backdropRoot.layer = 2;
+
+                var collider = _backdropRoot.GetComponent<Collider>();
+                if (collider != null)
+                {
+                    Destroy(collider);
+                }
+
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null)
+                {
+                    shader = Shader.Find("Universal Render Pipeline/Lit");
+                }
+
+                if (shader == null)
+                {
+                    Debug.LogError("[交谈] 找不到可用 shader，背景板无法显示");
+                    return;
+                }
+
+                _backdropMaterial = new Material(shader);
+                _backdropMaterial.SetFloat("_Surface", 0f);
+                _backdropMaterial.SetFloat("_Blend", 0f);
+                _backdropMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                _backdropMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+                _backdropMaterial.SetFloat("_ZWrite", 1f);
+                _backdropMaterial.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                _backdropMaterial.EnableKeyword("_EMISSION");
+                _backdropMaterial.SetColor("_EmissionColor", Color.black);
+                _backdropMaterial.renderQueue = 2000;
+
+                var renderer = _backdropRoot.GetComponent<Renderer>();
+                renderer.sharedMaterial = _backdropMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            if (_backdropMaterial == null)
+            {
+                return;
+            }
+
+            _backdropMaterial.SetTexture("_BaseMap", texture);
+            if (_backdropMaterial.HasProperty("_BaseColor"))
+            {
+                // 压暗一点，别抢对面人物和对话字。
+                _backdropMaterial.SetColor("_BaseColor", new Color(0.58f, 0.58f, 0.60f, 1f));
+            }
+
+            _backdropRoot.SetActive(true);
+            LateUpdate();
+        }
+
+        private void HideBackdrop()
+        {
+            if (_backdropRoot != null)
+            {
+                _backdropRoot.SetActive(false);
             }
         }
     }

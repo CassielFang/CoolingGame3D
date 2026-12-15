@@ -1,0 +1,279 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9355b4ed6197e464bb775370c3be98f7, type: 3}
+  m_Name: SceneProjectionLab
+  m_EditorClassIdentifier: Assembly-CSharp::FocusTest.SceneProjectionProfile
+  CasterMaterial: {fileID: 2100000, guid: 7d21a3db37032c94c8d16393f51f654b, type: 2}
+  ReceiverHeight: 0.012
+  UseCornerLight: 1
+  CornerLightTablePosition: {x: -1.08, y: 0.53}
+  CornerLightHeight: 1.6
+  CornerLightRange: 3
+  CornerLightSpotAngle: 58
+  CornerLightInnerSpotAngle: 38
+  CornerLightShadowStrength: 0.92
+  Scenes:
+  - SceneId: S00
+    DisplayName: "\u8B66\u5BDF\u5C40\xB7\u6848\u4EF6\u5BA4"
+    CornerLightColor: {r: 1, g: 0.96, b: 0.9, a: 1}
+    CornerLightIntensity: 1.8096967
+    Layers:
+    - Label: "S00-\u767E\u53F6\u7A97\u5F71"
+      Mask: {fileID: 2800000, guid: 5bfd55b8aab5eb84a9847c84e37493dc, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 1
+      Cutoff: 0.47987294
+      TablePosition: {x: -1.1128638, y: 0.8958651}
+      TableSize: {x: 1.7554722, y: 1.0883927}
+      RotationDegrees: -16.051609
+      Height: 0.58
+      Hidden: 0
+  - SceneId: S01
+    DisplayName: "\u7816\u74E6\u5DF7\u8857\u9053"
+    CornerLightColor: {r: 0.88, g: 0.93, b: 1, a: 1}
+    CornerLightIntensity: 0.9
+    Layers:
+    - Label: "S01-\u7EFF\u7ED2\u5E37\u5E55"
+      Mask: {fileID: 2800000, guid: 5ccd2c4fe29c5d74da12f2c9298acb2e, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.4, y: 0.44}
+      TableSize: {x: 0.3, y: 0.46}
+      RotationDegrees: 0
+      Height: 0.6
+      Hidden: 0
+    - Label: "S01-\u7EA2\u7ED2\u5E37\u5E55"
+      Mask: {fileID: 2800000, guid: ddc2148ca447b27479fe0a817f0e7446, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -0.71, y: 0.44}
+      TableSize: {x: 0.28, y: 0.44}
+      RotationDegrees: 0
+      Height: 0.6
+      Hidden: 0
+    - Label: "S01-\u5782\u5E54"
+      Mask: {fileID: 2800000, guid: f6c78c777934c9043b4cc38666b098cb, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.05, y: 0.75}
+      TableSize: {x: 0.9, y: 0.18}
+      RotationDegrees: 0
+      Height: 0.6
+      Hidden: 0
+    - Label: "S01-\u5E06\u8239\u6A21\u578B"
+      Mask: {fileID: 2800000, guid: 586091fc38b30b5499725f3f9389bd43, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.05, y: 0.33}
+      TableSize: {x: 0.26, y: 0.26}
+      RotationDegrees: -8
+      Height: 0.56
+      Hidden: 0
+    - Label: "S01-\u7EFF\u706F\u843D\u5730\u706F"
+      Mask: {fileID: 2800000, guid: 72c5bb925e491014b8db32dea36f746c, type: 3}
+      UseAlpha: 1
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -0.7, y: 0.345}
+      TableSize: {x: 0.2, y: 0.35}
+      RotationDegrees: 0
+      Height: 0.56
+      Hidden: 0
+  - SceneId: S02
+    DisplayName: "\u79C1\u4EBA\u4FF1\u4E50\u90E8"
+    CornerLightColor: {r: 1, g: 0.88, b: 0.72, a: 1}
+    CornerLightIntensity: 0.95
+    Layers:
+    - Label: "S02-\u7EA2\u7ED2\u5E37\u5E55"
+      Mask: {fileID: 2800000, guid: ddc2148ca447b27479fe0a817f0e7446, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.42, y: 0.46}
+      TableSize: {x: 0.28, y: 0.44}
+      RotationDegrees: 0
+      Height: 0.6
+      Hidden: 0
+    - Label: "S02-\u7559\u58F0\u673A"
+      Mask: {fileID: 2800000, guid: b27499a31cedf1940b75b8222a3d205e, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -0.72, y: 0.63}
+      TableSize: {x: 0.26, y: 0.26}
+      RotationDegrees: -18
+      Height: 0.56
+      Hidden: 0
+    - Label: "S02-\u6C34\u6676\u540A\u706F"
+      Mask: {fileID: 2800000, guid: cdf2d77490dcb254485c97a1f13cc825, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.15, y: 0.67}
+      TableSize: {x: 0.28, y: 0.28}
+      RotationDegrees: 0
+      Height: 0.56
+      Hidden: 0
+    - Label: "S02-\u94DC\u827A\u540A\u706F"
+      Mask: {fileID: 2800000, guid: b2d8f9e8dfe0f1b478ed1e80e5bd260e, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.04, y: 0.4}
+      TableSize: {x: 0.22, y: 0.22}
+      RotationDegrees: 10
+      Height: 0.56
+      Hidden: 0
+    - Label: "S02-\u7EA2\u82B1\u53F0\u706F"
+      Mask: {fileID: 2800000, guid: f62b4c3bd080c314eb108d65c984ba82, type: 3}
+      UseAlpha: 1
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -1.39, y: 0.34}
+      TableSize: {x: 0.24, y: 0.32}
+      RotationDegrees: 4
+      Height: 0.56
+      Hidden: 0
+    - Label: "S02-\u74F7\u8336\u676F"
+      Mask: {fileID: 2800000, guid: e21f68c1bc4335a4696fad211440e560, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -0.73, y: 0.3}
+      TableSize: {x: 0.18, y: 0.18}
+      RotationDegrees: -12
+      Height: 0.56
+      Hidden: 0
+  - SceneId: S03
+    DisplayName: "\u9752\u5E74\u8BFB\u4E66\u6C99\u9F99"
+    CornerLightColor: {r: 1, g: 0.93, b: 0.82, a: 1}
+    CornerLightIntensity: 0.95
+    Layers:
+    - Label: "S03-\u4E66\u5806A"
+      Mask: {fileID: 2800000, guid: d5aff29941e79df4b91c42fc4de678d3, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.4, y: 0.48}
+      TableSize: {x: 0.26, y: 0.26}
+      RotationDegrees: -18
+      Height: 0.56
+      Hidden: 0
+    - Label: "S03-\u4E66\u5806B"
+      Mask: {fileID: 2800000, guid: 4f2facddb9baa9f46be04309fb7cea6f, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.13, y: 0.48}
+      TableSize: {x: 0.24, y: 0.24}
+      RotationDegrees: 8
+      Height: 0.56
+      Hidden: 0
+    - Label: "S03-\u4E66\u5806C"
+      Mask: {fileID: 2800000, guid: 2531407cd7eaa364992ba88f0a3eaae4, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -0.85, y: 0.48}
+      TableSize: {x: 0.25, y: 0.25}
+      RotationDegrees: 16
+      Height: 0.56
+      Hidden: 0
+    - Label: "S03-\u7EBF\u7A3F\u5782\u5E54"
+      Mask: {fileID: 2800000, guid: 49f6bfc6fe7b1b04fa6c237d48052d99, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -1.05, y: 0.75}
+      TableSize: {x: 0.9, y: 0.18}
+      RotationDegrees: 0
+      Height: 0.6
+      Hidden: 0
+    - Label: "S03-\u697C\u68AF\u6276\u624B"
+      Mask: {fileID: 2800000, guid: 6b8980a67152934419b5d30056f00db6, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 0
+      Cutoff: 0.5
+      TablePosition: {x: -0.73, y: 0.3}
+      TableSize: {x: 0.26, y: 0.26}
+      RotationDegrees: 0
+      Height: 0.56
+      Hidden: 0
+    - Label: "S03-\u91D1\u82B1\u5E03\u7F69\u53F0\u706F"
+      Mask: {fileID: 2800000, guid: 9f5d38f63cce0ea4daf7d68f9ba395fc, type: 3}
+      UseAlpha: 1
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -1.34, y: 0.3}
+      TableSize: {x: 0.24, y: 0.24}
+      RotationDegrees: 0
+      Height: 0.56
+      Hidden: 0
+  - SceneId: S04
+    DisplayName: "\u6559\u5802"
+    CornerLightColor: {r: 0.86, g: 0.92, b: 1, a: 1}
+    CornerLightIntensity: 1.1
+    Layers:
+    - Label: "S04-\u54E5\u7279\u77F3\u6846\u7A97"
+      Mask: {fileID: 2800000, guid: f2b6e107aaa1bbc44ba96ba645318bf5, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -1.03, y: 0.56}
+      TableSize: {x: 0.86, y: 0.48}
+      RotationDegrees: 5
+      Height: 0.62
+      Hidden: 0
+    - Label: "S04-\u73AB\u7470\u5F69\u7A97"
+      Mask: {fileID: 2800000, guid: 9d0a64f08ccb1c3429877db7a028ffbf, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -1.43, y: 0.43}
+      TableSize: {x: 0.26, y: 0.26}
+      RotationDegrees: -8
+      Height: 0.62
+      Hidden: 0
+    - Label: "S04-\u5C16\u62F1\u5F69\u7A97"
+      Mask: {fileID: 2800000, guid: afff9d7072bdc024d952799a4304325a, type: 3}
+      UseAlpha: 0
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -0.7, y: 0.32}
+      TableSize: {x: 0.25, y: 0.25}
+      RotationDegrees: 4
+      Height: 0.62
+      Hidden: 0
+    - Label: "S04-\u73AB\u7470\u5F69\u7A97\u526A\u5F71"
+      Mask: {fileID: 2800000, guid: 1e2f6e698f8bfda45a0d3b6c02c75750, type: 3}
+      UseAlpha: 1
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -0.72, y: 0.62}
+      TableSize: {x: 0.2, y: 0.35}
+      RotationDegrees: 0
+      Height: 0.56
+      Hidden: 0
+    - Label: "S04-\u5C16\u62F1\u5F69\u7A97\u526A\u5F71"
+      Mask: {fileID: 2800000, guid: bb018e584c8e7f64f8a0fd6a5df6bd49, type: 3}
+      UseAlpha: 1
+      WhiteIsOpaque: 1
+      Cutoff: 0.5
+      TablePosition: {x: -1.37, y: 0.33}
+      TableSize: {x: 0.21, y: 0.315}
+      RotationDegrees: 0
+      Height: 0.56
+      Hidden: 0

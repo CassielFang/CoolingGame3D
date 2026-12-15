@@ -209,48 +209,8 @@ namespace CoolingGame.EditorTools
 
         private static void BuildNotebook(TMP_FontAsset font, ArtCatalog catalog)
         {
-            Canvas canvas = CreateCanvas("NotebookUI", 25);
-            RectTransform root = Stretch("Root", canvas.transform);
-
-            Image backdrop = StretchImage("Backdrop", root, new Color(0f, 0f, 0f, 0.15f));
-            backdrop.gameObject.SetActive(false);
-            backdrop.raycastTarget = true;
-
-            RectTransform book = Panel("Notebook", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(1320f, 1320f / 1.4953f), Vector2.zero);
-            var bookImage = book.gameObject.AddComponent<Image>();
-            bookImage.sprite = catalog.NotebookSprite;
-            bookImage.type = Image.Type.Simple;
-            bookImage.preserveAspect = false;
-            bookImage.raycastTarget = false;
-            bookImage.color = new Color(1f, 1f, 1f, 0.35f);
-
-            RectTransform clueList = Panel("ClueList", book, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(560f, 700f), new Vector2(84f, -110f));
-            RectTransform slotList = Panel("SlotList", book, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(520f, 560f), new Vector2(760f, -170f));
-
-            TMP_Text pageTitle = Text("PageTitle", book, "问题页", font, 26f, new Color(0.2f, 0.18f, 0.15f, 1f),
-                TextAlignmentOptions.TopLeft, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(480f, 36f), new Vector2(760f, -110f), true);
-            TMP_Text hint = Text("Hint", book, "", font, 18f, new Color(0.35f, 0.32f, 0.28f, 1f),
-                TextAlignmentOptions.BottomLeft, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(1100f, 28f), new Vector2(84f, 34f), false);
-
-            Button close = Button("Close", book, "合上", font, 22f, new Color(0.3f, 0.25f, 0.2f, 1f),
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(90f, 40f), new Vector2(-40f, -34f));
-            Button prev = Button("Prev", book, "<", font, 26f, new Color(0.3f, 0.25f, 0.2f, 1f),
-                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(56f, 44f), new Vector2(760f, 40f));
-            Button next = Button("Next", book, ">", font, 26f, new Color(0.3f, 0.25f, 0.2f, 1f),
-                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(56f, 44f), new Vector2(1230f, 40f));
-
-            var panel = canvas.gameObject.AddComponent<NotebookPanel>();
-            Bind(panel,
-                ("root", root), ("clueList", clueList), ("slotList", slotList),
-                ("pageTitle", pageTitle), ("hint", hint), ("closeButton", close),
-                ("prevPageButton", prev), ("nextPageButton", next), ("font", font));
-
-            Save(canvas.gameObject, "NotebookUI");
+            // 笔记本改由 Focus 的构建器生成（整本摊开 + 左页暗房晾片 + 右页问题页）。
+            FocusTest.EditorTools.NotebookUIBuilder.BuildPrefabOnly();
         }
 
         // ⑤ 报纸 ─────────────────────────────────────────────────────────

@@ -130,7 +130,23 @@ MonoBehaviour:
     Texture: {fileID: 2800000, guid: 33871a9927e1548418174845c19303c5, type: 3}
   - Key: char/p07_default
     Texture: {fileID: 2800000, guid: f1717bbcbd2f32a4a93959b809f0ea15, type: 3}
-  Backgrounds: []
+  Backgrounds:
+  - Key: scene/S02
+    Texture: {fileID: 2800000, guid: 03bb4960c2ea36046abb9bac73a6c9ce, type: 3}
+  - Key: scene/S03
+    Texture: {fileID: 2800000, guid: f5802660a30dbda40a97c3961ff6f9cf, type: 3}
+  - Key: scene/S04
+    Texture: {fileID: 2800000, guid: 38214c86c6903664ab2aaa2750a31965, type: 3}
+  - Key: "\u4FE1\u5C01"
+    Texture: {fileID: 2800000, guid: 7fc928f39258a124caf8828da0e8aa7f, type: 3}
+  - Key: "\u6253\u5F00\u7684\u4FE1\u4EF6"
+    Texture: {fileID: 2800000, guid: 402ab58725eb53449acdf0aaec075d19, type: 3}
+  - Key: "\u67D3\u8840\u7684\u8863\u670D"
+    Texture: {fileID: 2800000, guid: 5b783dbc35a7bc048b01e8981ed794e3, type: 3}
+  - Key: "\u796D\u575B\u5F69\u7ED8"
+    Texture: {fileID: 2800000, guid: 091b46ee1540e504795d424ff39c84e0, type: 3}
+  - Key: "\u4E24\u5F20\u5C38\u4F53\u7167\u7247"
+    Texture: {fileID: 2800000, guid: 70e648daa291a76469c248b5045a116f, type: 3}
   ActionPanelSprite: {fileID: 21300000, guid: 24ba0a0938f90cc41921e255ba4286f0, type: 3}
   CardSlotSprite: {fileID: 21300000, guid: b4e0a69eb644193418ed2f494d8b1382, type: 3}
   DialogueBoxSprite: {fileID: 21300000, guid: 999f9a944a858a64fb8d06f1079d9e0e, type: 3}

@@ -9,14 +9,14 @@
   },
   {
     "Id": "S02",
-    "BackgroundArtKey": ""
+    "BackgroundArtKey": "scene/S02"
   },
   {
     "Id": "S03",
-    "BackgroundArtKey": ""
+    "BackgroundArtKey": "scene/S03"
   },
   {
     "Id": "S04",
-    "BackgroundArtKey": ""
+    "BackgroundArtKey": "scene/S04"
   }
 ]

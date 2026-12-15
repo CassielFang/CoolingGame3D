@@ -14,10 +14,10 @@ namespace CoolingGame.Runtime.UI
     /// </summary>
     public sealed class GameControls : MonoBehaviour
     {
-        private const float DefaultButtonWidth = 150f;
-        private const float DefaultButtonHeight = 150f;
-        private const float DefaultMargin = 30f;
-        private const float DefaultGap = 20f;
+        private const float DefaultButtonWidth = 120f;
+        private const float DefaultButtonHeight = 120f;
+        private const float DefaultMargin = 24f;
+        private const float DefaultGap = 16f;
 
         private float buttonWidth = DefaultButtonWidth;
         private float buttonHeight = DefaultButtonHeight;
