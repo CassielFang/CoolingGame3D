@@ -37,6 +37,7 @@ NODE_H = 34.0
 COL_GAP = 78.0
 ROW_GAP = 12.0
 MARGIN = 40.0
+PARALLELOGRAM_SKEW = 12.0
 
 #: 门控类型的中文短名（图上空间小，不写全名）
 GATE_LABEL = {
@@ -44,8 +45,11 @@ GATE_LABEL = {
     "FlagSet": "flag",
     "ClueRecorded": "得线索",
     "CardOnDesk": "桌上有卡",
+    "CardInspected": "看过卡",
     "SceneIs": "在场景",
+    "SceneEntered": "到过场景",
     "ClueCount": "线索数",
+    "RecipePerformed": "已执行配方",
 }
 
 
@@ -62,14 +66,31 @@ def edge_color(dst: str) -> QColor:
     return EDGE_DIM
 
 
+def card_graph_shape(style_key: str) -> str:
+    """卡牌图里不同节点的边框形状：卡牌矩形、线索圆角、问题页平行四边形。"""
+    if style_key in ("location", "item", "person"):
+        return "rect"
+    if style_key == "page":
+        return "parallelogram"
+    return "rounded"
+
+
 class NodeItem(QGraphicsTextItem):
     """一个可点选的节点。payload 指向 schema 里的对象。"""
 
-    def __init__(self, key: str, label: str, style: str, payload: object):
+    def __init__(
+        self,
+        key: str,
+        label: str,
+        style: str,
+        payload: object,
+        shape_kind: str = "rounded",
+    ):
         super().__init__(label)
         self.key = key
         self.payload = payload
         self.style_key = style
+        self.shape_kind = shape_kind
         self.dimmed = False
         self.setFont(QFont("Microsoft YaHei", 9))
         self.setDefaultTextColor(TEXT)
@@ -94,13 +115,42 @@ class NodeItem(QGraphicsTextItem):
     def center_right(self) -> QPointF:
         return self.pos() + QPointF(NODE_W, self.boundingRect().height() / 2)
 
+    def _parallelogram_skew(self) -> float:
+        return min(PARALLELOGRAM_SKEW, self.boundingRect().width() * 0.18)
+
+    def border_path(self) -> QPainterPath:
+        """节点边框路径，供绘制和测试使用。"""
+        rect = self.boundingRect().adjusted(0.5, 0.5, -0.5, -0.5)
+        path = QPainterPath()
+        if self.shape_kind == "rect":
+            path.addRect(rect)
+        elif self.shape_kind == "parallelogram":
+            skew = min(PARALLELOGRAM_SKEW, rect.width() * 0.18)
+            path.moveTo(rect.left() + skew, rect.top())
+            path.lineTo(rect.right(), rect.top())
+            path.lineTo(rect.right() - skew, rect.bottom())
+            path.lineTo(rect.left(), rect.bottom())
+            path.closeSubpath()
+        else:
+            path.addRoundedRect(rect, 6, 6)
+        return path
+
+    def shape(self) -> QPainterPath:  # type: ignore[override]
+        """点击/悬停命中区域跟边框形状保持一致。"""
+        return self.border_path()
+
+    def _text_rect(self) -> QRectF:
+        rect = self.boundingRect()
+        if self.shape_kind == "parallelogram":
+            skew = self._parallelogram_skew()
+            return rect.adjusted(skew + 2, 5, -skew - 2, -5)
+        return rect.adjusted(8, 5, -8, -5)
+
     def paint(self, painter: QPainter | None, option, widget=None) -> None:
         if painter is None:
             return
         fill, stroke = CATEGORY_STYLE.get(self.style_key, ("#33302a", "#888"))
-        rect = self.boundingRect()
-        path = QPainterPath()
-        path.addRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
+        path = self.border_path()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.fillPath(path, QBrush(QColor(fill)))
         pen = QPen(QColor(stroke), 2.0 if self.isSelected() else 1.0)
@@ -109,7 +159,7 @@ class NodeItem(QGraphicsTextItem):
         # 文本：多行居中
         painter.setPen(QPen(TEXT))
         painter.setFont(self.font())
-        text_rect = rect.adjusted(8, 5, -8, -5)
+        text_rect = self._text_rect()
         flags = (
             int(Qt.AlignmentFlag.AlignLeft)
             | int(Qt.AlignmentFlag.AlignVCenter)
@@ -260,7 +310,9 @@ class GraphView(QGraphicsView):
             for chunk in chunks:
                 y = MARGIN
                 for key, label, style, payload in chunk:
-                    item = NodeItem(key, label, style, payload)
+                    item = NodeItem(
+                        key, label, style, payload, shape_kind=card_graph_shape(style)
+                    )
                     item.setPos(x, y)
                     self._scene.addItem(item)
                     placed[key] = item
@@ -298,26 +350,64 @@ class GraphView(QGraphicsView):
 
     # -- 卡牌图 -------------------------------------------------------------
 
-    def show_card_graph(self, bundle: CaseBundle) -> None:
+    def show_card_graph(
+        self,
+        bundle: CaseBundle,
+        *,
+        show_cards: bool = True,
+        show_clues: bool = True,
+        show_pages: bool = True,
+        card_categories: set[CardCategory] | None = None,
+        hidden_node_ids: set[str] | None = None,
+    ) -> None:
+        """画卡牌图。类别开关和单节点隐藏都来自左侧筛选复选框；默认全部显示。"""
         self._reset()
+        lookup = self._node_lookup(
+            bundle,
+            show_cards=show_cards,
+            show_clues=show_clues,
+            show_pages=show_pages,
+            card_categories=card_categories,
+            hidden_node_ids=hidden_node_ids,
+        )
+        if not lookup:
+            self._fit()
+            return
         if self.layout_mode == "layered":
-            self._show_layered(bundle)
+            self._show_layered(bundle, lookup)
         else:
-            self._show_by_category(bundle)
+            self._show_by_category(bundle, lookup)
         self._fit()
 
     # -- 分层布局（默认）：列 = 依赖深度 --------------------------------
 
     @staticmethod
-    def _node_lookup(bundle: CaseBundle) -> dict[str, tuple[str, str, object]]:
-        """id → (显示文本, 样式, 对象)。"""
+    def _node_lookup(
+        bundle: CaseBundle,
+        *,
+        show_cards: bool = True,
+        show_clues: bool = True,
+        show_pages: bool = True,
+        card_categories: set[CardCategory] | None = None,
+        hidden_node_ids: set[str] | None = None,
+    ) -> dict[str, tuple[str, str, object]]:
+        """id → (显示文本, 样式, 对象)。只收进筛选后可见的节点。"""
+        hidden = hidden_node_ids or set()
         table: dict[str, tuple[str, str, object]] = {}
-        for card in bundle.cards:
-            table[card.id] = (card.display_name, card.category.value.lower(), card)
-        for clue in bundle.clues:
-            table[clue.id] = (shorten(clue.text, 22), "clue", clue)
-        for page in bundle.question_pages:
-            table[page.id] = (page.title, "page", page)
+        if show_cards:
+            for card in bundle.cards:
+                if card.id in hidden:
+                    continue
+                if card_categories is None or card.category in card_categories:
+                    table[card.id] = (card.display_name, card.category.value.lower(), card)
+        if show_clues:
+            for clue in bundle.clues:
+                if clue.id not in hidden:
+                    table[clue.id] = (shorten(clue.text, 22), "clue", clue)
+        if show_pages:
+            for page in bundle.question_pages:
+                if page.id not in hidden:
+                    table[page.id] = (page.title, "page", page)
         return table
 
     @staticmethod
@@ -355,9 +445,13 @@ class GraphView(QGraphicsView):
         indexed.sort(key=key)
         return [node for _, node in indexed]
 
-    def _layered_layout(self, bundle: CaseBundle) -> dict[str, tuple[int, int]]:
+    def _layered_layout(
+        self,
+        bundle: CaseBundle,
+        lookup: dict[str, tuple[str, str, object]],
+    ) -> dict[str, tuple[int, int]]:
         """层级 = 从「没有前驱的节点」出发的最短距离；层内用重心法减少交叉。"""
-        allowed = set(self._node_lookup(bundle))
+        allowed = set(lookup)
         edges = self._edges_of(bundle, allowed)
 
         preds: dict[str, list[str]] = {k: [] for k in allowed}
@@ -429,9 +523,12 @@ class GraphView(QGraphicsView):
             for row, node in enumerate(nodes)
         }
 
-    def _show_layered(self, bundle: CaseBundle) -> None:
-        lookup = self._node_lookup(bundle)
-        positions = self._layered_layout(bundle)
+    def _show_layered(
+        self,
+        bundle: CaseBundle,
+        lookup: dict[str, tuple[str, str, object]],
+    ) -> None:
+        positions = self._layered_layout(bundle, lookup)
 
         by_column: dict[int, list[tuple[int, str]]] = {}
         for node_id, (column, row) in positions.items():
@@ -442,7 +539,9 @@ class GraphView(QGraphicsView):
             y = MARGIN + 20
             for _, node_id in sorted(by_column[column]):
                 label, style, payload = lookup[node_id]
-                item = NodeItem(node_id, label, style, payload)
+                item = NodeItem(
+                    node_id, label, style, payload, shape_kind=card_graph_shape(style)
+                )
                 item.setPos(x, y)
                 self._scene.addItem(item)
                 self._nodes[node_id] = item
@@ -453,11 +552,17 @@ class GraphView(QGraphicsView):
 
     # -- 分类布局（旧版，保留作对照） ---------------------------------------
 
-    def _show_by_category(self, bundle: CaseBundle) -> None:
+    def _show_by_category(
+        self,
+        bundle: CaseBundle,
+        lookup: dict[str, tuple[str, str, object]],
+    ) -> None:
         locations: list[tuple[str, str, str, object]] = []
         items: list[tuple[str, str, str, object]] = []
         people: list[tuple[str, str, str, object]] = []
         for card in bundle.cards:
+            if card.id not in lookup:
+                continue
             entry = (card.id, card.display_name, card.category.value.lower(), card)
             if card.category is CardCategory.Location:
                 locations.append(entry)
@@ -466,15 +571,23 @@ class GraphView(QGraphicsView):
             else:
                 people.append(entry)
 
-        clues = [(c.id, shorten(c.text, 22), "clue", c) for c in bundle.clues]
-        pages = [(p.id, p.title, "page", p) for p in bundle.question_pages]
+        clues = [
+            (c.id, shorten(c.text, 22), "clue", c)
+            for c in bundle.clues
+            if c.id in lookup
+        ]
+        pages = [
+            (p.id, p.title, "page", p)
+            for p in bundle.question_pages
+            if p.id in lookup
+        ]
 
         placed = self._lay_out_columns(
             [("地点 S", locations), ("物品 I", items), ("人物 P/MP", people),
              ("线索 C", clues), ("问题页 Q", pages)]
         )
 
-        for src, dst in self._edges_of(bundle, set(self._node_lookup(bundle))):
+        for src, dst in self._edges_of(bundle, set(lookup)):
             self._connect(placed.get(src), placed.get(dst), edge_color(dst))
 
     # -- 剧情图 -------------------------------------------------------------

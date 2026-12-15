@@ -24,8 +24,12 @@ from play import auto_play  # noqa: E402
 from schema import (  # noqa: E402
     Card,
     CardCategory,
+    CaseStage,
     Flow,
     FlowNode,
+    FlowNodeKind,
+    Gate,
+    GateKind,
     QuestionSlot,
     _sample_bundle,
     load_bundle,
@@ -119,6 +123,42 @@ def test_placeholder_downgrades_unreachable_rules() -> None:
     assert all(v.severity == "warning" for v in unreachable), [str(v) for v in unreachable]
 
 
+def test_recipe_performed_gate_rules() -> None:
+    """RecipePerformed 门控：配方必须在门控判定所在的节点内可执行（阶段匹配）。"""
+    # 正常：ST1（Stage1）门控 R001（Stage1）→ 不报 R08
+    ok = _sample_bundle()
+    ok.flow.nodes[0].completed_gate = Gate(kind=GateKind.RecipePerformed, target_id="R001")
+    assert not any(v.code == "R08" for v in design_check(ok)), [
+        str(v) for v in design_check(ok) if v.code == "R08"
+    ]
+
+    # 阶段不匹配：R001 要求 Stage2，但门控在 ST1（Stage1）完成时判定 → error
+    # （进入节点会重置「本节点已执行配方」，所以该配方在 ST1 内永远执行不了）
+    mismatch = _sample_bundle()
+    mismatch.flow.nodes[0].completed_gate = Gate(kind=GateKind.RecipePerformed, target_id="R001")
+    next(r for r in mismatch.recipes if r.id == "R001").required_case_stage = CaseStage.Stage2
+    bad = [v for v in design_check(mismatch) if v.code == "R08"]
+    assert bad, "阶段不匹配的 RecipePerformed 门控必须报 R08"
+    assert bad[0].severity == "error"
+    assert "阶段" in bad[0].message
+
+    # 指向不存在的配方 → error
+    missing = _sample_bundle()
+    missing.flow.nodes[0].completed_gate = Gate(kind=GateKind.RecipePerformed, target_id="R999")
+    bad = [v for v in design_check(missing) if v.code == "R08" and "R999" in v.message]
+    assert bad and bad[0].severity == "error", [str(v) for v in design_check(missing)]
+
+    # 下一节点的 EnterGate 在上一节点判定：R001 要求 Stage2，上一节点 ST1 是 Stage1 → error
+    enter = _sample_bundle()
+    enter.flow.nodes[1].enter_gates = [
+        Gate(kind=GateKind.RecipePerformed, target_id="R001")
+    ]
+    next(r for r in enter.recipes if r.id == "R001").required_case_stage = CaseStage.Stage2
+    bad = [v for v in design_check(enter) if v.code == "R08" and v.where == "ST2"]
+    assert bad and bad[0].severity == "error", [str(v) for v in design_check(enter)]
+    assert "上一节点阶段" in bad[0].message
+
+
 def test_auto_play_reports_where_it_stuck() -> None:
     bundle = _sample_bundle()
     bundle.question_pages[0].slots.append(QuestionSlot(id="empty", label="没有答案"))
@@ -146,7 +186,160 @@ def test_real_case_has_no_drc_errors() -> None:
 
 
 def test_real_case_flow_is_configured() -> None:
+    """新流程：ST1 / ST2 / ST3 / ST4(揭示) / ST5(Ending)。"""
     bundle = load_bundle(REAL_CASE)
     assert not flow_is_placeholder(bundle), "真实案件的流程不该还是占位骨架"
-    stages = [n for n in bundle.flow.nodes if n.kind.value == "Stage"]
-    assert len(stages) == 3, f"应该是三个阶段，实际 {len(stages)}"
+    assert [n.id for n in bundle.flow.nodes] == ["ST1", "ST2", "ST3", "ST4", "ST5"], (
+        "新流程应为 ST1/ST2/ST3/ST4(揭示)/ST5(Ending)"
+    )
+    nodes = {node.id: node for node in bundle.flow.nodes}
+    for stage_id in ("ST1", "ST2", "ST3", "ST4"):
+        assert nodes[stage_id].kind is FlowNodeKind.Stage, f"{stage_id} 应为 Stage"
+    assert nodes["ST5"].kind is FlowNodeKind.Ending, "ST5 应为 Ending"
+    assert nodes["ST5"].next_node_id is None
+    assert nodes["ST1"].next_node_id == "ST2"
+    assert nodes["ST2"].next_node_id == "ST3"
+    assert nodes["ST3"].next_node_id == "ST4"
+    assert nodes["ST4"].next_node_id == "ST5"
+
+
+def test_real_case_new_flow_fields() -> None:
+    """新字段契约：ST2 插前/移除 Q03、ST3 清 Q01/Q02/Q04 并加 Q05、ST4 移除非人物卡 + RecipePerformed(R030)。"""
+    bundle = load_bundle(REAL_CASE)
+    nodes = {node.id: node for node in bundle.flow.nodes}
+
+    # ST2：进入时移除 Q03，AddQuestionPageIds 按顺序插到最前（Q04 成为 Primary）
+    st2 = nodes["ST2"]
+    assert st2.add_question_pages_to_front, "ST2 的 AddQuestionPageIds 应插到最前"
+    assert "Q04" in st2.add_question_page_ids
+    assert "Q03" in st2.remove_question_page_ids
+    assert "Q04" not in st2.remove_question_page_ids
+
+    # ST3：Q04 完成后进入 ST3，移除 Q01/Q02/Q04 并追加 Q05
+    st3 = nodes["ST3"]
+    assert st3.case_stage is CaseStage.Stage2
+    assert set(st3.remove_question_page_ids) == {"Q01", "Q02", "Q04"}
+    assert st3.add_question_page_ids == ["Q05"]
+    # ST3 只发 I00ST3；I11 由 ST2 的 R018（与 P01 交谈）产出，靠 CrossScene 继续可用，不在这里补发。
+    assert st3.grant_card_ids == ["I00ST3"], "ST3 只发 I00ST3；P08/I12/I13 都挪到 ST4"
+    assert "I11" not in st3.grant_card_ids
+
+    # ST4：在 GrantCardIds 之前移除旧非人物卡；门控 = RecipePerformed(R030)
+    st4 = nodes["ST4"]
+    assert st4.case_stage is CaseStage.Stage2
+    assert st4.remove_non_person_cards, "ST4 应开启 RemoveNonPersonCards"
+    assert {"P08", "I12", "I13", "P02"} <= set(st4.grant_card_ids)
+    gate = st4.completed_gate
+    assert gate is not None
+    assert gate.kind is GateKind.RecipePerformed
+    assert gate.target_id == "R030"
+
+    # 空产出的 R030：阶段 2 可执行，成功 Perform 过即算（产出为空也算）
+    recipe = next(r for r in bundle.recipes if r.id == "R030")
+    assert recipe.required_case_stage is CaseStage.Stage2
+    assert not recipe.output_card_ids and not recipe.output_clue_ids
+    assert not recipe.output_question_page_ids
+    assert not recipe.consumed_card_ids
+
+
+def test_real_case_new_flow_auto_play() -> None:
+    """自动回放要真的走到 Ending，R030 在 ST4 执行一次，Q01/Q02 移除后不再要求完成。"""
+    bundle = load_bundle(REAL_CASE)
+    result = auto_play(bundle)
+
+    assert result.solved, result.text()[-1500:]
+    assert result.ended, "必须真的进入 ST5 Ending 节点"
+    assert result.stuck_at == ""
+    assert result.nodes_entered == ["ST1", "ST2", "ST3", "ST4", "ST5"]
+    assert result.clues == 34, f"应该拿到全部 34 条线索，实际 {result.clues}"
+
+    # Q01/Q02 在 ST3 进入时被移除（此时还没填满，属于设定取舍），不要求完成；
+    # 完成过的是 Q03、Q04、Q05。
+    assert result.completed_pages == {"Q03", "Q04", "Q05"}
+
+    # 空产出的 R030 只在 ST4 执行一次（阶段 2 的 ST2/ST3 不提前执行，也不重复执行）
+    r030_nodes = [node for node, recipe in result.fired_recipes if recipe == "R030"]
+    assert r030_nodes == ["ST4"], f"R030 应在 ST4 执行一次，实际 {r030_nodes}"
+    # 空产出配方也要在回放记录里留下执行痕迹（否则只看到门控「已执行」却查不到执行过什么）
+    assert "R030 调查" in result.text() and "空产出" in result.text(), result.text()[-800:]
+
+    # 问题本顺序：ST2 插前 Q04；ST3 移除三页后只剩 Q05；ST4 保持 Q05
+    assert result.pages_by_node["ST2"][0] == "Q04"
+    assert result.pages_by_node["ST3"] == ["Q05"]
+    assert result.pages_by_node["ST4"] == ["Q05"]
+    assert result.pages_by_node["ST5"] == ["Q05"]
+
+    # ST4 移除非人物卡（在发牌之前）：旧的 I10/S04/I00ST3 不在桌面；
+    # 人物卡与 ST4 新发的 P08/I12/I13 都在桌面（I12/I13 是物品卡，证明是「先移除、后发牌」）。
+    board = result.board_by_node["ST4"]
+    for gone in ("I10", "S04", "I00ST3"):
+        assert gone not in board, f"{gone} 应在 ST4 进入时被 RemoveNonPersonCards 移除"
+    for kept in ("P01", "P02", "MP01", "MP02", "P08", "I12", "I13"):
+        assert kept in board, f"{kept} 应在 ST4 桌面上"
+
+    # ST5 清桌面
+    assert result.board_by_node["ST5"] == set()
+
+
+def test_real_case_i11_persists_after_st2() -> None:
+    """I11 只在 ST2 由 R018（与 P01 交谈）产出，ST3 不补发；它必须继续可用。
+
+    I11 是 ST3 的 R027（调查 I00ST3 + I11）的必需材料，而 ST3 的 GrantCardIds
+    只有 [I00ST3]。若 I11 在 ST2 后不可用，自动回放会缺 C34 而卡在 ST3。
+    """
+    bundle = load_bundle(REAL_CASE)
+    result = auto_play(bundle)
+    assert result.solved, result.text()[-1500:]
+    assert "I11" in result.board_by_node["ST2"], "ST2 的 R018 应把 I11 放上桌面"
+    assert "I11" in result.board_by_node["ST3"], "I11 在 ST3 应仍可用（不靠 ST3 补发）"
+    assert ("ST3", "R027") in result.fired_recipes, "ST3 的 R027 以 I11 为材料"
+
+
+def test_real_case_dialogue_and_card_bindings() -> None:
+    """转场/对白/卡牌绑定不丢：VN00 开场、VN27 三天后、VN04/VN05 移到 R002/R003、VN26 结局、
+    R020→I12、I11 跨场景；并且这些绑定在自动回放轨迹里真的出现过。"""
+    bundle = load_bundle(REAL_CASE)
+    nodes = {node.id: node for node in bundle.flow.nodes}
+    recipes = {recipe.id: recipe for recipe in bundle.recipes}
+    cards = {card.id: card for card in bundle.cards}
+
+    # 开场黑屏挪到 OpeningDialogueId；「三天后」黑屏挂 ST2 进入；N03 只在 ST2 完成时触发
+    assert bundle.meta.opening_dialogue_id == "VN00"
+    assert bundle.meta.closing_dialogue_id is None
+    assert nodes["ST1"].enter_dialogue_id is None
+    assert nodes["ST2"].enter_dialogue_id == "VN27"
+    assert nodes["ST1"].completed_dialogue_id == "VN01"
+    assert nodes["ST2"].completed_dialogue_id == "VN02"
+    assert nodes["ST2"].completed_newspaper_id == "N03"
+    assert nodes["ST3"].completed_newspaper_id is None, "N03 只在完成 ST2 时触发一次"
+    assert nodes["ST5"].enter_dialogue_id == "VN26", "结局对白挂在 ST5 进入"
+
+    # VN04/VN05 从 R001 移到 R002/R003（分别调查 I01/I02）
+    assert recipes["R001"].show_dialogue_ids == []
+    assert recipes["R002"].show_dialogue_ids == ["VN04"]
+    assert recipes["R003"].show_dialogue_ids == ["VN05"]
+
+    # R020 = MP01 与 P02 的 Talk，产出 I12 短刀；I11 必须跨场景（ST3 的 R027 还要用）
+    assert recipes["R020"].primary_card_id == "P02"
+    assert recipes["R020"].required_detective_id == "MP01"
+    assert "I12" in recipes["R020"].output_card_ids
+    assert recipes["R027"].primary_card_id == "I00ST3"
+    assert "I11" in recipes["R027"].required_context_card_ids
+    assert cards["I11"].cross_scene is True, "I11 不跨场景则 ST3 的 R027 在真实引擎里做不了"
+    assert cards["I12"].display_name == "画师的短刀"
+
+    # 回放轨迹里能看到这些绑定真的触发过
+    result = auto_play(bundle)
+    assert result.solved, result.text()[-1500:]
+    text = result.text()
+    for expected in (
+        "开场对白 VN00「开场」",
+        "对白 VN27「第二阶段开场」",
+        "对白 VN04",
+        "对白 VN05",
+        "完成对白 VN01「第一阶段结束」",
+        "完成对白 VN02「教堂问讯之后」",
+        "解锁报纸 N03",
+        "对白 VN26「案件一的结局」",
+    ):
+        assert expected in text, f"回放轨迹里应记录：{expected}"

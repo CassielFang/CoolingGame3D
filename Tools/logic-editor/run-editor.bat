@@ -9,6 +9,7 @@ rem Usage:
 rem   run-editor.bat                 open the default case
 rem   run-editor.bat <case dir>      open a specific case
 rem   run-editor.bat --check         validate only, no window
+rem   run-editor.bat --recipes       open the recipe workbench directly
 
 setlocal
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-editor.ps1" %*

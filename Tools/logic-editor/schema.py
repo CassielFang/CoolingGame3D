@@ -93,6 +93,9 @@ class GateKind(str, Enum):
     #: 不能用 SceneIs：开局就在警局，SceneIs(S00) 会立刻成立。
     SceneEntered = "SceneEntered"
     ClueCount = "ClueCount"
+    #: 这条配方在**当前流程节点进入之后**成功 Perform 过（空产出配方也算）。
+    #: TargetId 是配方 Id（如 R030）。进入新节点时重置，见 play.py / CaseSession。
+    RecipePerformed = "RecipePerformed"
 
 
 class FlowNodeKind(str, Enum):
@@ -333,8 +336,15 @@ class FlowNode(Contract):
     # 进入效果 ---------------------------------------------------------------
     switch_to_scene_id: str | None = None
     clear_cards: bool = False
+    #: 进入节点时，**在 GrantCardIds 之前**移除所有 Category != Person 的卡
+    #: （Location/Item，已收起的旧卡与占位卡也算），保留人物卡；随后才发牌，
+    #: 所以本节点新发的 I12/I13 不会被误删。C# 对应 FlowNodeData.RemoveNonPersonCards。
+    remove_non_person_cards: bool = False
     grant_card_ids: list[str] = Field(default_factory=list)
     add_question_page_ids: list[str] = Field(default_factory=list)
+    #: True = AddQuestionPageIds 按给定顺序插到问题本最前面（第一页即 Primary），
+    #: 而不是追加到末尾。C# 对应 FlowNodeData.AddQuestionPagesToFront。
+    add_question_pages_to_front: bool = False
     remove_question_page_ids: list[str] = Field(default_factory=list)
     set_flags: list[str] = Field(default_factory=list)
     enter_dialogue_id: str | None = None
@@ -552,8 +562,9 @@ class Report:
 
 #: ID 格式（数据契约 §3.5）
 ID_RULES: dict[str, str] = {
-    # 卡牌覆盖地点卡(S)、物品卡(I)、人物卡(MP/SP/P)：设定集里这三类共用「人物/物品/地点」前缀
-    "card": r"^(?:I|S|MP|SP|P)\d{2}$",
+    # 卡牌覆盖地点卡(S)、物品卡(I)、人物卡(MP/SP/P)：设定集里这三类共用「人物/物品/地点」前缀。
+    # 手工阶段卡（ST3 的档案占位卡 I00ST3）用 \d{2}ST\d+ 后缀与基础卡区分，见 importer/settei.py。
+    "card": r"^(?:I|S|MP|SP|P)\d{2}(?:ST\d+)?$",
     "clue": r"^C\d{2}$",
     "question_page": r"^Q\d{2}$",
     "scene": r"^S\d{2}$",
@@ -597,7 +608,7 @@ def validate_bundle(bundle: CaseBundle) -> Report:
     detectives = _dupe_check(report, bundle.detectives, "detectives")
     dialogues = _dupe_check(report, bundle.dialogues, "dialogues")
     newspapers = _dupe_check(report, bundle.newspapers, "newspapers")
-    _dupe_check(report, bundle.recipes, "recipes")
+    recipes = _dupe_check(report, bundle.recipes, "recipes")
     nodes = _dupe_check(report, bundle.flow.nodes, "flow.nodes")
 
     for card in bundle.cards:
@@ -683,6 +694,7 @@ def validate_bundle(bundle: CaseBundle) -> Report:
         GateKind.CardInspected: ("卡牌", cards),
         GateKind.SceneIs: ("场景", scenes),
         GateKind.SceneEntered: ("场景", scenes),
+        GateKind.RecipePerformed: ("配方", recipes),
     }
     # 先把所有「设置 flag」的地方收集齐，再检查门控是否在等一个永远不来的 flag
     flag_setters: set[str] = set()
@@ -729,6 +741,19 @@ def validate_bundle(bundle: CaseBundle) -> Report:
             need(where, page_id, pages, "addQuestionPageIds")
         for page_id in node.remove_question_page_ids:
             need(where, page_id, pages, "removeQuestionPageIds")
+        # 扩展字段的兼容性：只报警告，不阻断旧数据/新流程（旧 JSON 缺省 false 即为合法）
+        if node.add_question_pages_to_front and not node.add_question_page_ids:
+            report.add_warning(
+                "add-front-without-pages",
+                "AddQuestionPagesToFront=true 但 AddQuestionPageIds 为空，这个标记不会产生任何效果",
+                where,
+            )
+        if node.remove_non_person_cards and node.clear_cards:
+            report.add_warning(
+                "remove-non-person-redundant",
+                "ClearCards 已经清空全部手牌，RemoveNonPersonCards 不会产生额外效果",
+                where,
+            )
 
     # FlagSet 引用的 flag 必须真的有人设置
     for flag_name in gate_flag_targets:

@@ -104,6 +104,14 @@ CARD_SUBGROUPS: list[tuple[str, CardCategory]] = [
     ("人物", CardCategory.Person),
 ]
 
+#: 左侧筛选复选框写在 QTreeWidgetItem 的 UserRole+1 上，和具体数据对象的 kind 区分开
+FILTER_CARD_GROUP = "filter:card_group"
+FILTER_CARD_CATEGORY = "filter:card_category"
+FILTER_CLUES = "filter:clues"
+FILTER_PAGES = "filter:question_pages"
+#: 会出现在卡牌图里的行类型；这些行逐项带筛选复选框
+FILTER_NODE_KINDS = frozenset({"cards", "clues", "question_pages"})
+
 #: 新建时的 ID 前缀与位数
 ID_PREFIX: dict[str, tuple[str, int]] = {
     "cards": ("I", 2),
@@ -816,15 +824,22 @@ class MainWindow(QMainWindow):
         self.case_dir = case_dir
         self.bundle: CaseBundle = load_bundle(case_dir)
         self.dirty = False
+        self._recipe_workbench: Any | None = None
+        #: 左侧取消勾选的节点 id；树重建后靠它恢复每一行的勾选状态
+        self._hidden_node_ids: set[str] = set()
 
         self.setWindowTitle(f"迷城双探 · 剧情逻辑编辑器 — {case_dir.parent.name}/{case_dir.name}")
         self.resize(1600, 950)
 
-        # 左：数据树
+        # 左：数据树（节点类别的勾选框只控制右侧「卡牌图」显示）
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["数据"])
+        self.tree.setHeaderLabels(["数据（勾选=卡牌图显示）"])
         self.tree.setColumnWidth(0, 240)
+        self.tree.setToolTip(
+            "勾选或取消左侧类别，控制右侧「卡牌图」显示哪些节点；剧情图不受影响。"
+        )
         self.tree.itemSelectionChanged.connect(self._on_tree_selection)
+        self.tree.itemChanged.connect(self._on_tree_item_changed)
 
         # 中：图
         self.graph = GraphView()
@@ -960,6 +975,12 @@ class MainWindow(QMainWindow):
         bar.addWidget(play_button)
 
         bar.addSeparator()
+
+        workbench = QAction("配方工坊", self)
+        workbench.triggered.connect(lambda _checked=False: self.open_recipe_workbench())
+        bar.addAction(workbench)
+
+        bar.addSeparator()
         hint = QLabel("  拖动/滚轮缩放 · 鼠标扫过节点看它的边 · 点节点看字段")
         hint.setStyleSheet("color:#8b8478;")
         bar.addWidget(hint)
@@ -976,29 +997,63 @@ class MainWindow(QMainWindow):
             child = QTreeWidgetItem([f"{obj.id}  {item_label(obj)}"])
             child.setData(0, Qt.ItemDataRole.UserRole, obj)
             child.setData(0, Qt.ItemDataRole.UserRole + 1, kind)
+            if kind in FILTER_NODE_KINDS:
+                child.setFlags(child.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                child.setCheckState(
+                    0,
+                    Qt.CheckState.Unchecked
+                    if obj.id in self._hidden_node_ids
+                    else Qt.CheckState.Checked,
+                )
+                child.setToolTip(
+                    0, "取消勾选后，这个节点不会出现在右侧「卡牌图」里"
+                )
             parent.addChild(child)
             if select_id is not None and getattr(obj, "id", None) == select_id:
                 target = child
 
-        def make_group(title: str) -> QTreeWidgetItem:
+        def make_group(title: str, marker: str | None = None) -> QTreeWidgetItem:
             group = QTreeWidgetItem([title])
             group.setForeground(0, QColor("#e6c07a"))
+            if marker is not None:
+                group.setData(0, Qt.ItemDataRole.UserRole + 1, marker)
+                group.setFlags(
+                    group.flags()
+                    | Qt.ItemFlag.ItemIsUserCheckable
+                    | Qt.ItemFlag.ItemIsAutoTristate
+                )
+                group.setToolTip(
+                    0, "勾选控制右侧「卡牌图」中是否显示此类节点（剧情图不受影响）"
+                )
             self.tree.addTopLevelItem(group)
             return group
 
         cards = self.bundle.cards
-        card_root = make_group(f"卡牌（{len(cards)}）")
+        card_root = make_group(f"卡牌（{len(cards)}）", FILTER_CARD_GROUP)
         for label, category in CARD_SUBGROUPS:
             subset = [c for c in cards if c.category is category]
             sub = QTreeWidgetItem([f"{label}（{len(subset)}）"])
             sub.setForeground(0, QColor("#c9bfa9"))
+            sub.setData(0, Qt.ItemDataRole.UserRole + 1, FILTER_CARD_CATEGORY)
+            sub.setData(0, Qt.ItemDataRole.UserRole + 2, category.value)
+            sub.setFlags(
+                sub.flags()
+                | Qt.ItemFlag.ItemIsUserCheckable
+                | Qt.ItemFlag.ItemIsAutoTristate
+            )
+            sub.setToolTip(0, "取消勾选后，卡牌图隐藏该类别的卡牌")
             card_root.addChild(sub)
             for card in subset:
                 add_child(sub, card, "cards")
 
         for title, kind in GROUPS:
             items = get_items(self.bundle, kind)
-            group = make_group(f"{title}（{len(items)}）")
+            marker = None
+            if kind == "clues":
+                marker = FILTER_CLUES
+            elif kind == "question_pages":
+                marker = FILTER_PAGES
+            group = make_group(f"{title}（{len(items)}）", marker)
             for obj in items:
                 add_child(group, obj, kind)
 
@@ -1132,8 +1187,40 @@ class MainWindow(QMainWindow):
     # -- 图 -----------------------------------------------------------------
 
     def refresh_graphs(self) -> None:
-        self.graph.show_card_graph(self.bundle)
+        self._refresh_card_graph()
         self.flow_graph.show_flow_graph(self.bundle)
+
+    def _refresh_card_graph(self) -> None:
+        self.graph.show_card_graph(self.bundle, hidden_node_ids=self._hidden_node_ids)
+
+    def _sync_hidden_from_tree(self) -> None:
+        """以左侧复选框为准，重算哪些节点该从卡牌图隐藏。"""
+        hidden: set[str] = set()
+        for item in self._iter_tree_items():
+            if item.data(0, Qt.ItemDataRole.UserRole + 1) not in FILTER_NODE_KINDS:
+                continue
+            obj = item.data(0, Qt.ItemDataRole.UserRole)
+            if obj is None:
+                continue
+            if item.checkState(0) != Qt.CheckState.Checked:
+                hidden.add(obj.id)
+        self._hidden_node_ids = hidden
+
+    def _on_tree_item_changed(self, item: QTreeWidgetItem, column: int) -> None:
+        """左侧筛选复选框变化 → 重画卡牌图；父级三态由 Qt 自动维护。"""
+        if column != 0:
+            return
+        marker = item.data(0, Qt.ItemDataRole.UserRole + 1)
+        if marker not in (
+            FILTER_CARD_GROUP,
+            FILTER_CARD_CATEGORY,
+            FILTER_CLUES,
+            FILTER_PAGES,
+            *FILTER_NODE_KINDS,
+        ):
+            return
+        self._sync_hidden_from_tree()
+        self._refresh_card_graph()
 
     def _fit_all(self) -> None:
         self.graph._fit()
@@ -1141,7 +1228,7 @@ class MainWindow(QMainWindow):
 
     def set_layout(self, mode: str) -> None:
         self.graph.layout_mode = mode
-        self.graph.show_card_graph(self.bundle)
+        self._refresh_card_graph()
         self.status.setText("布局：分层" if mode == "layered" else "布局：按类别")
 
     def _on_node_clicked(self, obj: Any, view: GraphView) -> None:
@@ -1245,7 +1332,52 @@ class MainWindow(QMainWindow):
         layout.addWidget(buttons)
         dialog.exec()
 
+    # -- 配方工坊 -----------------------------------------------------------
+
+    def open_recipe_workbench(self) -> None:
+        if self._recipe_workbench is not None:
+            self._recipe_workbench.show()
+            self._recipe_workbench.raise_()
+            self._recipe_workbench.activateWindow()
+            return
+        from ui.recipe_workbench import RecipeWorkbenchWindow
+
+        window = RecipeWorkbenchWindow(
+            self.bundle,
+            self.case_dir,
+            on_changed=self._on_workbench_changed,
+            on_saved=self._on_workbench_saved,
+            on_closed=self._on_workbench_closed,
+            parent=self,
+        )
+        self._recipe_workbench = window
+        window.show()
+
+    def _on_workbench_changed(self) -> None:
+        self._mark_dirty()
+
+    def _on_workbench_saved(self) -> None:
+        self.dirty = False
+        self.setWindowTitle(self.windowTitle().lstrip("* "))
+        self.run_validation()
+        self.status.setText(f"已保存 → {self.case_dir}")
+
+    def _on_workbench_closed(self, window: Any) -> None:
+        if self._recipe_workbench is window:
+            self._recipe_workbench = None
+        self._populate_tree()
+        self.refresh_graphs()
+        self.run_validation()
+
+    def _close_recipe_workbench(self) -> None:
+        window = self._recipe_workbench
+        if window is None:
+            return
+        self._recipe_workbench = None
+        window.discard_and_close()
+
     def reload(self) -> None:
+        self._close_recipe_workbench()
         self.bundle = load_bundle(self.case_dir)
         self.dirty = False
         self.props.show_object(None)
@@ -1280,6 +1412,7 @@ class MainWindow(QMainWindow):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
+        self._close_recipe_workbench()
         apply_parts(self.bundle, parts, dialog.mode())
         self._after_change("已从 xlsx 导入（未存盘）— Ctrl+S 保存", None)
 
@@ -1288,9 +1421,10 @@ def apply_dark_theme(app: QApplication) -> None:
     palette = QPalette()
     palette.setColor(QPalette.ColorRole.Window, QColor("#232220"))
     palette.setColor(QPalette.ColorRole.WindowText, QColor("#e8e0d0"))
-    palette.setColor(QPalette.ColorRole.Base, QColor("#1b1a17"))
-    palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#242320"))
-    palette.setColor(QPalette.ColorRole.Text, QColor("#e8e0d0"))
+    palette.setColor(QPalette.ColorRole.Base, QColor("#211f1c"))
+    palette.setColor(QPalette.ColorRole.AlternateBase, QColor("#2a2723"))
+    palette.setColor(QPalette.ColorRole.Text, QColor("#f2ecdf"))
+    palette.setColor(QPalette.ColorRole.PlaceholderText, QColor("#a89e8b"))
     palette.setColor(QPalette.ColorRole.Button, QColor("#2e2c28"))
     palette.setColor(QPalette.ColorRole.ButtonText, QColor("#e8e0d0"))
     palette.setColor(QPalette.ColorRole.Highlight, QColor("#7a5c2e"))
@@ -1299,11 +1433,44 @@ def apply_dark_theme(app: QApplication) -> None:
     app.setStyleSheet(
         """
         QTreeWidget, QTableWidget, QPlainTextEdit { background:#1b1a17; color:#e8e0d0; }
+        QLineEdit, QComboBox, QSpinBox, QListWidget, QTextEdit {
+            background:#262320; color:#f2ecdf;
+            border:1px solid #4d463b; border-radius:4px; padding:4px 6px;
+            selection-background-color:#7a5c2e; selection-color:#fff6e0;
+        }
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QListWidget:focus, QTextEdit:focus {
+            border:1px solid #c79a55;
+        }
+        QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QListWidget:disabled {
+            background:#201e1a; color:#8f8778;
+        }
+        QComboBox::drop-down { border:0; width:22px; }
+        QComboBox QAbstractItemView {
+            background:#262320; color:#f2ecdf; border:1px solid #4d463b;
+            selection-background-color:#7a5c2e; selection-color:#fff6e0;
+        }
+        QPushButton {
+            background:#35312a; color:#f2ecdf;
+            border:1px solid #575043; border-radius:4px; padding:5px 12px;
+        }
+        QPushButton:hover { background:#403b32; border-color:#8a7a5e; }
+        QPushButton:pressed { background:#2c2822; }
+        QPushButton:disabled { background:#25231f; color:#7d766a; }
+        QCheckBox { color:#e8e0d0; spacing:6px; }
+        QGroupBox {
+            border:1px solid #423d35; border-radius:6px; margin-top:10px;
+            padding-top:8px; color:#f0d9a8; font-weight:bold;
+        }
+        QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 4px; }
+        QTableWidget::item:selected { background:#5a4526; color:#fff6e0; }
         QHeaderView::section { background:#2e2c28; color:#c9bfa9; border:0; padding:4px; }
         QTabBar::tab { background:#2a2824; color:#b9b0a0; padding:6px 14px; }
         QTabBar::tab:selected { background:#3a352c; color:#f3e8cf; }
         QToolBar { background:#262420; spacing:6px; padding:4px; }
         QLabel { color:#c9bfa9; }
+        QMenu { background:#2a2723; color:#f2ecdf; border:1px solid #4d463b; padding:4px; }
+        QMenu::item { padding:6px 22px; }
+        QMenu::item:selected { background:#7a5c2e; color:#fff6e0; }
         """
     )
 
@@ -1346,6 +1513,15 @@ def main(argv: list[str] | None = None) -> int:
     if ICON_PATH.exists():
         app.setWindowIcon(QIcon(str(ICON_PATH)))
     apply_dark_theme(app)
+
+    if "--recipes" in argv:
+        from ui.recipe_workbench import RecipeWorkbenchWindow
+
+        recipes_window = RecipeWorkbenchWindow(
+            load_bundle(case_dir), case_dir, standalone=True
+        )
+        recipes_window.show()
+        return app.exec()
 
     window = MainWindow(case_dir)
     window.show()

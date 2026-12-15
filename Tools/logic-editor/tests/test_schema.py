@@ -102,3 +102,60 @@ def test_unknown_field_is_rejected(sample: CaseBundle) -> None:
     data["Recipes"][0]["SomethingNew"] = 1
     with pytest.raises(ValidationError):
         CaseBundle.model_validate(data)
+
+
+def test_new_flow_fields_round_trip(sample: CaseBundle, tmp_path) -> None:
+    """RemoveNonPersonCards / AddQuestionPagesToFront 落盘为 PascalCase，读回不丢。"""
+    import json
+
+    sample.flow.nodes[0].remove_non_person_cards = True
+    sample.flow.nodes[0].add_question_pages_to_front = True
+    save_bundle(sample, tmp_path)
+    raw = json.loads((tmp_path / "flow.json").read_text(encoding="utf-8"))
+    node_raw = raw["Nodes"][0]
+    assert node_raw["RemoveNonPersonCards"] is True
+    assert node_raw["AddQuestionPagesToFront"] is True
+    reloaded = load_bundle(tmp_path)
+    assert reloaded == sample
+    assert reloaded.flow.nodes[0].remove_non_person_cards is True
+    assert reloaded.flow.nodes[0].add_question_pages_to_front is True
+
+
+def test_recipe_performed_gate_serialization_and_validation(sample: CaseBundle, tmp_path) -> None:
+    """GateKind.RecipePerformed 序列化为字符串 'RecipePerformed'，TargetId 是配方 Id。"""
+    import json
+
+    sample.flow.nodes[0].completed_gate = Gate(kind=GateKind.RecipePerformed, target_id="R001")
+    save_bundle(sample, tmp_path)
+    raw = json.loads((tmp_path / "flow.json").read_text(encoding="utf-8"))
+    gate_raw = raw["Nodes"][0]["CompletedGate"]
+    assert gate_raw["Kind"] == "RecipePerformed"
+    assert gate_raw["TargetId"] == "R001"
+    reloaded = load_bundle(tmp_path)
+    gate = reloaded.flow.nodes[0].completed_gate
+    assert gate is not None
+    assert gate.kind is GateKind.RecipePerformed
+    assert gate.target_id == "R001"
+
+    # 指向不存在的配方要报错（否则玩家永远卡在 ST4）
+    broken = copy.deepcopy(sample)
+    broken.flow.nodes[0].completed_gate = Gate(kind=GateKind.RecipePerformed, target_id="R999")
+    report = validate_bundle(broken)
+    assert not report.ok
+    assert any("R999" in i.message and "配方" in i.message for i in report.errors), [
+        str(i) for i in report.errors
+    ]
+
+
+def test_card_id_allows_stage_suffix(sample: CaseBundle) -> None:
+    """手工阶段卡 I00ST3：\\d{2}ST\\d+ 后缀要通过 id-format，其它写法仍报错。"""
+    sample.cards.append(Card(id="I00ST3", display_name="阶段三档案", category=CardCategory.Item))
+    report = validate_bundle(sample)
+    assert not any(i.code == "id-format" for i in report.errors), [str(i) for i in report.errors]
+
+    broken = copy.deepcopy(sample)
+    broken.cards.append(Card(id="I00STX", display_name="坏后缀", category=CardCategory.Item))
+    report = validate_bundle(broken)
+    assert any(i.code == "id-format" and "I00STX" in i.message for i in report.errors), [
+        str(i) for i in report.errors
+    ]

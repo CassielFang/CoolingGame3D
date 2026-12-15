@@ -69,6 +69,19 @@ def test_edit_list_field(window) -> None:
     assert recipe.output_card_ids == ["I01", "I02", "I03"]
 
 
+def test_new_flow_node_fields_are_editable(window) -> None:
+    """新字段 RemoveNonPersonCards / AddQuestionPagesToFront 自动出现在属性面板且可改。"""
+    node = window.bundle.flow.nodes[0]
+    window.props.show_object(node)
+    assert window.props.apply_field(_row_of(window, "RemoveNonPersonCards"), "true")
+    assert node.remove_non_person_cards is True
+    assert window.props.apply_field(_row_of(window, "AddQuestionPagesToFront"), "true")
+    assert node.add_question_pages_to_front is True
+    # 关回去也可以
+    assert window.props.apply_field(_row_of(window, "RemoveNonPersonCards"), "false")
+    assert node.remove_non_person_cards is False
+
+
 def test_edit_list_accepts_chinese_comma(window) -> None:
     recipe = window.bundle.recipes[0]
     window.props.show_object(recipe)
@@ -354,3 +367,184 @@ def test_delete_cancelled_keeps_item(window, monkeypatch) -> None:
     window._select_in_tree(target)
     window.delete_selected()
     assert target in window.bundle.recipes
+
+
+# ---------------------------------------------------------------------------
+# 左侧筛选复选框 → 控制右侧卡牌图显示
+# ---------------------------------------------------------------------------
+
+
+def _filter_item(window: MainWindow, marker: str, category: str | None = None):
+    from PyQt6.QtCore import Qt
+
+    from ui.main import FILTER_CARD_CATEGORY
+
+    for item in window._iter_tree_items():
+        if item.data(0, Qt.ItemDataRole.UserRole + 1) != marker:
+            continue
+        if marker == FILTER_CARD_CATEGORY:
+            if item.data(0, Qt.ItemDataRole.UserRole + 2) == category:
+                return item
+        else:
+            return item
+    raise AssertionError(f"找不到筛选复选框 {marker} {category}")
+
+
+def _node_item(window: MainWindow, obj_id: str):
+    from PyQt6.QtCore import Qt
+
+    for item in window._iter_tree_items():
+        obj = item.data(0, Qt.ItemDataRole.UserRole)
+        if obj is not None and getattr(obj, "id", None) == obj_id:
+            return item
+    raise AssertionError(f"找不到树节点 {obj_id}")
+
+
+def test_uncheck_clues_hides_clues_from_card_graph(window) -> None:
+    from PyQt6.QtCore import Qt
+
+    from ui.main import FILTER_CLUES
+
+    clue_ids = {c.id for c in window.bundle.clues}
+    card_ids = {c.id for c in window.bundle.cards}
+    assert clue_ids <= set(window.graph._nodes)
+
+    _filter_item(window, FILTER_CLUES).setCheckState(0, Qt.CheckState.Unchecked)
+
+    assert not (clue_ids & set(window.graph._nodes)), "取消勾选线索后，图里不应该再有线索"
+    assert card_ids <= set(window.graph._nodes), "只隐藏线索，卡牌要保留"
+    assert all(
+        _node_item(window, clue_id).checkState(0) == Qt.CheckState.Unchecked
+        for clue_id in clue_ids
+    ), "父级取消勾选时，下面的每条线索也要跟着取消"
+
+    # 左树重建（改字段、增删后都会重建）后筛选状态要保留
+    window._populate_tree()
+    assert _filter_item(window, FILTER_CLUES).checkState(0) == Qt.CheckState.Unchecked
+    assert not (clue_ids & set(window.graph._nodes))
+    _filter_item(window, FILTER_CLUES).setCheckState(0, Qt.CheckState.Checked)
+    assert clue_ids <= set(window.graph._nodes)
+
+
+def test_uncheck_single_clue_hides_only_that_clue(window) -> None:
+    from PyQt6.QtCore import Qt
+
+    from ui.main import FILTER_CLUES
+
+    target = window.bundle.clues[0]
+    other_clues = {c.id for c in window.bundle.clues[1:]}
+
+    _node_item(window, target.id).setCheckState(0, Qt.CheckState.Unchecked)
+
+    assert target.id not in window.graph._nodes
+    assert other_clues <= set(window.graph._nodes)
+    assert target.id in window._hidden_node_ids
+    assert _filter_item(window, FILTER_CLUES).checkState(0) == Qt.CheckState.PartiallyChecked
+
+    window._populate_tree()
+    assert _node_item(window, target.id).checkState(0) == Qt.CheckState.Unchecked
+    assert target.id not in window.graph._nodes
+    assert other_clues <= set(window.graph._nodes)
+
+
+def test_uncheck_single_card_hides_only_that_card(window) -> None:
+    from PyQt6.QtCore import Qt
+
+    from schema import CardCategory
+    from ui.main import FILTER_CARD_CATEGORY, FILTER_CARD_GROUP
+
+    target = next(c for c in window.bundle.cards if c.category is CardCategory.Item)
+    siblings = {
+        c.id for c in window.bundle.cards
+        if c.category is CardCategory.Item and c.id != target.id
+    }
+
+    _node_item(window, target.id).setCheckState(0, Qt.CheckState.Unchecked)
+
+    assert target.id not in window.graph._nodes
+    assert siblings <= set(window.graph._nodes)
+    assert _filter_item(
+        window, FILTER_CARD_CATEGORY, CardCategory.Item.value
+    ).checkState(0) == Qt.CheckState.PartiallyChecked
+    assert _filter_item(window, FILTER_CARD_GROUP).checkState(0) == Qt.CheckState.PartiallyChecked
+
+
+def test_uncheck_card_category_hides_only_that_category(window) -> None:
+    from PyQt6.QtCore import Qt
+
+    from schema import CardCategory
+    from ui.main import FILTER_CARD_GROUP
+
+    people = CardCategory.Person
+    person_ids = {c.id for c in window.bundle.cards if c.category is people}
+    other_ids = {c.id for c in window.bundle.cards if c.category is not people}
+    assert person_ids
+
+    _filter_item(window, "filter:card_category", people.value).setCheckState(
+        0, Qt.CheckState.Unchecked
+    )
+
+    assert not (person_ids & set(window.graph._nodes))
+    assert other_ids <= set(window.graph._nodes)
+    group = _filter_item(window, FILTER_CARD_GROUP)
+    assert group.checkState(0) == Qt.CheckState.PartiallyChecked
+
+    # 切换布局后筛选仍然生效
+    window.set_layout("category")
+    assert not (person_ids & set(window.graph._nodes))
+    assert other_ids <= set(window.graph._nodes)
+    window.set_layout("layered")
+
+    # 父级取消勾选 → 所有卡牌类别一起隐藏
+    group.setCheckState(0, Qt.CheckState.Unchecked)
+    assert not ({c.id for c in window.bundle.cards} & set(window.graph._nodes))
+    # 线索和问题页不受父级影响
+    assert {c.id for c in window.bundle.clues} <= set(window.graph._nodes)
+
+
+def test_uncheck_pages_hides_pages(window) -> None:
+    from PyQt6.QtCore import Qt
+
+    from ui.main import FILTER_PAGES
+
+    page_ids = {p.id for p in window.bundle.question_pages}
+    assert page_ids
+    _filter_item(window, FILTER_PAGES).setCheckState(0, Qt.CheckState.Unchecked)
+    assert not (page_ids & set(window.graph._nodes))
+    assert {c.id for c in window.bundle.cards} <= set(window.graph._nodes)
+
+
+def test_card_graph_node_shapes(window) -> None:
+    from PyQt6.QtCore import QPointF
+
+    from ui.graph import card_graph_shape
+
+    assert card_graph_shape("location") == "rect"
+    assert card_graph_shape("item") == "rect"
+    assert card_graph_shape("person") == "rect"
+    assert card_graph_shape("clue") == "rounded"
+    assert card_graph_shape("page") == "parallelogram"
+
+    for layout in ("layered", "category"):
+        window.set_layout(layout)
+        nodes = window.graph._nodes
+        assert nodes, f"{layout} 布局没有画出节点"
+
+        for card in window.bundle.cards:
+            item = nodes[card.id]
+            assert item.shape_kind == "rect"
+            assert item.border_path().contains(QPointF(1.5, 1.5)), "卡牌应为直角矩形"
+
+        for clue in window.bundle.clues:
+            item = nodes[clue.id]
+            assert item.shape_kind == "rounded"
+            assert not item.border_path().contains(QPointF(1.5, 1.5)), "线索应保持圆角矩形"
+            assert item.border_path().contains(item.boundingRect().center())
+
+        for page in window.bundle.question_pages:
+            item = nodes[page.id]
+            assert item.shape_kind == "parallelogram"
+            path = item.border_path()
+            rect = item.boundingRect()
+            assert not path.contains(QPointF(2, 2)), "问题页左上角应为斜边"
+            assert path.contains(QPointF(2, rect.height() - 2)), "问题页左下角应为直角"

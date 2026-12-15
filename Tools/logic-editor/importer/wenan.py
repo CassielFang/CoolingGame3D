@@ -486,9 +486,19 @@ MERGE_INTO_PREVIOUS = {"VN03"}
 #: 源表里没有脚本 ID 的段 → 分到这个 ID
 UNTITLED_ID = "VN26"
 
+#: 开场黑屏对话（手工维护，见 MANUAL_DIALOGUES）→ 挂在 case.json 的 OpeningDialogueId
+OPENING_DIALOGUE_ID = "VN00"
+
+#: 第二阶段开场黑屏「三天后」→ 挂在 ST2.EnterDialogueId
+ST2_ENTER_DIALOGUE_ID = "VN27"
+
 #: 配方 → 它完成后播的剧情（「配方合成完成对话」那张表）
+#: VN04/VN05 从 R001（打开档案）挪到 R002/R003（分别调查 I01/I02），
+#: 让两起案子的旁白在玩家真正查看两份文件时再播。
 DIALOGUE_BINDINGS: dict[str, list[str]] = {
-    "R001": ["VN04", "VN05"],  # 打开案件档案：两起案子的旁白
+    "R001": [],                # 打开案件档案：不再播剧情（VN04/VN05 已挪到 R002/R003）
+    "R002": ["VN04"],          # 调查 I01：第一起案子的旁白
+    "R003": ["VN05"],          # 调查 I02：第二起案子的旁白
     "R004": ["VN06"],          # 调查现场记录一
     "R005": ["VN07"],          # 调查问话记录一
     "R006": ["VN08"],          # 调查尸检报告一
@@ -515,10 +525,12 @@ DIALOGUE_BINDINGS: dict[str, list[str]] = {
 }
 
 #: 阶段 → 主线剧情（「关卡流程对话」那张表）
+#: 新流程：ST1 完成 VN01；ST2 进入播「三天后」黑屏 + 完成播 VN02；
+#: ST4 是揭示节点（无对白）；ST5 结局播 VN26（VN26 首句配图「染血的衣服」）。
 FLOW_DIALOGUES: dict[str, dict[str, str]] = {
     "ST1": {"completed": "VN01"},  # 第一阶段结束：雪莉登场
-    "ST2": {"completed": "VN02"},  # 带走塞德里克
-    "ST4": {"enter": UNTITLED_ID},  # 结局
+    "ST2": {"enter": ST2_ENTER_DIALOGUE_ID, "completed": "VN02"},  # 三天后黑屏 → 带走塞德里克
+    "ST5": {"enter": UNTITLED_ID},  # 结局（原 ST4）
 }
 
 #: 报纸 → 哪里触发
@@ -579,6 +591,29 @@ def step_to_line(step: Step) -> DialogueLine:
     return DialogueLine(kind=DialogueKind.SceneChange, text=fix_date(step.text))
 
 
+#: 手工维护的黑屏转场对话。源表里没有这两段，所以不走 step_to_line/fix_date，
+#: 文本保持设定原样（1894 年，不能被 DATE_FIX 改成 1895）：
+#: - VN00「开场」→ case.json.OpeningDialogueId；
+#: - VN27「第二阶段开场」→ ST2.EnterDialogueId。
+MANUAL_DIALOGUES: dict[str, DialogueScript] = {
+    OPENING_DIALOGUE_ID: DialogueScript(
+        id=OPENING_DIALOGUE_ID,
+        title="开场",
+        lines=[
+            DialogueLine(
+                kind=DialogueKind.BlackScreen,
+                text="时间 1894年9月 英国 斯威克东区警长办公室",
+            )
+        ],
+    ),
+    ST2_ENTER_DIALOGUE_ID: DialogueScript(
+        id=ST2_ENTER_DIALOGUE_ID,
+        title="第二阶段开场",
+        lines=[DialogueLine(kind=DialogueKind.BlackScreen, text="三天后")],
+    ),
+}
+
+
 def build_dialogues(sections: list[Section]) -> list[DialogueScript]:
     scripts: list[DialogueScript] = []
     for section in merge_sections(sections):
@@ -590,7 +625,11 @@ def build_dialogues(sections: list[Section]) -> list[DialogueScript]:
                 lines=[step_to_line(step) for step in section.steps],
             )
         )
-    return scripts
+    # 手工黑屏按播放顺序插入：VN00（开场）→ VN01（第一阶段收尾）→ VN27（三天后）→ 其余。
+    # 这样数据文件里对话的排列顺序与玩家实际看到的一致；幂等重导入不会丢这两段。
+    opening = MANUAL_DIALOGUES[OPENING_DIALOGUE_ID]
+    interlude = MANUAL_DIALOGUES[ST2_ENTER_DIALOGUE_ID]
+    return [opening, *scripts[:1], interlude, *scripts[1:]]
 
 
 def build_newspapers(drafts: list[NewspaperDraft]) -> list[Newspaper]:
@@ -600,8 +639,11 @@ def build_newspapers(drafts: list[NewspaperDraft]) -> list[Newspaper]:
     ]
 
 
-def bind_to_recipes(bundle: CaseBundle, log: ReviewLog) -> None:
-    """把剧情 / 报纸挂到配方和阶段上。挂不上的地方记进校对清单。"""
+def bind_to_recipes(bundle: CaseBundle, log: ReviewLog, *, flow: bool = True) -> None:
+    """把剧情 / 报纸挂到配方和阶段上。挂不上的地方记进校对清单。
+
+    flow=False 时只挂配方上的台词/报纸（现存流程还是旧结构、等 --flow 重建时用）。
+    """
     by_id = {recipe.id: recipe for recipe in bundle.recipes}
     nodes = {node.id: node for node in bundle.flow.nodes}
     for recipe_id, dialogue_ids in DIALOGUE_BINDINGS.items():
@@ -623,15 +665,21 @@ def bind_to_recipes(bundle: CaseBundle, log: ReviewLog) -> None:
             continue
         log.block("报纸", newspaper_id, f"挂载目标 {target} 既不是配方也不是阶段")
 
-    for node_id, spec in FLOW_DIALOGUES.items():
-        node = nodes.get(node_id)
-        if node is None:
-            log.block("剧情", node_id, "这个阶段节点不存在，主线剧情挂不上去")
-            continue
-        if "enter" in spec:
-            node.enter_dialogue_id = spec["enter"]
-        if "completed" in spec:
-            node.completed_dialogue_id = spec["completed"]
+    if flow:
+        for node_id, spec in FLOW_DIALOGUES.items():
+            node = nodes.get(node_id)
+            if node is None:
+                log.block("剧情", node_id, "这个阶段节点不存在，主线剧情挂不上去")
+                continue
+            if "enter" in spec:
+                node.enter_dialogue_id = spec["enter"]
+            if "completed" in spec:
+                node.completed_dialogue_id = spec["completed"]
+
+    # 开场黑屏挂在 case.json 上（ST1 不用 EnterDialogueId 播开场，避免入口顺序歧义）。
+    # 只有对话真的在 bundle 里才挂，防止 settei --flow 先于文案导入落盘时留下悬空引用。
+    if any(dialogue.id == OPENING_DIALOGUE_ID for dialogue in bundle.dialogues):
+        bundle.meta.opening_dialogue_id = OPENING_DIALOGUE_ID
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -654,7 +702,14 @@ def main(argv: list[str] | None = None) -> int:
         bundle = load_bundle(CASE_DIR, lenient=True)
         bind_to_recipes(bundle, log)
         bundle.dialogues = build_dialogues(sections)
-        bundle.newspapers = build_newspapers(drafts)
+        # 报纸正文归文案导入器管，但「线索解锁段落」Sections 是手工维护的（源表没有
+        # 这一列）；重导入时按报纸 Id 接住旧 Sections，否则会被空列表冲掉。
+        old_sections = {paper.id: paper.sections for paper in bundle.newspapers}
+        incoming_papers = build_newspapers(drafts)
+        for paper in incoming_papers:
+            if not paper.sections and old_sections.get(paper.id):
+                paper.sections = old_sections[paper.id]
+        bundle.newspapers = incoming_papers
         save_bundle(bundle, CASE_DIR)
         print(f"数据已写入 {CASE_DIR}")
         print(

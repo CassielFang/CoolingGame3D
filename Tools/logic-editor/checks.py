@@ -23,7 +23,7 @@ _ROOT = Path(__file__).resolve().parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from schema import CaseBundle, CardCategory, GateKind, load_bundle  # noqa: E402
+from schema import CaseBundle, CardCategory, CaseStage, GateKind, Recipe, load_bundle  # noqa: E402
 
 PROJECT_ROOT = _ROOT.parents[1]
 DEFAULT_CASE = PROJECT_ROOT / "Assets" / "Resources" / "Cases" / "Chapter1"
@@ -98,6 +98,24 @@ def compute_reachable(bundle: CaseBundle) -> Reachable:
                     changed = True
 
     return Reachable(cards, clues, flags, pages)
+
+
+def _recipe_dead_reason(recipe: Recipe, reach: Reachable) -> str | None:
+    """静态判断这条配方是否永远执行不了（只依赖可达卡/flag/阶段）。
+
+    注意：不检查场景、办案人、消耗顺序——那些由 play.py 动态回放兜底。
+    """
+    if recipe.primary_card_id and recipe.primary_card_id not in reach.cards:
+        return f"主卡 {recipe.primary_card_id} 不可达"
+    missing = [c for c in recipe.required_context_card_ids if c not in reach.cards]
+    if missing:
+        return f"附加卡 {'、'.join(missing)} 不可达"
+    missing_flags = [f for f in recipe.required_flags if f not in reach.flags]
+    if missing_flags:
+        return f"前置 flag {'、'.join(missing_flags)} 永远不被设置"
+    if recipe.required_case_stage is CaseStage.NONE:
+        return "没有填 RequiredCaseStage（空值等于永远无法使用）"
+    return None
 
 
 def flow_is_placeholder(bundle: CaseBundle) -> bool:
@@ -216,17 +234,7 @@ def design_check(bundle: CaseBundle) -> list[Violation]:
 
     # --- R05 死配方 -------------------------------------------------------
     for recipe in bundle.recipes:
-        blocked = None
-        if recipe.primary_card_id and recipe.primary_card_id not in reach.cards:
-            blocked = f"主卡 {recipe.primary_card_id} 不可达"
-        else:
-            missing = [c for c in recipe.required_context_card_ids if c not in reach.cards]
-            if missing:
-                blocked = f"附加卡 {'、'.join(missing)} 不可达"
-            else:
-                missing_flags = [f for f in recipe.required_flags if f not in reach.flags]
-                if missing_flags:
-                    blocked = f"前置 flag {'、'.join(missing_flags)} 永远不被设置"
+        blocked = _recipe_dead_reason(recipe, reach)
         if blocked:
             violations.append(
                 Violation("R05", "warning", recipe.id, f"这条配方永远执行不了：{blocked}")
@@ -259,12 +267,19 @@ def design_check(bundle: CaseBundle) -> list[Violation]:
                 Violation("R07", "error", final_id, "结案页从未被解锁，案件无法结束")
             )
 
-    # --- R08 门控依赖不可达 -----------------------------------------------
+    # --- R08 门控依赖不可达 / 永不满足 -------------------------------------
+    recipes_by_id = {recipe.id: recipe for recipe in bundle.recipes}
+    predecessors: dict[str, list[str]] = {}
+    for node in bundle.flow.nodes:
+        if node.next_node_id:
+            predecessors.setdefault(node.next_node_id, []).append(node.id)
+
     for node in bundle.flow.nodes:
         gates = [*node.enter_gates, *( [node.completed_gate] if node.completed_gate else [] )]
         for gate in gates:
             target = gate.target_id
             problem = None
+            severity = dep
             if gate.kind is GateKind.QuestionPageCompleted and target not in reach.pages:
                 problem = f"问题页 {target} 不可达"
             elif gate.kind is GateKind.ClueRecorded and target not in reach.clues:
@@ -273,9 +288,48 @@ def design_check(bundle: CaseBundle) -> list[Violation]:
                 problem = f"卡牌 {target} 不可达"
             elif gate.kind is GateKind.FlagSet and target not in reach.flags:
                 problem = f"flag「{target}」永远不被设置"
+            elif gate.kind is GateKind.RecipePerformed:
+                # 配方在「当前流程节点进入之后」执行过才算数（进入节点会重置记录）。
+                # 所以除了配方本身可达，还必须能在门控判定所在的节点里执行（阶段要匹配）。
+                recipe = recipes_by_id.get(target)
+                if not target:
+                    problem = "RecipePerformed 门控缺少 TargetId"
+                elif recipe is None:
+                    problem = f"配方 {target} 不存在"
+                elif gate is node.completed_gate:
+                    if recipe.required_case_stage is not node.case_stage:
+                        problem = (
+                            f"配方 {target} 要求阶段 {recipe.required_case_stage.value}，"
+                            f"但节点 {node.id} 的阶段是 {node.case_stage.value}；"
+                            f"进入节点时「本节点已执行配方」会重置，"
+                            f"该配方在本节点内永远无法执行"
+                        )
+                        severity = "error"
+                    else:
+                        dead = _recipe_dead_reason(recipe, reach)
+                        if dead:
+                            problem = f"配方 {target} 永远执行不了（{dead}）"
+                else:
+                    pred_stages = [
+                        pred.case_stage
+                        for pred in bundle.flow.nodes
+                        if pred.id in predecessors.get(node.id, [])
+                    ]
+                    if pred_stages and recipe.required_case_stage not in pred_stages:
+                        stages = "、".join(sorted({stage.value for stage in pred_stages}))
+                        problem = (
+                            f"配方 {target} 要求阶段 {recipe.required_case_stage.value}，"
+                            f"但该门控在进入 {node.id} 前判定（上一节点阶段 {stages}），"
+                            f"永远无法满足"
+                        )
+                        severity = "error"
+                    else:
+                        dead = _recipe_dead_reason(recipe, reach)
+                        if dead:
+                            problem = f"配方 {target} 永远执行不了（{dead}）"
             if problem:
                 violations.append(
-                    Violation("R08", dep, node.id, f"门控永远满足不了：{problem}")
+                    Violation("R08", severity, node.id, f"门控永远满足不了：{problem}")
                 )
 
     return violations

@@ -2,11 +2,12 @@
 #
 # Python 查找顺序（找到第一个装了 PyQt6 的为止）：
 #   1. 环境变量 COOLING_TOOLS_PY（显式指定，最高优先级）
-#   2. 当前已激活的 conda 环境（CONDA_PREFIX）
-#   3. 从 conda base 推导出的 envs\cooling-tools
-#   4. 常见 Anaconda / Miniconda 安装位置的 envs\cooling-tools
-#   5. PATH 上的 python
-#   6. 退回 conda run -n cooling-tools
+#   2. 脚本目录下的本地 .venv（Tools/logic-editor/.venv）
+#   3. 当前已激活的 conda 环境（CONDA_PREFIX）
+#   4. 从 conda base 推导出的 envs\cooling-tools
+#   5. 常见 Anaconda / Miniconda 安装位置的 envs\cooling-tools
+#   6. PATH 上的 python
+#   7. 退回 conda run -n cooling-tools
 #
 # 用法：
 #   .\run-editor.ps1                    打开默认案件
@@ -37,6 +38,8 @@ $candidates = [System.Collections.Generic.List[string]]::new()
 
 # 环境变量常常带尾部空格（`set VAR=path && ...` 就会），统一 trim
 if ($env:COOLING_TOOLS_PY) { $candidates.Add($env:COOLING_TOOLS_PY.Trim()) }
+$localVenv = Join-Path $here '.venv\Scripts\python.exe'
+if (Test-Path $localVenv) { $candidates.Add($localVenv) }
 if ($env:CONDA_PREFIX) { $candidates.Add((Join-Path $env:CONDA_PREFIX.Trim() 'python.exe')) }
 
 $condaBase = $null
