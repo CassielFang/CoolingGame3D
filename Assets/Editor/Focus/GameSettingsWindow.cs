@@ -16,6 +16,7 @@ namespace FocusTest.EditorTools
     /// 「读取」则把场景 config 的值重新读回窗口；窗口打开时自动读取当前场景的 config。
     ///
     /// 窗口里的编辑只存在于缓存里，点保存才落到场景组件上（类比 Inspector 的延迟提交）。
+    /// 光晕分组（见 TableConfig.TutorGlowTabHeader）底部额外提供预设的保存 / 读取。
     /// </summary>
     public sealed class GameSettingsWindow : EditorWindow
     {
@@ -97,10 +98,78 @@ namespace FocusTest.EditorTools
 
             EditorGUILayout.EndScrollView();
 
+            // Play 中让改动立刻生效（滑条/颜色改完就刷新光晕），不用每次点「保存到场景」。
+            // 编辑模式保持延迟提交：只有点保存才写进场景组件。
+            if (Application.isPlaying && _serializedObject.ApplyModifiedProperties())
+            {
+                _config.Apply();
+            }
+
+            if (group.Name == TableConfig.TutorGlowTabHeader)
+            {
+                DrawTutorGlowPreset();
+            }
+
             EditorGUILayout.HelpBox(
                 "窗口里的改动在点「保存到场景」之前不会写入场景。\n" +
                 "保存会写入「" + _config.gameObject.name + "」上的 TableConfig，并标记场景未保存。",
                 MessageType.None);
+        }
+
+        /// <summary>光晕分组底部的预设区：保存 / 读取 Assets/Data/TutorGlowProfile.asset。</summary>
+        private void DrawTutorGlowPreset()
+        {
+            EditorGUILayout.Space(6f);
+            EditorGUILayout.LabelField("教学光晕预设", EditorStyles.boldLabel);
+
+            TutorGlowProfile profile = TutorGlowPresetUtility.Load(_config);
+            string presetPath = profile != null
+                ? AssetDatabase.GetAssetPath(profile)
+                : TutorGlowPresetUtility.PresetPath + "（尚未创建）";
+            EditorGUILayout.LabelField("预设资产", presetPath);
+
+            EditorGUILayout.HelpBox(
+                "改完参数点「保存到场景」立刻生效（Play 中实时刷新）；\n" +
+                "要让下次进 Play 仍保持，再点「保存为光晕预设」写进上面的资产。",
+                MessageType.Info);
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("保存为光晕预设", GUILayout.Height(26f)))
+                {
+                    // 先把窗口缓存的改动落到 config 上，存的是当前看到的值
+                    _serializedObject.ApplyModifiedProperties();
+                    TutorGlowPresetUtility.Save(_config);
+                    _serializedObject.Update();
+                    Repaint();
+                }
+
+                using (new EditorGUI.DisabledScope(profile == null))
+                {
+                    if (GUILayout.Button("从预设读取", GUILayout.Height(26f)))
+                    {
+                        if (TutorGlowPresetUtility.LoadInto(_config))
+                        {
+                            _serializedObject.Update();
+                            Repaint();
+                        }
+                    }
+                }
+
+                if (GUILayout.Button("重置闪烁曲线", GUILayout.Height(26f)))
+                {
+                    _serializedObject.ApplyModifiedProperties();
+                    _config.ResetBlinkCurve();
+                    EditorUtility.SetDirty(_config);
+                    if (!Application.isPlaying)
+                    {
+                        EditorSceneManager.MarkSceneDirty(_config.gameObject.scene);
+                    }
+
+                    _serializedObject.Update();
+                    Repaint();
+                }
+            }
         }
 
         private void DrawToolbar()

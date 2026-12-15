@@ -6,41 +6,26 @@ using UnityEngine.Rendering;
 namespace CoolingGame.Runtime.Presentation
 {
     /// <summary>
-    /// 教学高亮：按卡面 alpha 剪影做一圈**边缘光晕**，并做正弦呼吸。
+    /// 教学高亮：在卡牌可见面外围叠一张固定的“外发光边框”贴图
+    /// （默认用 Assets/Art/VFX/VFX_04_新卡外发光边框_520x670），并做呼吸闪烁。
     ///
-    /// 把当前可见那一面的贴图交给 <see cref="TutorGlowTexture"/> 生成一张
-    /// 带向外衰减的 RGBA 光晕图（按像素计算、带 padding），只用一个略大于卡面的
-    /// 四边形贴在卡牌中面：
-    ///  - 光晕形状逐像素贴合 alpha 剪影，不受卡牌网格分辨率限制；
-    ///  - 卡面顶到图像边界、或整张图完全不透明，也一定能生成完整的一圈光；
-    ///  - 翻面时只换一张贴图，不用重建网格。
-    /// 贴图不可读时仍会生成矩形光晕，视觉上仍是边缘发光，不会退回实心亮板。
-    ///
-    /// 全部可调参数收在 <see cref="TutorGlowSettings"/>：TableConfig 在 Inspector
-    /// 里推过来，Play 中改任何一项都会立刻重建或刷新。
+    /// 贴图铺满的四边形 = 可见卡面实际尺寸 + 2×Width：
+    ///  - 光框始终贴着卡牌边缘，与卡面图片是否满画面/镂空无关；
+    ///  - 单张 Quad 贴在卡牌中面，不重建卡牌网格；
+    ///  - 参数全部来自 <see cref="TutorGlowSettings"/>，由 TableConfig 在 Inspector
+    ///    里推过来，Play 中改任何一项都会立刻重建或刷新。
     /// </summary>
     public sealed class TutorHighlight : MonoBehaviour
     {
         private const float DefaultWidth = 0.26f;
         private const float DefaultHeight = 0.30f;
-        private const float DefaultAlphaCutoff = 0.5f;
+
+        // VFX_04（520×670）里光带内缘距四边 42px：这圈边框映射成「卡牌轮廓外扩 Width」的边距，
+        // 中间空腔映射到卡牌可见轮廓。这样改 Width 时亮线始终贴着卡牌边缘，而不是浮出去。
+        private const float GlowBorderFractionX = 42f / 520f;
+        private const float GlowBorderFractionY = 42f / 670f;
 
         private TutorGlowSettings _settings = TutorGlowSettings.Default;
-
-        /// <summary>每个可见面一张光晕贴图；按面缓存，翻面回来不用重算。</summary>
-        private struct GlowEntry
-        {
-            public Texture2D Texture;
-            public float PadX;
-            public float PadY;
-            public float FaceWidth;
-            public float FaceHeight;
-        }
-
-        private GlowEntry _frontGlow;
-        private GlowEntry _backGlow;
-        private bool _hasFrontGlow;
-        private bool _hasBackGlow;
 
         private GameObject _glow;
         private MeshFilter _filter;
@@ -51,7 +36,7 @@ namespace CoolingGame.Runtime.Presentation
         private bool _builtFaceUp;
         private float _time;
 
-        /// <summary>给某个卡牌套上沿轮廓的光晕；参数由 TableConfig 提供。</summary>
+        /// <summary>给某个卡牌套上外发光边框；参数由 TableConfig 提供。</summary>
         public static TutorHighlight Attach(GameObject target, TutorGlowSettings settings)
         {
             if (target == null)
@@ -73,26 +58,23 @@ namespace CoolingGame.Runtime.Presentation
         }
 
         /// <summary>
-        /// 整组替换光晕参数。宽度/分辨率/衰减变了才重建贴图；
-        /// 只改颜色/亮度/闪烁时下一帧直接生效，不重算纹理。
+        /// 整组替换光晕参数。宽度或贴图变了才重建四边形；
+        /// 只改颜色/亮度/闪烁时下一帧直接生效。
         /// </summary>
         public void SetSettings(TutorGlowSettings settings, bool rebuild = true)
         {
             TutorGlowSettings clamped = settings.Clamped();
 
-            bool textureChanged =
+            bool shapeChanged =
                 !Mathf.Approximately(clamped.Width, _settings.Width) ||
-                clamped.MaxResolution != _settings.MaxResolution ||
-                !Mathf.Approximately(clamped.FalloffPower, _settings.FalloffPower);
+                clamped.GlowTexture != _settings.GlowTexture;
 
             _settings = clamped;
 
-            if (!textureChanged)
+            if (!shapeChanged)
             {
                 return;
             }
-
-            InvalidateGlow();
 
             if (rebuild && Application.isPlaying)
             {
@@ -100,52 +82,36 @@ namespace CoolingGame.Runtime.Presentation
             }
         }
 
-        private void InvalidateGlow()
-        {
-            ReleaseGlowTexture(ref _frontGlow);
-            ReleaseGlowTexture(ref _backGlow);
-            _hasFrontGlow = false;
-            _hasBackGlow = false;
-        }
-
-        private static void ReleaseGlowTexture(ref GlowEntry entry)
-        {
-            if (entry.Texture == null)
-            {
-                return;
-            }
-
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
-            {
-                DestroyImmediate(entry.Texture);
-                entry = default;
-                return;
-            }
-#endif
-            Destroy(entry.Texture);
-            entry = default;
-        }
-
         private void Build()
         {
             if (_view == null)
             {
                 // 开局时桌面/卡牌可能还被主菜单藏着：includeInactive=true，
-                // 否则拿不到 CardView，就会误判成"没有卡面"而退回矩形光晕。
+                // 否则拿不到 CardView，会误判成"没有卡面"。
                 _view = GetComponentInParent<CardView>(true);
             }
 
             if (_view == null)
             {
-                Debug.LogWarning("[教学高亮] 挂点不在 CardView 下，只能退回矩形光晕", this);
+                Debug.LogWarning("[教学高亮] 挂点不在 CardView 下，光晕按默认卡牌尺寸摆放", this);
             }
 
             _builtFaceUp = _view == null || _view.IsFaceUp;
 
+            Texture2D glowTexture = _settings.GlowTexture;
+            if (glowTexture == null)
+            {
+                Debug.LogWarning("[教学高亮] 未设置光晕贴图（TutorGlow.GlowTexture），跳过光晕显示", this);
+                if (_renderer != null)
+                {
+                    _renderer.enabled = false;
+                }
+
+                return;
+            }
+
             float width = DefaultWidth;
             float height = DefaultHeight;
-            float alphaCutoff = DefaultAlphaCutoff;
 
             CardVisualProfile profile = Object.FindAnyObjectByType<CardVisualProfile>(FindObjectsInactive.Include);
             if (profile != null)
@@ -154,13 +120,16 @@ namespace CoolingGame.Runtime.Presentation
                 Vector2 cardSize = CardFactory.ResolveCardSize(art, profile);
                 width = cardSize.x;
                 height = cardSize.y;
-                alphaCutoff = profile.AlphaCutoff;
             }
 
-            GlowEntry entry = ResolveGlowTexture(width, height, alphaCutoff);
-            if (entry.Texture == null)
+            // 光框贴当前可见面的实际轮廓（优先用网格包围盒，镂空/异形卡也贴边；
+            // 拿不到网格时退回按贴图比例估算）
+            Vector2 faceCenter;
+            Vector2 faceSize;
+            if (!TryGetFaceRect(out faceCenter, out faceSize))
             {
-                return;
+                faceCenter = Vector2.zero;
+                faceSize = CardVisualProfile.FitTextureSize(ResolveFaceTexture(), width, height);
             }
 
             if (_mesh != null)
@@ -168,7 +137,7 @@ namespace CoolingGame.Runtime.Presentation
                 Destroy(_mesh);
             }
 
-            _mesh = BuildQuad(entry.FaceWidth + entry.PadX * 2f, entry.FaceHeight + entry.PadY * 2f);
+            _mesh = BuildQuad(faceCenter, faceSize, _settings.Width, GlowBorderFractionX, GlowBorderFractionY);
 
             EnsureMaterial();
             if (_material == null)
@@ -192,69 +161,15 @@ namespace CoolingGame.Runtime.Presentation
                 _renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
 
-            _material.SetTexture("_BaseMap", entry.Texture);
+            _material.SetTexture("_BaseMap", glowTexture);
             _filter.sharedMesh = _mesh;
             _renderer.sharedMaterial = _material;
+            _renderer.enabled = true;
 
-            // 贴图自带外扩的光晕，四边形比卡牌略大，直接放在卡牌中面
+            // 光框自带外扩边距，四边形比卡面略大，直接放在卡牌中面
             _glow.transform.localPosition = Vector3.zero;
             _glow.transform.localRotation = Quaternion.identity;
             _glow.transform.localScale = Vector3.one;
-        }
-
-        private GlowEntry ResolveGlowTexture(float width, float height, float alphaCutoff)
-        {
-            bool faceUp = _builtFaceUp;
-            if (faceUp ? _hasFrontGlow : _hasBackGlow)
-            {
-                GlowEntry cached = faceUp ? _frontGlow : _backGlow;
-                if (cached.Texture != null)
-                {
-                    return cached;
-                }
-            }
-
-            Texture2D face = ResolveFaceTexture();
-            // 正反面按贴图比例居中放进整张卡的框里；光晕也要跟实际这一面的尺寸一致。
-            Vector2 faceSize = CardVisualProfile.FitTextureSize(face, width, height);
-            float padX;
-            float padY;
-            Texture2D texture = TutorGlowTexture.Generate(
-                face,
-                faceSize.x,
-                faceSize.y,
-                _settings.Width,
-                alphaCutoff,
-                _settings.MaxResolution,
-                _settings.FalloffPower,
-                out padX,
-                out padY);
-
-            // 贴图不可读/全透明时 Generate 会给矩形光晕；只有内存分配失败才会是 null
-            var entry = new GlowEntry
-            {
-                Texture = texture,
-                PadX = texture != null ? padX : _settings.Width,
-                PadY = texture != null ? padY : _settings.Width,
-                FaceWidth = faceSize.x,
-                FaceHeight = faceSize.y,
-            };
-
-            if (texture != null)
-            {
-                if (faceUp)
-                {
-                    _frontGlow = entry;
-                    _hasFrontGlow = true;
-                }
-                else
-                {
-                    _backGlow = entry;
-                    _hasBackGlow = true;
-                }
-            }
-
-            return entry;
         }
 
         private Texture2D ResolveFaceTexture()
@@ -284,6 +199,49 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             return texture as Texture2D;
+        }
+
+        /// <summary>当前可见面的网格包围盒，换算到本挂点（= 卡牌根节点）的本地 XZ 平面。</summary>
+        private bool TryGetFaceRect(out Vector2 center, out Vector2 size)
+        {
+            center = Vector2.zero;
+            size = Vector2.zero;
+
+            Renderer renderer = _view != null ? _view.VisibleFaceRenderer : null;
+            MeshFilter filter = renderer != null ? renderer.GetComponent<MeshFilter>() : null;
+            Mesh mesh = filter != null ? filter.sharedMesh : null;
+            if (mesh == null || mesh.vertexCount == 0)
+            {
+                return false;
+            }
+
+            Bounds bounds = mesh.bounds;
+            float minX = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity;
+            float minZ = float.PositiveInfinity;
+            float maxZ = float.NegativeInfinity;
+
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = bounds.center + new Vector3(
+                    (i & 1) == 0 ? -bounds.extents.x : bounds.extents.x,
+                    (i & 2) == 0 ? -bounds.extents.y : bounds.extents.y,
+                    (i & 4) == 0 ? -bounds.extents.z : bounds.extents.z);
+                Vector3 local = transform.InverseTransformPoint(renderer.transform.TransformPoint(corner));
+                minX = Mathf.Min(minX, local.x);
+                maxX = Mathf.Max(maxX, local.x);
+                minZ = Mathf.Min(minZ, local.z);
+                maxZ = Mathf.Max(maxZ, local.z);
+            }
+
+            size = new Vector2(maxX - minX, maxZ - minZ);
+            if (size.x <= 0.0001f || size.y <= 0.0001f)
+            {
+                return false;
+            }
+
+            center = new Vector2((minX + maxX) * 0.5f, (minZ + maxZ) * 0.5f);
+            return true;
         }
 
         private void EnsureMaterial()
@@ -320,27 +278,65 @@ namespace CoolingGame.Runtime.Presentation
             }
         }
 
-        private static Mesh BuildQuad(float width, float height)
+        /// <summary>
+        /// 9 宫格四边形：卡牌轮廓区域铺贴图中间的空腔，四周 Width 宽的外扩边距铺贴图的光带。
+        /// <paramref name="borderX"/>/<paramref name="borderY"/> 是贴图里光带内缘的 UV 位置。
+        /// </summary>
+        private static Mesh BuildQuad(Vector2 faceCenter, Vector2 faceSize, float margin, float borderX, float borderY)
         {
-            float halfWidth = width * 0.5f;
-            float halfHeight = height * 0.5f;
+            float halfX = faceSize.x * 0.5f + margin;
+            float halfZ = faceSize.y * 0.5f + margin;
+
+            float[] xs =
+            {
+                faceCenter.x - halfX,
+                faceCenter.x - faceSize.x * 0.5f,
+                faceCenter.x + faceSize.x * 0.5f,
+                faceCenter.x + halfX,
+            };
+            float[] zs =
+            {
+                faceCenter.y - halfZ,
+                faceCenter.y - faceSize.y * 0.5f,
+                faceCenter.y + faceSize.y * 0.5f,
+                faceCenter.y + halfZ,
+            };
+            float[] us = { 0f, borderX, 1f - borderX, 1f };
+            float[] vs = { 0f, borderY, 1f - borderY, 1f };
+
+            var vertices = new List<Vector3>(16);
+            var uvs = new List<Vector2>(16);
+            for (int iz = 0; iz < 4; iz++)
+            {
+                for (int ix = 0; ix < 4; ix++)
+                {
+                    vertices.Add(new Vector3(xs[ix], 0f, zs[iz]));
+                    uvs.Add(new Vector2(us[ix], vs[iz]));
+                }
+            }
+
+            var triangles = new List<int>(54);
+            for (int iz = 0; iz < 3; iz++)
+            {
+                for (int ix = 0; ix < 3; ix++)
+                {
+                    int a = iz * 4 + ix;
+                    int b = a + 1;
+                    int c = a + 4;
+                    int d = c + 1;
+                    triangles.Add(a);
+                    triangles.Add(c);
+                    triangles.Add(b);
+                    triangles.Add(b);
+                    triangles.Add(c);
+                    triangles.Add(d);
+                }
+            }
 
             var mesh = new Mesh { name = "TutorGlowQuad" };
-            mesh.SetVertices(new List<Vector3>
-            {
-                new Vector3(-halfWidth, 0f, -halfHeight),
-                new Vector3(-halfWidth, 0f, halfHeight),
-                new Vector3(halfWidth, 0f, halfHeight),
-                new Vector3(halfWidth, 0f, -halfHeight),
-            });
-            mesh.SetUVs(0, new List<Vector2>
-            {
-                new Vector2(0f, 0f),
-                new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(1f, 0f),
-            });
-            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -364,7 +360,7 @@ namespace CoolingGame.Runtime.Presentation
 
         private void Update()
         {
-            // 翻面后可见面的剪影换了，换一张对应面的光晕贴图
+            // 翻面后可见面的比例可能变了，光框要按新的一面重新套边
             if (_view != null && _view.IsFaceUp != _builtFaceUp)
             {
                 Build();
@@ -383,16 +379,6 @@ namespace CoolingGame.Runtime.Presentation
             if (_mesh != null)
             {
                 Destroy(_mesh);
-            }
-
-            if (_frontGlow.Texture != null)
-            {
-                Destroy(_frontGlow.Texture);
-            }
-
-            if (_backGlow.Texture != null)
-            {
-                Destroy(_backGlow.Texture);
             }
         }
     }

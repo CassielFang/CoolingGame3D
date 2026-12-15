@@ -13,14 +13,13 @@ MonoBehaviour:
   m_Name: TutorGlowProfile
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Presentation.TutorGlowProfile
   settings:
-    Width: 0.018
-    Intensity: 1.8
-    BlinkSpeed: 1.2
-    AlphaMin: 0.42
-    AlphaMax: 0.82
-    Color: {r: 0.6226415, g: 0.5996352, b: 0.5721253, a: 1}
-    FalloffPower: 1.6
-    MaxResolution: 320
+    GlowTexture: {fileID: 2800000, guid: 5d70268467e944e8afee22cf33f0f80f, type: 3}
+    Width: 0.02
+    Intensity: 1.35
+    BlinkSpeed: 1.6
+    AlphaMin: 0.26
+    AlphaMax: 0.89
+    Color: {r: 1, g: 1, b: 1, a: 1}
     BlinkMode: 4
     BlinkCurve:
       serializedVersion: 2

@@ -70,11 +70,14 @@ public class TableConfig : MonoBehaviour
     [Tooltip("从回弹尺寸定回最终尺寸所用的时间（秒）")]
     [SerializeField, Range(0f, 2f)] private float stampSettleDuration = 0.20f;
 
-    [Header("开局教学高亮")]
+    /// <summary>光晕参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string TutorGlowTabHeader = "开局教学高亮（光晕）";
+
+    [Header(TutorGlowTabHeader)]
     [Tooltip("光晕的全部可调参数；Play 中改会立即重建或刷新")]
     [SerializeField] private TutorGlowSettings tutorGlow = TutorGlowSettings.Default;
 
-    [Tooltip("保存后的预设资产。Play 开始时自动加载；编辑器的「保存当前光晕设置」按钮会写入它")]
+    [Tooltip("保存后的预设资产。Play 开始时自动加载；编辑器「游戏设置」窗口或 TableConfig Inspector 的「保存当前光晕设置」按钮会写入它")]
     [SerializeField] private TutorGlowProfile tutorGlowProfile;
 
     [Header("桌面物件出场（报纸 / 笔记本）")]

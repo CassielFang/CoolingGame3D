@@ -24,13 +24,17 @@ namespace CoolingGame.Runtime.Presentation
 
     /// <summary>
     /// 开局教学光晕的全部可调参数。挂在 TableConfig 里直接编辑，
-    /// 编辑器的「保存当前光晕设置」按钮会把这一组值写进 TutorGlowProfile 资产，
+    /// 编辑器「游戏设置」窗口（Tools/策划/游戏设置）或 TableConfig Inspector 的
+    /// 「保存当前光晕设置」按钮会把这一组值写进 TutorGlowProfile 资产，
     /// 下次进 Play 时由 TableConfig 自动加载。
     /// </summary>
     [Serializable]
     public struct TutorGlowSettings
     {
-        [Tooltip("光晕从卡牌边缘向外的宽度（米）")]
+        [Tooltip("光晕贴图：外发光边框图（如 Assets/Art/VFX/VFX_04_新卡外发光边框_520x670）。贴图会铺满『可见卡面尺寸 + 2×Width』的四边形，中间应镂空，边框带透明衰减")]
+        public Texture2D GlowTexture;
+
+        [Tooltip("光晕从卡牌边缘向外的宽度（米）；贴图按这个宽度整体放大包住卡面")]
         [Range(0.002f, 0.08f)] public float Width;
 
         [Tooltip("光晕亮度倍率；大于 1 会吃到场景 Bloom，更像真正的光")]
@@ -45,14 +49,8 @@ namespace CoolingGame.Runtime.Presentation
         [Tooltip("最亮时的不透明度")]
         [Range(0f, 1f)] public float AlphaMax;
 
-        [Tooltip("光晕颜色")]
+        [Tooltip("光晕颜色；与贴图自带的颜色相乘（美术图想保持原色就填白）")]
         public Color Color;
-
-        [Tooltip("衰减幂次：越大光晕越窄、越贴边")]
-        [Range(0.2f, 4f)] public float FalloffPower;
-
-        [Tooltip("光晕贴图长边上限（像素）；越高越平滑，也越吃内存")]
-        [Range(64, 1024)] public int MaxResolution;
 
         [Tooltip("单次闪烁的形状。选「自定义曲线」后，用下面的 BlinkCurve 画任意亮暗节奏")]
         public TutorGlowBlinkMode BlinkMode;
@@ -62,14 +60,13 @@ namespace CoolingGame.Runtime.Presentation
 
         public static TutorGlowSettings Default => new TutorGlowSettings
         {
+            GlowTexture = null,
             Width = 0.018f,
             Intensity = 1.8f,
             BlinkSpeed = 1.6f,
             AlphaMin = 0.22f,
             AlphaMax = 0.82f,
-            Color = new Color(1f, 0.82f, 0.34f, 1f),
-            FalloffPower = 1.6f,
-            MaxResolution = 320,
+            Color = new Color(1f, 1f, 1f, 1f),
             BlinkMode = TutorGlowBlinkMode.Sine,
             BlinkCurve = CreatePulseCurve(),
         };
@@ -128,8 +125,6 @@ namespace CoolingGame.Runtime.Presentation
                 s.AlphaMax = s.AlphaMin;
             }
 
-            s.FalloffPower = Mathf.Clamp(s.FalloffPower, 0.2f, 6f);
-            s.MaxResolution = Mathf.Clamp(s.MaxResolution, 64, 1024);
             if (s.BlinkCurve == null || s.BlinkCurve.length == 0)
             {
                 s.BlinkCurve = CreatePulseCurve();

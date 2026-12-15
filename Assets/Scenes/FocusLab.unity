@@ -177,14 +177,13 @@ MonoBehaviour:
   stampBounceDuration: 0.2
   stampSettleDuration: 0.2
   tutorGlow:
+    GlowTexture: {fileID: 2800000, guid: 5d70268467e944e8afee22cf33f0f80f, type: 3}
     Width: 0.018
     Intensity: 1.8
     BlinkSpeed: 1.6
     AlphaMin: 0.22
     AlphaMax: 0.82
-    Color: {r: 1, g: 0.82, b: 0.34, a: 1}
-    FalloffPower: 1.6
-    MaxResolution: 320
+    Color: {r: 1, g: 1, b: 1, a: 1}
     BlinkMode: 0
     BlinkCurve:
       serializedVersion: 2
@@ -273,7 +272,7 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-  tutorGlowProfile: {fileID: 0}
+  tutorGlowProfile: {fileID: 11400000, guid: 49c5bf4da4cfe064c99d97a790ef54a8, type: 2}
   propIntroEnabled: 1
   propIntroDelay: 0.15
   propIntroDuration: 0.55
