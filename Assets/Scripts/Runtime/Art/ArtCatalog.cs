@@ -105,7 +105,21 @@ namespace CoolingGame.Runtime.Art
 
         public Texture2D PortraitOf(string artKey)
         {
-            return FindKeyed(Portraits, artKey);
+            Texture2D portrait = FindKeyed(Portraits, artKey);
+            if (portrait != null) return portrait;
+
+            // 对白使用人物编号，现有立绘按剪影编号登记。优先保留以后单独配置的立绘。
+            switch (artKey)
+            {
+                case "char/p08_default": // 监牢中的塞德里克
+                    return PortraitOf("char/p01_default");
+                case "char/p01_default":
+                    return FindKeyed(Portraits, "char/sp01_default");
+                case "char/p02_default":
+                    return FindKeyed(Portraits, "char/sp02_default");
+                default:
+                    return null;
+            }
         }
 
         public Texture2D BackgroundOf(string artKey)

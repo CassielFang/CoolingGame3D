@@ -587,41 +587,10 @@ namespace FocusTest
                 return null;
             }
 
-            Ray ray = cam.ScreenPointToRay(screenPoint);
-            int count = Physics.RaycastNonAlloc(ray, _hits, 500f, ~0, QueryTriggerInteraction.Ignore);
-            if (count <= 0)
-            {
-                return null;
-            }
-
-            int nearest = 0;
-            for (int i = 1; i < count; i++)
-            {
-                if (_hits[i].distance < _hits[nearest].distance)
-                {
-                    nearest = i;
-                }
-            }
-
-            // 最近的命中不是牌（桌面/道具/墙）就说明牌被挡住了
-            Collider collider = _hits[nearest].collider;
-            if (collider == null)
-            {
-                return null;
-            }
-
-            CardInteract interact = collider.GetComponentInParent<CardInteract>();
-            if (interact == null)
-            {
-                return null;
-            }
-
-            if (interact == CardInteract.Dragged && !_showWhileDragging)
-            {
-                return null;
-            }
-
-            return interact.GetComponentInParent<CardView>();
+            CardView card = CardView.Pick(cam.ScreenPointToRay(screenPoint), 500f);
+            if (card == null || (!_showWhileDragging && CardInteract.Dragged != null &&
+                card.gameObject == CardInteract.Dragged.gameObject)) return null;
+            return card;
         }
 
         /// <summary>碰撞体被关掉的牌（选中/拖拽）射线打不到，用屏幕矩形兜底。</summary>
@@ -667,7 +636,7 @@ namespace FocusTest
                     continue;
                 }
 
-                if (IsCardOccluded(card))
+                if (!card.Covers(cam.ScreenPointToRay(screenPoint)) || IsCardOccluded(card))
                 {
                     continue;
                 }
@@ -832,7 +801,7 @@ namespace FocusTest
 
         /// <summary>
         /// 卡牌是否被遮挡：在可见牌面上取 9 个采样点，
-        /// 任意一点被其它碰撞体（场景物件/其它牌）或 UI 挡住，就认为这张牌被遮挡。
+        /// 场景物件和 UI 仍可挡住提示，牌与牌之间只看指针实际落点。
         /// </summary>
         private bool IsCardOccluded(CardView card)
         {
@@ -895,7 +864,7 @@ namespace FocusTest
                     for (int i = 0; i < count; i++)
                     {
                         Collider hitCollider = _hits[i].collider;
-                        if (hitCollider == null)
+                        if (hitCollider == null || hitCollider.GetComponentInParent<CardView>() != null)
                         {
                             continue;
                         }

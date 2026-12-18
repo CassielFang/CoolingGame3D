@@ -62,6 +62,7 @@ public class CardInteract : MonoBehaviour
     [System.NonSerialized] private float _selectedScale = 1.08f;
 
     private bool _selected;
+    private float _heightBeforeSelection;
 
     [Tooltip("射线最远距离。")]
     [SerializeField] private float rayDistance = 50f;
@@ -95,7 +96,7 @@ public class CardInteract : MonoBehaviour
 
     /// <summary>抓起前的位置。</summary>
     /// <summary>抓起前的位置（y 已经贴回桌面，直接赋值不会悬空）。</summary>
-    public Vector3 GrabOrigin => new Vector3(_grabOrigin.x, liftClearance, _grabOrigin.z);
+    public Vector3 GrabOrigin => _grabOrigin;
 
     /// <summary>
     /// 松手时的裁决钩子：返回 <see cref="DropDisposition.Reject"/> 退回原位，
@@ -256,7 +257,9 @@ public class CardInteract : MonoBehaviour
         }
 
         Vector3 position = transform.position;
-        position.y = on ? liftClearance + selectLift : liftClearance;
+        // 保留原来的叠放层，避免取消选中时把牌塞回桌面底层。
+        if (on) _heightBeforeSelection = position.y;
+        position.y = on ? Mathf.Max(position.y, liftClearance) + selectLift : _heightBeforeSelection;
         transform.position = position;
         Physics.SyncTransforms();
     }
@@ -496,50 +499,14 @@ public class CardInteract : MonoBehaviour
     }
 
     /// <summary>
-    /// 找出射线命中范围内**位置最高**的那张牌。
-    ///
-    /// 这里不能用 Physics.Raycast 取最近——胶片框的齿孔在视觉上是空的，
-    /// 但物理凸包是实心的，两种算法会给出不同的"最近"结果。
-    /// 直接取 y 最大的那张，和人的直觉一致：点到的就是看得见的最上面那张。
+    /// 点击、拖拽和悬停共用同一张可见牌面的判定。
     /// </summary>
     private CardInteract PickTopmost(Vector2 screenPos)
     {
-        if (_cam == null)
-        {
-            _cam = Camera.main;
-            if (_cam == null)
-            {
-                return null;
-            }
-        }
-
-        Ray ray = _cam.ScreenPointToRay(screenPos);
-        RaycastHit[] hits = Physics.RaycastAll(ray, rayDistance);
-        CardInteract best = null;
-        float bestY = float.MinValue;
-
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider == null)
-            {
-                continue;
-            }
-
-            var other = hit.collider.GetComponent<CardInteract>();
-            if (other == null)
-            {
-                continue;
-            }
-
-            float y = other.transform.position.y;
-            if (y > bestY)
-            {
-                bestY = y;
-                best = other;
-            }
-        }
-
-        return best;
+        if (_cam == null) _cam = Camera.main;
+        if (_cam == null) return null;
+        var view = CoolingGame.Runtime.Presentation.CardView.Pick(_cam.ScreenPointToRay(screenPos), rayDistance);
+        return view != null ? view.GetComponent<CardInteract>() : null;
     }
 
     private bool RayHitsMe(Vector2 screenPos)

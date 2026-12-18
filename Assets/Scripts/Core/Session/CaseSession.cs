@@ -353,7 +353,6 @@ namespace CoolingGame.Core
                 foreach (RecipeData recipe in recipes)
                 {
                     int slots = recipe.RequiredContextCardIds?.Count ?? 0;
-                    slotCount = Math.Max(slotCount, slots);
 
                     if (!MatchesDetective(recipe))
                     {
@@ -364,6 +363,8 @@ namespace CoolingGame.Core
                     if (AllFlagsSet(recipe.RequiredFlags))
                     {
                         anyAvailable = true;
+                        // 上下限都只统计当前办案人已解锁的配方，避免显示别人的证据槽。
+                        slotCount = Math.Max(slotCount, slots);
                         minSlotCount = Math.Min(minSlotCount, slots);
                     }
                     else
@@ -398,27 +399,28 @@ namespace CoolingGame.Core
         public bool HasRecipeFor(string primaryCardId, ActionKind action, IReadOnlyList<string> contextCardIds)
         {
             CardState primary = GetCard(primaryCardId);
-            if (primary == null)
+            if (IsEnded || primary == null || !primary.IsUsable)
             {
                 return false;
             }
 
-            var context = new List<CardState>(contextCardIds != null ? contextCardIds.Count : 0);
-            if (contextCardIds != null)
+            return TryResolveContext(primary, contextCardIds, out var context)
+                && Select(primary.Definition, action, context) != null;
+        }
+
+        // 拖入预检和实际执行共用，避免背面朝上或已消耗的证据先被收走、确认时才报错。
+        private bool TryResolveContext(CardState primary, IReadOnlyList<string> ids, out List<CardState> context)
+        {
+            context = new List<CardState>(ids?.Count ?? 0);
+            if (ids == null) return true;
+            foreach (string id in ids)
             {
-                foreach (string id in contextCardIds)
-                {
-                    CardState extra = GetCard(id);
-                    if (extra == null)
-                    {
-                        return false;
-                    }
-
-                    context.Add(extra);
-                }
+                if (string.IsNullOrEmpty(id) || id == primary.Id) return false;
+                CardState extra = GetCard(id);
+                if (extra == null || !extra.IsUsable || context.Contains(extra)) return false;
+                context.Add(extra);
             }
-
-            return Select(primary.Definition, action, context) != null;
+            return true;
         }
 
         // ────────────────────────────────────────────────────────────────
@@ -428,8 +430,6 @@ namespace CoolingGame.Core
         public ActionResult Perform(
             string primaryCardId, ActionKind action, IReadOnlyList<string> contextCardIds = null)
         {
-            contextCardIds ??= Array.Empty<string>();
-
             // 1. 终局后禁止再行动。
             //    不能按 IsCaseFilled 拦：Q05 填满后要先进 ST4（移除旧非人物卡、揭示新卡、等待调查 I13），
             //    真正结案是 ST5 把 IsEnded 置真；按 IsCaseFilled 拦会让 ST4 的 R030 永远做不了。
@@ -446,22 +446,9 @@ namespace CoolingGame.Core
             }
 
             // 3. 附加卡：空 / 重复 / 自己 / 不存在 / 不可用
-            var context = new List<CardState>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string id in contextCardIds)
+            if (!TryResolveContext(primary, contextCardIds, out var context))
             {
-                if (string.IsNullOrEmpty(id) || !seen.Add(id) || id == primary.Id)
-                {
-                    return Fail(ActionFailure.InvalidContextCard, "这个组合里有一张卡用不了。");
-                }
-
-                CardState extra = GetCard(id);
-                if (extra == null || !extra.IsUsable)
-                {
-                    return Fail(ActionFailure.InvalidContextCard, "这个组合里有一张卡用不了。");
-                }
-
-                context.Add(extra);
+                return Fail(ActionFailure.InvalidContextCard, "这个组合里有一张卡用不了。");
             }
 
             // 4. 选配方

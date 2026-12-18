@@ -38,6 +38,43 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>落章动画是否正在播（发牌流程要等它播完）。</summary>
         public bool IsStamping => _stampRoutine != null;
 
+        private void OnDisable()
+        {
+            // 收入卡槽时 SetActive(false) 会中断协程。重新上桌后不能让发牌一直等它。
+            if (_stampRoutine == null) return;
+            StopCoroutine(_stampRoutine);
+            _stampRoutine = null;
+            if (_stampShown) ApplyStampPose(0f, 1f, 1f);
+        }
+
+        // 只记录工厂为这张牌新建的实例，不回收贴图、材质模板或共用的印章网格。
+        [System.NonSerialized] private Mesh _frontMesh, _backMesh;
+        [System.NonSerialized] private Material _frontMaterial, _backMaterial;
+
+        internal void OwnFaceResources(Mesh frontMesh, Material frontMaterial, Mesh backMesh, Material backMaterial)
+        {
+            _frontMesh = frontMesh;
+            _frontMaterial = frontMaterial;
+            _backMesh = backMesh;
+            _backMaterial = backMaterial;
+        }
+
+        private void OnDestroy()
+        {
+            Release(_frontMesh);
+            Release(_backMesh);
+            Release(_frontMaterial);
+            Release(_backMaterial);
+            Release(_stampMaterial);
+        }
+
+        private static void Release(Object instance)
+        {
+            if (instance == null) return;
+            if (Application.isPlaying) Destroy(instance);
+            else DestroyImmediate(instance);
+        }
+
         /// <summary>盖 [CHECKED] 印章（第一阶段"查看过的文件"用）。</summary>
         public void SetChecked(bool on)
         {
@@ -245,7 +282,50 @@ namespace CoolingGame.Runtime.Presentation
             _card = card;
         }
 
-        /// <summary>由 CardFactory 调用：登记正反两面。</summary>
+        [System.NonSerialized] private CardMeshBuilder.FaceMask _frontMask, _backMask;
+        private static RaycastHit[] _hits = new RaycastHit[32];
+
+        // 物理盒仍负责叠放；只有鼠标射线穿过齿孔、透明边缘时才继续找下层牌。
+        public bool Covers(Ray ray)
+        {
+            bool front = IsFaceUp;
+            GameObject face = front ? _front : _back;
+            if (face == null) return true;
+            Transform surface = face.transform;
+            var plane = new Plane(surface.up, surface.position);
+            return plane.Raycast(ray, out float distance) &&
+                   (front ? _frontMask : _backMask).Contains(surface.InverseTransformPoint(ray.GetPoint(distance)));
+        }
+
+        public static CardView Pick(Ray ray, float maxDistance)
+        {
+            int count;
+            while ((count = Physics.RaycastNonAlloc(ray, _hits, maxDistance, ~0,
+                       QueryTriggerInteraction.Ignore)) == _hits.Length)
+                System.Array.Resize(ref _hits, _hits.Length * 2);
+
+            CardView best = null;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = _hits[i];
+                if (hit.distance >= nearest) continue;
+                CardView card = hit.collider.GetComponentInParent<CardView>();
+                if (card != null && !card.Covers(ray)) continue;
+                nearest = hit.distance;
+                best = card; // 更近的桌面道具会挡住牌。
+            }
+            return best;
+        }
+
+        internal void BindFaces(GameObject front, GameObject back,
+            CardMeshBuilder.FaceMask frontMask, CardMeshBuilder.FaceMask backMask)
+        {
+            _frontMask = frontMask;
+            _backMask = backMask;
+            BindFaces(front, back);
+        }
+
         public void BindFaces(GameObject front, GameObject back)
         {
             _front = front;

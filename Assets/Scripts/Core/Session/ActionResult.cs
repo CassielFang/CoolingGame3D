@@ -91,6 +91,9 @@ namespace CoolingGame.Core
         /// <summary>UI 最多显示几个附加卡槽。</summary>
         public int ContextSlotCount { get; }
 
+        /// <summary>当前可用配方中有能接收附加卡的行动，包括空槽也能执行的情况。</summary>
+        public bool SupportsContext => IsAvailable && ContextSlotCount > 0;
+
         /// <summary>
         /// 要能执行，至少要填几个附加卡槽。
         /// 0 = 存在「不用附加卡」的配方，确认键可以直接点。

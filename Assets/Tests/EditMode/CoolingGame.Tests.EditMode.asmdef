@@ -4,6 +4,7 @@
     "references": [
         "CoolingGame.Core",
         "CoolingGame.Runtime",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

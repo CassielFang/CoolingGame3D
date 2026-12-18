@@ -251,6 +251,7 @@ namespace FocusTest
             }
         }
 
+#if UNITY_EDITOR
         private void OnApplicationFocus(bool hasFocus)
         {
             if (!hasFocus && _dragMode != DragMode.None)
@@ -258,6 +259,7 @@ namespace FocusTest
                 CancelDrag();
             }
         }
+#endif
 
         private void OnDestroy()
         {

@@ -312,6 +312,7 @@ namespace CoolingGame.Runtime.Presentation
         private string _pressedCardId;
 
         public CaseSession Session => _session;
+        public IReadOnlyCollection<CardView> CardViews => _views.Values;
 
         /// <summary>桌面可用区域中心（XZ）。外部工具（如网格吸附）只读。</summary>
         public Vector2 PlayAreaCenter => playAreaCenter;
@@ -1068,42 +1069,10 @@ namespace CoolingGame.Runtime.Presentation
             }
         }
 
-        /// <summary>射线找最上面的那张卡（和 CardInteract 的判定一致：取 y 最大的）。</summary>
         private string PickCardId(Vector2 screen)
         {
             Camera cam = Camera.main;
-            if (cam == null)
-            {
-                return null;
-            }
-
-            Ray ray = cam.ScreenPointToRay(screen);
-            RaycastHit[] hits = Physics.RaycastAll(ray, 100f);
-            CardView best = null;
-            float bestY = float.MinValue;
-
-            foreach (RaycastHit hit in hits)
-            {
-                if (hit.collider == null)
-                {
-                    continue;
-                }
-
-                var view = hit.collider.GetComponent<CardView>();
-                if (view == null)
-                {
-                    continue;
-                }
-
-                float y = view.transform.position.y;
-                if (y > bestY)
-                {
-                    bestY = y;
-                    best = view;
-                }
-            }
-
-            return best != null ? best.CardId : null;
+            return cam != null ? CardView.Pick(cam.ScreenPointToRay(screen), 100f)?.CardId : null;
         }
 
         /// <summary>
@@ -1360,11 +1329,8 @@ namespace CoolingGame.Runtime.Presentation
 
             ActionKind action = _selectedAction.Value;
             ActionOption? found = FindOption(action);
-            // 只有"必须放卡"才露卡槽：MinContextSlotCount > 0。
-            // 一张卡可能同时有「不带附加卡」和「带附加卡」两条配方（例如 I00），
-            // 这时 ContextSlotCount = 1 但 MinContextSlotCount = 0，确认键本来就能点，
-            // 再亮一个卡槽会让人以为必须先放卡。
-            bool wantsContext = found.HasValue && found.Value.MinContextSlotCount > 0;
+            // 可选证据也要有入口。空槽是否能直接确认仍由 HasRecipeFor 判定。
+            bool wantsContext = found?.SupportsContext == true;
 
             // 有对应配方 = 亮起；没有 = 第二态（灰）
             bool ready = _session.HasRecipeFor(_primaryId, action, _context);
@@ -2555,9 +2521,12 @@ namespace CoolingGame.Runtime.Presentation
                 // 地点卡：在警局显示"去别处"的卡，到了别处只显示"回警局"的卡
                 if (card.Definition.Category == CoolingGame.Core.CardCategory.Location)
                 {
+                    // 重建阶段开场时可能已切了背景，但尚未执行前往、也没有返程卡。
+                    // 与正常发牌一致，保留当前地点的入口，直到返程卡出现。
                     bool show = atHome
-                        ? card.Id != CoolingGame.Core.CaseSession.HomeSceneId
-                        : card.Id == CoolingGame.Core.CaseSession.HomeSceneId;
+                        ? card.Id != CaseSession.HomeSceneId
+                        : card.Id == CaseSession.HomeSceneId
+                          || (card.Id == _session.CurrentSceneId && _session.GetCard(CaseSession.HomeSceneId) == null);
                     view.gameObject.SetActive(show);
                     continue;
                 }

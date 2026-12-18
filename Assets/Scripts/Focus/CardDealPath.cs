@@ -7,8 +7,7 @@ namespace FocusTest
     /// <summary>
     /// 发牌路线：新卡从 **屏幕左上角** 的牌堆飞进来（由 TableInteraction 负责起点），
     /// 再飞到网格 **右半侧** 的格子上，并且始终向右（+X）排列。
-    /// 从右半侧最左一列开始向右找空格，本行排满后再换到相邻行。
-    /// 目标格已经有牌时，沿同一行往后延一格，直到找到空格（桌边为止）。
+    /// 同等条件下从右半侧最左一列开始向右排，快要盖住旧牌时优先换行。
     /// 格宽只有半张卡，所以相邻两张会部分重叠。
     ///
     /// 由 TableInteraction 按 <see cref="ICardDealPath"/> 查找并调用；
@@ -28,6 +27,9 @@ namespace FocusTest
 
         /// <summary>这条路线已经占住的格子（牌可能还在飞）。跨批保留，避免不同批次的落点打架。</summary>
         private readonly HashSet<Vector2Int> _claimed = new HashSet<Vector2Int>();
+        private readonly List<Vector2> _grips = new List<Vector2>();
+        private readonly List<int> _ends = new List<int>();
+        private readonly List<Vector2> _centers = new List<Vector2>();
 
         private bool _batchOpen;
         private bool _warnedMissingGrid;
@@ -82,10 +84,11 @@ namespace FocusTest
                 return false;
             }
 
-            // 只从网格右半侧 [firstColumn, Columns) 找位置：
-            // 先扫锚定行，再交替扫相邻行（下、上、下、上……）；每行从左向右找空格。
-            // 这样同一批发出的新卡会向右排列，本行满了才换行。
-            for (int rowOffset = 0; rowOffset < targetGrid.Rows; rowOffset++)
+            CollectGrips(targetGrid);
+            int bestCost = int.MaxValue;
+            Vector2Int best = default;
+            // 锚点靠近桌边时也要遍历到另一边，不能提前退回中心堆叠。
+            for (int rowOffset = 0; rowOffset < 2 * targetGrid.Rows - 1; rowOffset++)
             {
                 int row = _anchorRow + ((rowOffset & 1) == 0 ? rowOffset / 2 : -(rowOffset + 1) / 2);
                 if (row < 0 || row >= targetGrid.Rows)
@@ -101,13 +104,100 @@ namespace FocusTest
                         continue;
                     }
 
-                    _claimed.Add(candidate);
-                    target = targetGrid.CellCenterWorld(candidate);
-                    return true;
+                    Vector3 center = targetGrid.CellCenterWorld(candidate);
+                    int cost = CoverCost(targetGrid, center);
+                    if (cost >= bestCost) continue;
+                    best = candidate;
+                    bestCost = cost;
+                    target = center;
+                    if (cost == 0) break;
                 }
+                if (bestCost == 0) break;
             }
 
-            return false;
+            if (bestCost == int.MaxValue) return false;
+            _claimed.Add(best);
+            return true;
+        }
+
+        // 只在发牌时检查旧牌的四个象限。半格错开时，通常还能抓住整条左边或右边。
+        // 只保护当前能点到的部分，不重排玩家手动叠好的牌。
+        private void CollectGrips(CardGridSnap g)
+        {
+            _grips.Clear();
+            _ends.Clear();
+            _centers.Clear();
+            if (Table == null) return;
+            foreach (CardView card in table.CardViews)
+            {
+                if (card == null || !card.gameObject.activeInHierarchy ||
+                    !card.TryGetComponent(out Collider collider) || !collider.enabled) continue;
+
+                Vector3 center = card.transform.position;
+                _centers.Add(new Vector2(center.x, center.z));
+                int start = _grips.Count;
+                for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    var point = new Vector3(center.x + x * g.CardWidth * 0.25f, center.y,
+                                            center.z + z * g.CardHeight * 0.25f);
+                    if (CardView.Pick(new Ray(point + Vector3.up, Vector3.down), 2f) == card)
+                        _grips.Add(new Vector2(point.x, point.z));
+                }
+                if (_grips.Count > start) _ends.Add(_grips.Count);
+            }
+        }
+
+        private int CoverCost(CardGridSnap g, Vector3 center)
+        {
+            float halfW = g.CardWidth * 0.5f, halfH = g.CardHeight * 0.5f;
+            // 同行可像手里的牌一样错开铺放。相邻两排尽量留足一张牌的高度，
+            // 否则中间的牌在上下两排翻面后可能只剩一条缝。
+            int cost = 0;
+            bool nearLeft = false, nearRight = false, farLeft = false, farRight = false;
+            foreach (Vector2 p in _centers)
+            {
+                float dz = Mathf.Abs(p.y - center.z);
+                float dx = p.x - center.x;
+                if (dz < g.CellHeight * 0.5f)
+                {
+                    // 连续三个半格会让中间牌在两侧翻起后被夹住，优先隔一格再发。
+                    int offset = Mathf.RoundToInt(dx / g.CellWidth);
+                    nearLeft |= offset == -1;
+                    nearRight |= offset == 1;
+                    farLeft |= offset == -2;
+                    farRight |= offset == 2;
+                }
+                else if (dz < g.CardHeight - 0.001f && Mathf.Abs(dx) < g.CardWidth - 0.001f)
+                    cost = 1;
+            }
+            if (g.CellWidth * 2 <= g.CardWidth + 0.001f &&
+                ((nearLeft && nearRight) || (nearLeft && farLeft) || (nearRight && farRight)))
+                cost += 3;
+            if (table != null)
+            {
+                Vector2 distance = new Vector2(center.x, center.z) - table.PlayAreaCenter;
+                Vector2 limit = table.PlayAreaSize * 0.5f;
+                if (Mathf.Abs(distance.x) + halfW > limit.x + 0.001f ||
+                    Mathf.Abs(distance.y) + halfH > limit.y + 0.001f) cost += 2;
+            }
+
+            int start = 0;
+            foreach (int end in _ends)
+            {
+                int left = 0;
+                for (int i = start; i < end; i++)
+                {
+                    Vector2 p = _grips[i];
+                    if (Mathf.Abs(p.x - center.x) > halfW || Mathf.Abs(p.y - center.z) > halfH)
+                        left++;
+                }
+                // 整张盖住最差；其次是把原来的一条边压到只剩一个角。
+                if (left == 0) cost += 8 * (_ends.Count + 1);
+                else if (left == 1 && end - start > 1) cost += 8;
+                start = end;
+            }
+            return cost;
         }
 
         public void EndBatch()

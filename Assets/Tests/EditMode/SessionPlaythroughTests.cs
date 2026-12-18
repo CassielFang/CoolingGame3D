@@ -71,7 +71,7 @@ namespace CoolingGame.Tests
             Assert.IsTrue(result.Success, result.Message);
             Assert.AreEqual("R001", result.RecipeId);
             CollectionAssert.AreEquivalent(
-                new[] { "I01", "I02" },
+                new[] { "I01", "I02", "MP01" },
                 result.ArrivedCards.ConvertAll(c => c.Id));
             CollectionAssert.Contains(result.ConsumedCardIds, "I00");
             Assert.AreEqual(CardZone.Consumed, session.GetCard("I00").Zone);
@@ -304,6 +304,47 @@ namespace CoolingGame.Tests
             Assert.IsFalse(e.S.IsCaseFilled);
             Assert.IsFalse(e.S.IsEnded);
             Assert.AreEqual(0, e.S.DataWarnings.Count);
+        }
+
+        [Test]
+        public void Church_FaceDownEvidenceIsRejectedBeforeDrop()
+        {
+            var r = new Rig(_bundle);
+            DriveST2(r);
+            r.Ok("S04", ActionKind.Go);
+            r.Ok("P01", ActionKind.Talk);
+            r.S.Reveal("P02");
+            r.S.SetDetective("MP02");
+            var evidence = new[] { "I11" };
+            Assert.IsFalse(r.S.HasRecipeFor("P02", ActionKind.Talk, evidence));
+            Assert.AreEqual(ActionFailure.InvalidContextCard,
+                r.S.Perform("P02", ActionKind.Talk, evidence).Failure);
+            Assert.IsTrue(r.S.Reveal("I11"));
+            Assert.IsTrue(r.S.HasRecipeFor("P02", ActionKind.Talk, evidence));
+            Assert.AreEqual("R022", r.Ok("P02", ActionKind.Talk, "I11").RecipeId);
+        }
+
+        [Test]
+        public void Church_EvidenceSlotDependsOnDetective_AndAllowsOptionalEvidence()
+        {
+            var r = new Rig(_bundle);
+            DriveST2(r);
+            r.Ok("S04", ActionKind.Go);
+            r.Ok("P01", ActionKind.Talk);
+            r.Ok("P02", ActionKind.Talk);
+            ActionOption Talk(string id) => r.S.GetActions(id).Single(a => a.Action == ActionKind.Talk);
+
+            Assert.IsFalse(Talk("P02").SupportsContext, "莫里森不能出示雪莉的证据");
+            r.S.SetDetective("MP02");
+            Assert.IsTrue(Talk("P01").SupportsContext);
+            Assert.AreEqual(1, Talk("P01").MinContextSlotCount);
+            Assert.IsFalse(r.S.HasRecipeFor("P01", ActionKind.Talk, Array.Empty<string>()));
+            Assert.IsTrue(Talk("P02").SupportsContext, "神父可直接交谈，也必须能出示证据");
+            Assert.AreEqual(0, Talk("P02").MinContextSlotCount);
+            Assert.AreEqual("R029", r.Ok("P02", ActionKind.Talk).RecipeId);
+            Assert.IsTrue(Talk("P02").SupportsContext);
+            Assert.AreEqual("R021", r.Ok("P02", ActionKind.Talk, "I10").RecipeId);
+            Assert.AreEqual("R022", r.Ok("P02", ActionKind.Talk, "I11").RecipeId);
         }
 
         [Test]

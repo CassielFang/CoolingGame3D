@@ -36,14 +36,32 @@ public static class CardMeshBuilder
         int gridH = 54,
         float alphaCutoff = 0.5f,
         bool smoothSilhouette = false,
-        bool preserveAspect = false)
+        bool preserveAspect = false) =>
+        Build(tex, width, height, thickness, out _, gridW, gridH, alphaCutoff, smoothSilhouette, preserveAspect);
+
+    internal static Mesh Build(Texture2D tex, float width, float height, float thickness,
+        out FaceMask mask, int gridW, int gridH, float alphaCutoff,
+        bool smoothSilhouette = false, bool preserveAspect = false)
     {
         bool[,] solid = SampleSolidMask(tex, gridW, gridH, alphaCutoff, smoothSilhouette);
 
-        var verts = new List<Vector3>();
-        var uvs = new List<Vector2>();
-        var tris = new List<int>();
-        var normals = new List<Vector3>();
+        // 每格上下两面，只有外轮廓和孔洞有侧面。一次分配，避免发牌时反复扩容。
+        int quads = 0;
+        for (int y = 0; y < gridH; y++)
+        {
+            for (int x = 0; x < gridW; x++)
+            {
+                if (!solid[x, y]) continue;
+                quads += 6;
+                // 每对相邻格子共享的两面都不生成。
+                if (x > 0 && solid[x - 1, y]) quads -= 2;
+                if (y > 0 && solid[x, y - 1]) quads -= 2;
+            }
+        }
+        var verts = new List<Vector3>(quads * 4);
+        var uvs = new List<Vector2>(quads * 4);
+        var tris = new List<int>(quads * 6);
+        var normals = new List<Vector3>(quads * 4);
 
         float drawWidth = width;
         float drawHeight = height;
@@ -61,6 +79,7 @@ public static class CardMeshBuilder
             }
         }
 
+        mask = new FaceMask(solid, drawWidth, drawHeight);
         float cw = drawWidth / gridW;
         float ch = drawHeight / gridH;
         float hx = drawWidth * 0.5f;
@@ -153,6 +172,29 @@ public static class CardMeshBuilder
         return mesh;
     }
 
+    // 与挤出网格共用采样结果，鼠标移动时无需重新读贴图。坐标是正面或背面自身的 XZ。
+    internal readonly struct FaceMask
+    {
+        private readonly bool[,] _solid;
+        private readonly float _width, _height;
+
+        public FaceMask(bool[,] solid, float width, float height)
+        {
+            _solid = solid;
+            _width = width;
+            _height = height;
+        }
+
+        public bool Contains(Vector3 point)
+        {
+            if (_solid == null) return true;
+            float u = point.x / _width + 0.5f;
+            float v = point.z / _height + 0.5f;
+            if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+            return _solid[(int)(u * _solid.GetLength(0)), (int)(v * _solid.GetLength(1))];
+        }
+    }
+
     private static bool[,] SampleSolidMask(
         Texture2D tex,
         int gridW,
@@ -160,7 +202,10 @@ public static class CardMeshBuilder
         float alphaCutoff,
         bool smooth)
     {
-        Color32[] pixels = tex.GetPixels32();
+        // RGBA32 与 Color32 布局一致，可直接读取 mip 0。其他格式仍由 Unity 转换。
+        System.ReadOnlySpan<Color32> pixels = tex.format == TextureFormat.RGBA32
+            ? tex.GetPixelData<Color32>(0).AsReadOnlySpan()
+            : tex.GetPixels32();
         int tw = tex.width;
         int th = tex.height;
 
@@ -227,7 +272,7 @@ public static class CardMeshBuilder
         return solid;
     }
 
-    private static float SampleAlphaBilinear(Color32[] pixels, int tw, int th, float u, float v)
+    private static float SampleAlphaBilinear(System.ReadOnlySpan<Color32> pixels, int tw, int th, float u, float v)
     {
         float x = Mathf.Clamp(u * tw - 0.5f, 0f, tw - 1f);
         float y = Mathf.Clamp(v * th - 0.5f, 0f, th - 1f);

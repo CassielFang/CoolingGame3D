@@ -83,25 +83,26 @@ namespace CoolingGame.Runtime.Presentation
 
             // 正面板：贴在卡的中层偏上
             Mesh faceMesh = CardMeshBuilder.Build(
-                faceTexture, cardSize.x, cardSize.y, profile.Thickness,
+                faceTexture, cardSize.x, cardSize.y, profile.Thickness, out var frontMask,
                 profile.GridWidth, profile.GridHeight, profile.AlphaCutoff, preserveAspect: true);
             faceMesh.name = "CardFront_" + card.Id;
 
-            GameObject front = CreateQuad(go.transform, "Front", faceMesh,
-                MakeMaterial("M_CardFront_" + card.Id, faceTexture, profile.FaceMaterial),
+            Material frontMaterial = MakeMaterial("M_CardFront_" + card.Id, faceTexture, profile.FaceMaterial);
+            GameObject front = CreateQuad(go.transform, "Front", faceMesh, frontMaterial,
                 new Vector3(0f, profile.Thickness * 0.5f, 0f), Quaternion.identity);
 
             // 背面板：同一尺寸，绕横轴翻 180°，贴在下面
             Mesh backMesh = CardMeshBuilder.Build(
-                backTexture, cardSize.x, cardSize.y, profile.Thickness,
+                backTexture, cardSize.x, cardSize.y, profile.Thickness, out var backMask,
                 profile.GridWidth, profile.GridHeight, profile.AlphaCutoff, preserveAspect: true);
             backMesh.name = "CardBack_" + card.Id;
 
-            GameObject back = CreateQuad(go.transform, "Back", backMesh,
-                MakeMaterial("M_CardBack_" + card.Id, backTexture, profile.BackMaterial),
+            Material backMaterial = MakeMaterial("M_CardBack_" + card.Id, backTexture, profile.BackMaterial);
+            GameObject back = CreateQuad(go.transform, "Back", backMesh, backMaterial,
                 new Vector3(0f, -profile.Thickness * 0.5f, 0f), Quaternion.Euler(180f, 0f, 0f));
 
-            view.BindFaces(front, back);
+            view.OwnFaceResources(faceMesh, frontMaterial, backMesh, backMaterial);
+            view.BindFaces(front, back, frontMask, backMask);
 
             var body = go.AddComponent<Rigidbody>();
             body.mass = profile.Mass;
