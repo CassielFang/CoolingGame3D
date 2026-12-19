@@ -7,14 +7,16 @@
 双击 `Tools\logic-editor\run-editor.bat`，或者：
 
 ```powershell
-Tools\logic-editor\run-editor.bat              # 打开默认案件
+Tools\logic-editor\run-editor.bat              # 打开默认案件的主界面
 Tools\logic-editor\run-editor.bat <案件目录>    # 打开指定案件
 Tools\logic-editor\run-editor.bat --check      # 只校验数据，不开窗口（CI 可用）
+Tools\logic-editor\run-editor.bat --logic      # 跳过主界面，直接打开卡牌逻辑窗口
 Tools\logic-editor\run-editor.bat --recipes    # 直接打开配方工坊
 Tools\logic-editor\run-recipes.bat            # 同上，单独的快捷入口
 ```
 
-主窗口工具栏里的「配方工坊」按钮也能打开同一个窗口，两者共用内存里的同一份数据。
+主界面用四个大按钮提供入口：卡牌逻辑、配方工坊、卡牌贴图、视觉小说；顶端「配置工具」菜单也保留同样入口。
+这些窗口和主界面共用内存里的同一份案件数据；改完保存后状态提示会更新。
 
 **不用改文件里的路径。** 启动器按顺序找第一个装了 PyQt6 的 Python：
 
@@ -26,16 +28,17 @@ Tools\logic-editor\run-recipes.bat            # 同上，单独的快捷入口
 6. PATH 上的 `python`
 7. `conda run -n cooling-tools`
 
-都找不到才报错，并把试过的路径全列出来。
+如果这些环境都还没有装好依赖，启动器会用本机 Python 自动创建 `Tools\logic-editor\.venv` 并安装 `requirements-runtime.txt`（第一次需要联网下载）。电脑上完全没有 Python 时会提示先安装 Python 3.11+。
 
-没有 conda 时可以在 `Tools\logic-editor` 下建一个本地环境，启动器会自动找到它：
+也可以手动准备环境：
 
 ```powershell
-cd Tools\logic-editor
+cd Tools/logic-editor
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pip install -r requirements-runtime.txt
 ```
 
+开发/跑测试时才需要 `requirements.txt` 里的 pytest、pyright 等额外工具。
 
 > **别把这两个文件合并回一个**：
 > - `run-editor.bat` 必须**纯 ASCII**——含中文的 .bat 会被控制台代码页拆成乱码命令；
@@ -64,7 +67,12 @@ python -m venv .venv
 因为源表本来就大量留空（问题页答案、合成表产出），靠人补。
 **整体替换**：完全以 xlsx 为准，手改全丢。
 
-## 界面
+## 主界面（四个工具入口）
+
+启动后默认打开主界面，四个大按钮分别进入卡牌逻辑、配方工坊、卡牌贴图、视觉小说；
+顶端「配置工具」菜单也保留同样入口。主界面不再显示统计信息，内容校验仍在卡牌逻辑窗口里查看。
+
+## 卡牌逻辑界面
 
 ```
 ┌──────────────┬────────────────────────┬─────────────┐
@@ -104,8 +112,8 @@ python -m venv .venv
 
 ## 配方工坊（搜索 / 阅览 / 配置配方）
 
-工具栏「配方工坊」或 `run-editor.bat --recipes`。单独打开时也有完整功能；从主编辑器打开时
-直接改主窗口内存里的 bundle，改完记得保存。
+主界面「配置工具 → 配方工坊」，或 `run-editor.bat --recipes`。单独打开时也有完整功能；
+从主界面打开时直接改卡牌逻辑窗口内存里的 bundle，改完记得保存。
 
 - **搜索**：顶部搜索框按 配方 ID、备注、卡牌名、线索文本、问题页、剧情、报纸、flag、产出
   等任意内容过滤；空格分词，全部命中才显示。
@@ -129,7 +137,7 @@ python -m venv .venv
 
 ## 卡牌贴图（正面 / 通用卡背）
 
-工具栏「卡牌贴图」打开。这里改的是整个 Unity 项目的全局美术配置，不按案件分开保存：
+主界面「配置工具 → 卡牌贴图」打开。这里改的是整个 Unity 项目的全局美术配置，不按案件分开保存：
 
 - **正面**：左侧按 ID / 名称 / 类别搜索并选择一张卡牌，点「选择正面贴图…」从项目图片里挑选。
   卡牌按 ID 配置，正面写进 `Assets/Art/ArtCatalog.asset` 的 `Cards[].Face`；配了新贴图的卡
@@ -147,6 +155,74 @@ python -m venv .venv
   工具选图时会显示宽高比并给出提示，想让正反面一样大，把图片裁成和卡背相同的比例即可。
 - 窗口里的修改先留在内存，点「保存并关闭」才写盘；取消或关闭有未保存修改会确认。
 
+## 视觉小说（时间轴预览 + 图片布局）
+
+主界面「配置工具 → 视觉小说」打开。左侧按 1920×1080 参考画布预览当前帧，预览背景直接使用
+游戏里的默认桌面贴图（`Assets/Art/Desk/Unlit/Desk_Wood_Gray_Unlit.png`），与游戏中的视觉小说
+画面保持一致。下面时间轴按顺序列出每一帧（台词 / 黑屏 / 插图 / 切场景），右侧列出该帧
+可见的图片图层。
+
+- **选中图片**：在画面里点图片，或点右侧图层列表。选中后可直接拖动位置、滚轮缩放、
+  拖右下角手柄改大小；也可用 `Ctrl+方向键` 微调（单帧布局）。
+- **单帧专属布局**：右侧提供 X / Y 偏移（像素，右 / 上为正）、缩放（%）和「水平翻转」。
+  这些是相对 Unity 默认位置和大小的调整；点击「恢复默认布局」清空当前图层的调整。
+  它们只影响当前脚本的当前这一帧，保存在 `dialogues.json`。
+- **全局图片处理（视觉小说专用）**：右侧「全局图片处理」针对当前选中的图片做
+  裁剪（左 / 上 / 右 / 下百分比）、锚点偏移（像素）和缩放（%），影响这张图在所有视觉
+  小说帧里的显示，但不会影响卡面、桌面常驻立绘等非视觉小说界面。设置保存在
+  `case.json` 的 `VisualNovelImages` 中，按图片的 ArtKey 匹配；清空后该项自动移除。
+  全局处理与单帧布局可叠加使用，全局处理先在底层生效，单帧布局再作为这一帧的专属调整。
+- **按脚本帧切换**：顶部选脚本，用「上一帧 / 下一帧」、`←` / `→` 方向键或点时间轴卡片切换。
+  台词帧支持左右人物图，插图帧支持配图，切场景帧也可带配图。
+- **播放预览**：按空格播放 / 暂停，工具栏「速度」可调整播放速度（0.25x～4x）。
+  播放中到最后一帧会自动停下。按 `Ctrl+Z` 撤销本窗口的布局和全局图片处理修改。
+- **只保存视觉小说数据**：保存只写 `dialogues.json` 和 `case.json` 中与视觉小说有关的
+  字段，避免覆盖其他窗口未保存的卡牌 / 配方等修改。单帧布局存在每帧的
+  `LeftLayout` / `RightLayout` / `ImageLayout` 中，字段为 `X` / `Y` / `Scale` / `FlipX`；
+  默认或未调整的布局不写进 JSON，保持文件干净。全局处理存在 `case.json` 的
+  `VisualNovelImages` 中，字段为 `ArtKey` / `CropLeft` / `CropTop` / `CropRight` /
+  `CropBottom` / `AnchorX` / `AnchorY` / `Scale`。
+- Unity 侧 `DialogueModel` / `ContentModel` / `DialogueOverlay` / `PortraitLayer` /
+  `VisualNovelImageProfiles` 已同步支持这些字段：人物图与插图先应用全局图片处理，
+  再应用单帧的尺寸缩放与 `X/Y` 偏移；`FlipX` 与水平裁剪配合，通过水平翻转贴图实现。
+  全局处理只在 `DialogueOverlay` 播放对白时生效，其他界面显示同一张图不会受影响。
+
+## 对话框样式（视觉小说）
+
+右侧「对话框样式」调整的是视觉小说里所有台词帧共用的对话框，预览和游戏内一致：
+
+- **底图**：默认是与游戏相同的「从底端往上透明」暗色渐变。点「选择背景」可从
+  `ArtCatalog` 的对话框背景里选一张自定义底图（工具会自动把选中的贴图登记到
+  `ArtCatalog.DialogueBoxes`），点「恢复默认渐变」回到默认效果。
+- **长宽**：按 1920×1080 参考画布填写宽、高（像素），默认 1920×1440；对话框底边贴住
+  画面底部，高度超出画面也没关系。
+- **透明度**：0%～100%，同时作用于默认渐变或自定义底图。
+- **对齐**：左对齐 / 居中 / 右对齐，切换后对话框会贴住画面左缘、中心或右缘，方便给
+  人物立绘让位。
+- 设置保存在 `case.json` 的 `DialogueBox`（`Width` / `Height` / `Opacity` /
+  `BackgroundArtKey` / `Alignment`）；全部是默认值时不会写入 JSON。Unity 侧
+  `DialogueOverlay` 读取该设置并同步调整对话框、说话人和台词文字的位置。
+- 对话框样式同样是全局视觉小说设置，修改后点保存才会写盘；`Ctrl+Z` 也可以撤销。
+
+## 在 Unity 里打开与打包
+
+- Unity 顶部菜单 `辅助工具 → 打开配置工具` 会启动本工具。正常开发环境优先使用
+  `Tools/logic-editor`；通过 Unity 包导入的团队会自动使用 `Assets/LogicTool` 里的副本。
+- 生成分发包：
+
+  ```powershell
+  python Tools/package_logic_editor.py
+  ```
+
+  会在 `Dist/` 生成两个文件：
+
+  - `logic-editor-<日期>.zip`：直接压缩包，解压到任意 Unity 项目根目录即可使用；
+  - `logic-editor-unity-<日期>.unitypackage`：Unity 导入包，包含顶部菜单入口、
+    运行时支持脚本和 `Assets/LogicTool` 下的编辑器副本，在 Unity 里
+    `Assets → Import Package → Custom Package...` 导入。
+- 第一次运行如果电脑上有 Python但没有装依赖，启动脚本会自动创建本地 `.venv` 并安装
+  依赖（需要联网）；没有 Python 时会提示安装路径。
+
 ## 能做什么
 
 - 打开/重新加载案件数据
@@ -163,14 +239,19 @@ python -m venv .venv
 |---|---|
 | `Ctrl+S` | 保存 |
 | `Ctrl+Shift+D` | 复制选中条目 |
+| `Ctrl+Z` | 视觉小说窗口撤销上一步修改（单帧布局 / 全局图片处理 / 对话框样式） |
+| `←` / `→` | 视觉小说窗口切换上一帧 / 下一帧 |
+| `空格` | 视觉小说窗口播放 / 暂停 |
+| `Ctrl+方向键` | 视觉小说窗口微调选中图片的 X / Y 偏移 |
 | 点空白处 | 取消高亮 |
 
 ## 这一版还没做
 
 - 图上拖拽改边（改 `PrimaryCardId` / `OutputCardIds` 要走属性面板）
 - 搜索 / 按类型过滤图
-- 剧情段的逐句编辑（`dialogues.json` 现在还是空的，台词导入后才需要）
-- 撤销（改错了只能「重新加载」丢掉全部未保存修改）
+- 剧情段的逐句台词编辑（台词文本目前仍通过属性面板或文案导入维护；视觉小说窗口负责
+  时间轴预览与图片布局）
+- 卡牌逻辑 / 配方工坊的全局撤销（目前视觉小说窗口支持 `Ctrl+Z` 撤销；其他窗口改错了仍只能「重新加载」丢掉全部未保存修改）
 
 ## 通关验证（两个工具，互补）
 
@@ -236,7 +317,9 @@ VS Code 里已经配好：`pyrightconfig.json`（`extraPaths` 让 `from schema i
 | `importer/merge.py` | 导入结果与现有数据的差异对比 / 合并 |
 | `importer/wenan.py` | 文案 xlsx → 台词拆解（草案，未落盘） |
 | `ui/graph.py` | 两张图的渲染、分层布局、高亮 |
-| `ui/main.py` | 主窗口、属性面板、字段弹窗、校验面板 |
+| `ui/hub_window.py` | 主界面：四个配置工具按钮入口、顶端菜单、子窗口共享数据与状态提示 |
+| `ui/main.py` | 卡牌逻辑窗口、属性面板、字段弹窗、校验面板 |
+| `ui/visual_novel_window.py` | 视觉小说：时间轴、画面预览、图片布局拖动 / 数值编辑 |
 | `ui/recipe_workbench.py` | 配方工坊：搜索、筛选、配方表单、增删改序、校验保存 |
 | `art_config.py` | 卡牌贴图配置：读写 ArtCatalog / CardVisualProfile，选图库 |
 | `ui/card_art_dialog.py` | 卡牌贴图窗口：正面按卡配置、通用卡背、选图器 |

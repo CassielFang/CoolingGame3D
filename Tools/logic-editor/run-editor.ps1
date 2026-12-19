@@ -18,7 +18,7 @@ $ErrorActionPreference = 'Continue'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $entry = Join-Path $here 'ui\main.py'
 $envFile = Join-Path $here 'environment.yml'
-$reqFile = Join-Path $here 'requirements.txt'
+$reqFile = Join-Path $here 'requirements-runtime.txt'
 
 if (-not (Test-Path $entry)) {
     Write-Host "[错误] 找不到入口脚本：$entry" -ForegroundColor Red
@@ -87,8 +87,48 @@ if ($condaBase) {
     if ($LASTEXITCODE -eq 0) { exit 0 }
 }
 
+# 本地 .venv 已经存在但缺依赖：直接补装
+$venvDir = Join-Path $here '.venv'
+$venvPython = Join-Path $venvDir 'Scripts\python.exe'
+if (Test-Path $venvPython) {
+    Write-Host '[提示] 本地 Python 环境缺少运行依赖，正在补装…' -ForegroundColor Yellow
+    & $venvPython -m pip install -r $reqFile
+    if ($LASTEXITCODE -eq 0) {
+        & $venvPython $entry @args
+        exit $LASTEXITCODE
+    }
+}
+
+# 第一次运行：自动找系统 Python 建本地环境（非程序员不用手动敲命令）
+$bootPython = $null
+$bootArgs = @()
+if ($pathPython) {
+    $bootPython = $pathPython.Source
+} else {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        $bootPython = $pyLauncher.Source
+        $bootArgs = @('-3')
+    }
+}
+if ($bootPython) {
+    & $bootPython @bootArgs -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host '[提示] 首次运行，正在创建本地运行环境并安装依赖（需要联网，可能要几分钟）…' -ForegroundColor Yellow
+        & $bootPython @bootArgs -m venv $venvDir
+        if (Test-Path $venvPython) {
+            & $venvPython -m pip install -r $reqFile
+            if ($LASTEXITCODE -eq 0) {
+                & $venvPython $entry @args
+                exit $LASTEXITCODE
+            }
+        }
+    }
+}
+
 Write-Host ''
 Write-Host '[错误] 没找到能运行编辑器的 Python（需要 PyQt6 + pydantic）。' -ForegroundColor Red
+Write-Host '如果电脑没有 Python，请先安装 Python 3.10 或更高版本（安装时勾选 Add to PATH）。' -ForegroundColor Yellow
 Write-Host ''
 Write-Host '任选一种：'
 Write-Host "  1) 建 conda 环境：  conda env create -f `"$envFile`""

@@ -404,6 +404,95 @@ class ArtConfig:
         return written
 
 
+def _dialogue_box_section(lines: list[str]) -> tuple[int, int] | None:
+    """返回 ArtCatalog 里 DialogueBoxes 列表的 [start, end) 行号；没有则 None。"""
+    for index, line in enumerate(lines):
+        if line.strip() == "DialogueBoxes:" or line.strip() == "DialogueBoxes: []":
+            end = index + 1
+            while end < len(lines):
+                candidate = lines[end]
+                if (
+                    candidate.startswith("  ")
+                    and not candidate.startswith("   ")
+                    and not candidate.startswith("  - ")
+                ):
+                    break
+                end += 1
+            return index, end
+    return None
+
+
+def _parse_dialogue_box_entries(lines: list[str], start: int, end: int) -> dict[str, str]:
+    result: dict[str, str] = {}
+    key: str | None = None
+    for line in lines[start + 1 : end]:
+        stripped = line.strip()
+        if stripped.startswith("- Key:"):
+            key = stripped[len("- Key:") :].strip().strip('"')
+        elif stripped.startswith("Texture:") and key:
+            match = _REF_GUID_RE.search(stripped)
+            if match:
+                result[key] = match.group(1).lower()
+                key = None
+    return result
+
+
+def ensure_dialogue_box_texture(project_root: Path, guid: str) -> str:
+    """把一个贴图登记到 ArtCatalog.DialogueBoxes，返回它的 ArtKey。
+
+    同一张贴图重复选择时复用已有 key；不会动 Cards / Portraits / Backgrounds。
+    """
+    project_root = Path(project_root)
+    guid = guid.lower()
+    catalog_path = project_root / ART_CATALOG_PATH
+    if not catalog_path.is_file():
+        raise ArtConfigError(f"找不到 {catalog_path}")
+    text = catalog_path.read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+    newline = "\r\n" if "\r\n" in text else "\n"
+    section = _dialogue_box_section(lines)
+    if section is not None:
+        start, end = section
+        existing = _parse_dialogue_box_entries(lines, start, end)
+        for key, existing_guid in existing.items():
+            if existing_guid == guid:
+                return key
+        header = "  DialogueBoxes:"
+        if lines[start].strip() == "DialogueBoxes: []":
+            lines[start] = header
+            insert_at = start + 1
+        else:
+            insert_at = end
+        new_key = f"box/{guid}"
+        suffix = 2
+        while new_key in existing:
+            new_key = f"box/{guid}_{suffix}"
+            suffix += 1
+        block = [
+            f"  - Key: {new_key}",
+            f"    Texture: {TEXTURE_REF % guid}",
+        ]
+        lines[insert_at:insert_at] = block
+    else:
+        new_key = f"box/{guid}"
+        block = [
+            "  DialogueBoxes:",
+            f"  - Key: {new_key}",
+            f"    Texture: {TEXTURE_REF % guid}",
+        ]
+        insert_at = len(lines)
+        for index, line in enumerate(lines):
+            if line.startswith("  ActionPanelSprite:"):
+                insert_at = index
+                break
+        lines[insert_at:insert_at] = block
+    new_text = newline.join(lines)
+    if text.endswith(("\n", "\r\n")):
+        new_text += newline
+    _atomic_write(catalog_path, new_text)
+    return new_key
+
+
 def load_art_config(case_dir: Path, case_card_ids: Sequence[str]) -> ArtConfig:
     """读取项目里全局的 ArtCatalog / CardVisualProfile。"""
     project_root = find_project_root(case_dir)

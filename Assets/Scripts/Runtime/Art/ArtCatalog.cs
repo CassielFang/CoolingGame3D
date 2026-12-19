@@ -56,6 +56,9 @@ namespace CoolingGame.Runtime.Art
         [Header("桌面背景 / 报纸插图")]
         public List<KeyedArt> Backgrounds = new List<KeyedArt>();
 
+        [Header("视觉小说对话框底图（case.json 的 BackgroundArtKey）")]
+        public List<KeyedArt> DialogueBoxes = new List<KeyedArt>();
+
         [Header("UI 素材")]
         [Tooltip("底部操作面板的底图")]
         public Sprite ActionPanelSprite;
@@ -125,6 +128,11 @@ namespace CoolingGame.Runtime.Art
         public Texture2D BackgroundOf(string artKey)
         {
             return FindKeyed(Backgrounds, artKey);
+        }
+
+        public Texture2D DialogueBoxOf(string artKey)
+        {
+            return FindKeyed(DialogueBoxes, artKey);
         }
 
         private static Texture2D FindKeyed(List<KeyedArt> list, string key)

@@ -60,12 +60,14 @@ namespace CoolingGame.Runtime.Presentation
 
         private Material _deskMaterial;
         private PlaceConfig _current;
+        private TableConfig _tableConfig;
 
         private void Awake()
         {
             if (keyLight == null) keyLight = FindKeyLight();
             if (targetCamera == null) targetCamera = Camera.main;
             if (deskRenderer == null) deskRenderer = FindDeskRenderer();
+            _tableConfig = FindAnyObjectByType<TableConfig>(FindObjectsInactive.Include);
 
             if (deskRenderer != null)
             {
@@ -105,13 +107,26 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            if (keyLight != null)
+            // 主场景以 TableConfig 的分地点灯光为准（编辑器「游戏设置」里按地点枚举调的就是它）。
+            // 没有 TableConfig 的场景（如 SceneProjectionLab）继续使用这里的 PlaceConfig。
+            bool appliedByConfig = _tableConfig != null && _tableConfig.ApplyPlaceLighting(config.SceneId);
+            if (!appliedByConfig)
             {
-                keyLight.color = config.LightColor;
-                keyLight.intensity = config.LightIntensity;
-            }
+                if (keyLight != null)
+                {
+                    keyLight.color = config.LightColor;
+                    keyLight.intensity = config.LightIntensity;
 
-            RenderSettings.ambientLight = config.AmbientColor;
+                    // LampFlicker 每帧用 baseIntensity 覆盖 intensity，必须同步基准值。
+                    LampFlicker flicker = keyLight.GetComponent<LampFlicker>();
+                    if (flicker != null)
+                    {
+                        flicker.SetBaseIntensity(config.LightIntensity);
+                    }
+                }
+
+                RenderSettings.ambientLight = config.AmbientColor;
+            }
 
             if (targetCamera != null)
             {

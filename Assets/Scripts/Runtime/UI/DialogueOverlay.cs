@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using CoolingGame.Core;
 using CoolingGame.Runtime.Art;
+using CoolingGame.Runtime.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -48,6 +49,10 @@ namespace CoolingGame.Runtime.UI
         private bool _isBlackScreenLine;
         private Color _centerTextBaseColor = Color.white;
         private bool _centerTextBaseColorCached;
+        private Vector2 _illustrationHome;
+        private Vector3 _illustrationBaseScale = Vector3.one;
+        private bool _dialogueBoxStyleApplied;
+        private Sprite _dialogueBoxCustomSprite;
 
         public bool IsPlaying { get; private set; }
 
@@ -82,6 +87,12 @@ namespace CoolingGame.Runtime.UI
             }
 
             CacheCenterTextColor();
+
+            if (illustration != null)
+            {
+                _illustrationHome = illustration.rectTransform.anchoredPosition;
+                _illustrationBaseScale = illustration.rectTransform.localScale;
+            }
 
             // 编辑模式保持可见（方便在 Scene 里调），运行时才隐藏
             if (Application.isPlaying)
@@ -203,11 +214,12 @@ namespace CoolingGame.Runtime.UI
                     SetActive(scrim, true);
                     ShowChapterBackground(false);
                     SetActive(illustration, true);
-                    ShowIllustration(line.ImageArtKey);
+                    ShowIllustration(line.ImageArtKey, line.ImageLayout);
                     if (portraits != null) portraits.HideAll();
                     break;
 
                 default:
+                    ApplyDialogueBoxStyle();
                     SetActive(box, true);
                     if (speaker != null)
                     {
@@ -217,13 +229,19 @@ namespace CoolingGame.Runtime.UI
 
                     if (portraits != null)
                     {
-                        portraits.ApplyLine(line.LeftArtKey, line.RightArtKey, line.LeftDimmed, line.RightDimmed);
+                        portraits.ApplyLine(
+                            line.LeftArtKey,
+                            line.RightArtKey,
+                            line.LeftDimmed,
+                            line.RightDimmed,
+                            line.LeftLayout,
+                            line.RightLayout);
                     }
 
                     if (!string.IsNullOrEmpty(line.ImageArtKey) && line.ImageArtKey != "游戏桌面")
                     {
                         SetActive(illustration, true);
-                        ShowIllustration(line.ImageArtKey);
+                        ShowIllustration(line.ImageArtKey, line.ImageLayout);
                     }
 
                     StartTyping(line.Text ?? "");
@@ -360,7 +378,119 @@ namespace CoolingGame.Runtime.UI
             }
         }
 
-        private void ShowIllustration(string artKey)
+        /// <summary>
+        /// 应用 case.json 里的全局对话框样式（只应用一次）。
+        /// 没配置时保持 prefab 原样：底部向上淡出的暗色渐变、1920×1440、居中。
+        /// </summary>
+        private void ApplyDialogueBoxStyle()
+        {
+            if (_dialogueBoxStyleApplied || box == null)
+            {
+                return;
+            }
+
+            _dialogueBoxStyleApplied = true;
+            DialogueBoxStyle style = new DialogueBoxStyle();
+            try
+            {
+                CaseBundle bundle = CaseContent.Load();
+                if (bundle != null && bundle.Case != null && bundle.Case.DialogueBox != null)
+                {
+                    style = bundle.Case.DialogueBox;
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("读取对话框样式失败，使用默认样式：" + exception.Message);
+            }
+
+            RectTransform parentRect = box.parent as RectTransform;
+            float canvasWidth = parentRect != null ? Mathf.Max(1f, parentRect.rect.width) : 1920f;
+            float width = Mathf.Clamp(style.Width, 200f, 2560f);
+            float height = Mathf.Clamp(style.Height, 120f, 1800f);
+            string alignment = string.IsNullOrEmpty(style.Alignment) ? "Center" : style.Alignment;
+
+            box.anchorMin = new Vector2(0f, 0f);
+            box.anchorMax = new Vector2(0f, 0f);
+            if (alignment == "Left")
+            {
+                box.pivot = new Vector2(0f, 0f);
+                box.anchoredPosition = new Vector2(0f, 0f);
+            }
+            else if (alignment == "Right")
+            {
+                box.pivot = new Vector2(1f, 0f);
+                box.anchoredPosition = new Vector2(canvasWidth, 0f);
+            }
+            else
+            {
+                box.pivot = new Vector2(0.5f, 0f);
+                box.anchoredPosition = new Vector2(canvasWidth * 0.5f, 0f);
+            }
+            box.sizeDelta = new Vector2(width, height);
+
+            Image boxImage = box.GetComponent<Image>();
+            if (boxImage != null)
+            {
+                Color color = boxImage.color;
+                color.a = Mathf.Clamp01(style.Opacity);
+                boxImage.color = color;
+                if (!string.IsNullOrEmpty(style.BackgroundArtKey) && artCatalog != null)
+                {
+                    Texture2D texture = artCatalog.DialogueBoxOf(style.BackgroundArtKey);
+                    if (texture != null)
+                    {
+                        if (_dialogueBoxCustomSprite != null)
+                        {
+                            Destroy(_dialogueBoxCustomSprite);
+                        }
+                        _dialogueBoxCustomSprite = Sprite.Create(
+                            texture,
+                            new Rect(0f, 0f, texture.width, texture.height),
+                            new Vector2(0.5f, 0.5f),
+                            100f);
+                        boxImage.sprite = _dialogueBoxCustomSprite;
+                        boxImage.type = Image.Type.Simple;
+                        boxImage.preserveAspect = false;
+                    }
+                }
+            }
+
+            float boxLeft = alignment == "Left"
+                ? 0f
+                : alignment == "Right"
+                    ? canvasWidth - width
+                    : (canvasWidth - width) * 0.5f;
+            float boxRight = boxLeft + width;
+
+            if (text != null)
+            {
+                RectTransform textRect = text.rectTransform;
+                float textWidth = Mathf.Clamp(width - 120f, 200f, 1260f);
+                float textCenter = Mathf.Clamp(
+                    boxLeft + width * 0.5f,
+                    textWidth * 0.5f,
+                    canvasWidth - textWidth * 0.5f);
+                textRect.anchorMin = new Vector2(0f, 0f);
+                textRect.anchorMax = new Vector2(0f, 0f);
+                textRect.pivot = new Vector2(0.5f, 1f);
+                textRect.sizeDelta = new Vector2(textWidth, 80f);
+                textRect.anchoredPosition = new Vector2(textCenter, 140f);
+            }
+
+            if (speaker != null)
+            {
+                RectTransform speakerRect = speaker.rectTransform;
+                float speakerX = Mathf.Min(280f, Mathf.Max(20f, width * (280f / 1920f)));
+                speakerX = Mathf.Clamp(boxLeft + speakerX, 10f, boxRight - 10f);
+                speakerRect.anchorMin = new Vector2(0f, 0f);
+                speakerRect.anchorMax = new Vector2(0f, 0f);
+                speakerRect.pivot = new Vector2(0f, 1f);
+                speakerRect.anchoredPosition = new Vector2(speakerX, 185f);
+            }
+        }
+
+        private void ShowIllustration(string artKey, DialogueImageLayout layout = null)
         {
             Texture2D texture = artCatalog != null ? artCatalog.BackgroundOf(artKey) : null;
             if (texture == null || illustration == null)
@@ -370,8 +500,17 @@ namespace CoolingGame.Runtime.UI
             }
 
             illustration.texture = texture;
-            float aspect = texture.width / (float)Mathf.Max(1, texture.height);
-            illustration.rectTransform.sizeDelta = new Vector2(illustrationHeight * aspect, illustrationHeight);
+            VisualNovelImageProfile profile = VisualNovelImageProfiles.Find(artKey);
+            float aspect = VisualNovelImageProfiles.CropAspect(profile, texture);
+            float frameScale = layout != null && layout.Scale > 0f ? layout.Scale : 1f;
+            float height = illustrationHeight * frameScale * VisualNovelImageProfiles.Scale(profile);
+            illustration.rectTransform.sizeDelta = new Vector2(height * aspect, height);
+            Vector2 anchor = VisualNovelImageProfiles.Anchor(profile);
+            illustration.rectTransform.anchoredPosition = _illustrationHome + new Vector2(
+                (layout != null ? layout.X : 0f) + anchor.x,
+                (layout != null ? layout.Y : 0f) + anchor.y);
+            illustration.rectTransform.localScale = _illustrationBaseScale;
+            illustration.uvRect = VisualNovelImageProfiles.UvRect(profile, layout != null && layout.FlipX);
         }
 
         private void StartTyping(string full)

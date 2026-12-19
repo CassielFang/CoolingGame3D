@@ -14,12 +14,12 @@ namespace FocusTest.EditorTools
     /// <summary>
     /// 一键生成场景投影资产、把 Director 装进 Main/FocusLab，并补齐背景美术目录。
     ///
-    /// 菜单：Tools/Focus/场景投影/生成配置并安装到场景
+    /// 菜单：Tools/策划/场景投影/生成配置并安装到场景
     /// 批处理：FocusTest.EditorTools.SceneProjectionSetup.ConfigureAll
     /// </summary>
     public static class SceneProjectionSetup
     {
-        private const string MaterialPath = "Assets/Art/Environment/Shadow/Projection/SceneProjectionCaster.mat";
+        private const string MaterialPath = "Assets/Art/Environment/Shadow/Projection/SceneProjectionShadow.mat";
         private const string ProfilePath = "Assets/Data/SceneProjectionProfile.asset";
         private const string CatalogPath = "Assets/Art/ArtCatalog.asset";
         private const string SceneDataPath = "Assets/Resources/Cases/Chapter1/scenes.json";
@@ -47,7 +47,7 @@ namespace FocusTest.EditorTools
             { "S04", "教堂" },
         };
 
-        [MenuItem("Tools/Focus/场景投影/生成配置并安装到场景", false, 40)]
+        [MenuItem("Tools/策划/场景投影/生成配置并安装到场景", false, 40)]
         public static void ConfigureFromMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -85,10 +85,10 @@ namespace FocusTest.EditorTools
             EnsureFolder("Assets/Art/Environment/Shadow/Projection");
             EnsureFolder("Assets/Data");
 
-            Shader shader = Shader.Find("CoolingGame/SceneProjectionCaster");
+            Shader shader = Shader.Find("CoolingGame/SceneProjectionShadow");
             if (shader == null)
             {
-                Debug.LogError("[场景投影] 找不到着色器 CoolingGame/SceneProjectionCaster，先导入 Assets/Shaders/Focus。");
+                Debug.LogError("[场景投影] 找不到着色器 CoolingGame/SceneProjectionShadow，先导入 Assets/Shaders/Focus。");
                 return null;
             }
 
@@ -106,6 +106,14 @@ namespace FocusTest.EditorTools
             material.SetFloat("_Cutoff", 0.5f);
             material.SetFloat("_UseAlpha", 0f);
             material.SetFloat("_WhiteIsOpaque", 1f);
+            if (material.GetFloat("_Strength") <= 0f)
+                material.SetFloat("_Strength", 0.82f);
+            if (material.GetFloat("_Softness") <= 0f)
+                material.SetFloat("_Softness", 0.009f);
+            if (material.GetFloat("_LightResponse") <= 0f)
+                material.SetFloat("_LightResponse", 1f);
+            if (material.GetFloat("_KeyLightReferenceIntensity") <= 0f)
+                material.SetFloat("_KeyLightReferenceIntensity", 4f);
             EditorUtility.SetDirty(material);
 
             SceneProjectionProfile profile = AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(ProfilePath);
@@ -118,11 +126,19 @@ namespace FocusTest.EditorTools
 
             // 已经存在的摆位是美术/设计师的成果，任何“生成配置”操作都不能覆盖它。
             // 只有首次创建（或手工删掉资产后重建）时才写入默认示例摆位。
-            profile.CasterMaterial = material;
+            profile.ShadowMaterial = material;
             if (!created)
             {
                 if (profile.ReceiverHeight <= 0f)
                     profile.ReceiverHeight = 0.012f;
+                if (profile.ShadowStrength <= 0f)
+                    profile.ShadowStrength = 0.82f;
+                if (profile.ShadowSoftness <= 0f)
+                    profile.ShadowSoftness = 0.3f;
+                if (profile.ShadowLightResponse <= 0f)
+                    profile.ShadowLightResponse = 1f;
+                if (profile.KeyLightReferenceIntensity <= 0f)
+                    profile.KeyLightReferenceIntensity = 4f;
                 if (profile.Scenes == null)
                     profile.Scenes = new List<SceneProjectionProfile.SceneConfig>();
 
@@ -132,13 +148,10 @@ namespace FocusTest.EditorTools
             }
 
             profile.ReceiverHeight = 0.012f;
-            profile.UseCornerLight = true;
-            profile.CornerLightTablePosition = new Vector2(-1.08f, 0.53f);
-            profile.CornerLightHeight = 1.60f;
-            profile.CornerLightRange = 3.0f;
-            profile.CornerLightSpotAngle = 58f;
-            profile.CornerLightInnerSpotAngle = 38f;
-            profile.CornerLightShadowStrength = 0.92f;
+            profile.ShadowStrength = 0.82f;
+            profile.ShadowSoftness = 0.3f;
+            profile.ShadowLightResponse = 1f;
+            profile.KeyLightReferenceIntensity = 4f;
             profile.Scenes.Clear();
 
             // 所有影子只摆在屏幕左上角的安全区（桌面坐标 x -1.60..-0.55，y 0.15..0.86），
@@ -146,7 +159,7 @@ namespace FocusTest.EditorTools
 
             // S00 警察局·案件室：百叶窗作为左上角底纹，卷宗书堆、台灯、茶杯压在其上。
             profile.Scenes.Add(Scene(
-                "S00", "警察局·案件室", new Color(1f, 0.96f, 0.90f), 1.05f,
+                "S00", "警察局·案件室",
                 Mask("S00-百叶窗影", "mask_13_百叶窗.png", true, new Vector2(-1.05f, 0.52f), new Vector2(1.00f, 0.62f), 0f, 0.58f),
                 Mask("S00-书堆A", "mask_01_书堆A.png", false, new Vector2(-1.37f, 0.62f), new Vector2(0.34f, 0.34f), -14f),
                 Cutout("S00-红花台灯", "alpha_03_红花台灯.png", new Vector2(-1.39f, 0.34f), new Vector2(0.24f, 0.32f), 8f),
@@ -154,7 +167,7 @@ namespace FocusTest.EditorTools
 
             // S01 砖瓦巷街道：两幅小帷幕收成临街橱窗，垂幔、帆船和落地灯都缩在角落。
             profile.Scenes.Add(Scene(
-                "S01", "砖瓦巷街道", new Color(0.88f, 0.93f, 1f), 0.90f,
+                "S01", "砖瓦巷街道",
                 Mask("S01-绿绒帷幕", "mask_04_帷幕_绿绒.png", false, new Vector2(-1.40f, 0.44f), new Vector2(0.30f, 0.46f), 0f, 0.60f),
                 Mask("S01-红绒帷幕", "mask_05_帷幕_红绒.png", false, new Vector2(-0.71f, 0.44f), new Vector2(0.28f, 0.44f), 0f, 0.60f),
                 Mask("S01-垂幔", "mask_06_帷幕_垂幔.png", false, new Vector2(-1.05f, 0.75f), new Vector2(0.90f, 0.18f), 0f, 0.60f),
@@ -163,7 +176,7 @@ namespace FocusTest.EditorTools
 
             // S02 私人俱乐部：红帷幕靠左，双吊灯和留声机在上，台灯与茶杯在下。
             profile.Scenes.Add(Scene(
-                "S02", "私人俱乐部", new Color(1f, 0.88f, 0.72f), 0.95f,
+                "S02", "私人俱乐部",
                 Mask("S02-红绒帷幕", "mask_05_帷幕_红绒.png", false, new Vector2(-1.42f, 0.46f), new Vector2(0.28f, 0.44f), 0f, 0.60f),
                 Mask("S02-留声机", "mask_09_留声机.png", false, new Vector2(-0.72f, 0.63f), new Vector2(0.26f, 0.26f), -18f),
                 Mask("S02-水晶吊灯", "mask_10_吊灯_水晶.png", false, new Vector2(-1.15f, 0.67f), new Vector2(0.28f, 0.28f), 0f),
@@ -173,7 +186,7 @@ namespace FocusTest.EditorTools
 
             // S03 青年读书沙龙：三摞书并排，垂幔在上，台灯与楼梯扶手收在下方。
             profile.Scenes.Add(Scene(
-                "S03", "青年读书沙龙", new Color(1f, 0.93f, 0.82f), 0.95f,
+                "S03", "青年读书沙龙",
                 Mask("S03-书堆A", "mask_01_书堆A.png", false, new Vector2(-1.40f, 0.48f), new Vector2(0.26f, 0.26f), -18f),
                 Mask("S03-书堆B", "mask_02_书堆B.png", false, new Vector2(-1.13f, 0.48f), new Vector2(0.24f, 0.24f), 8f),
                 Mask("S03-书堆C", "mask_03_书堆C.png", false, new Vector2(-0.85f, 0.48f), new Vector2(0.25f, 0.25f), 16f),
@@ -183,7 +196,7 @@ namespace FocusTest.EditorTools
 
             // S04 教堂：哥特窗棂缩成左上角主影，玫瑰窗、尖拱窗和两扇彩窗剪影贴在四周。
             profile.Scenes.Add(Scene(
-                "S04", "教堂", new Color(0.86f, 0.92f, 1f), 1.10f,
+                "S04", "教堂",
                 Mask("S04-哥特石框窗", "mask_14_哥特石框窗.png", true, new Vector2(-1.03f, 0.56f), new Vector2(0.86f, 0.48f), 5f, 0.62f),
                 Mask("S04-玫瑰彩窗", "mask_15_玫瑰彩窗.png", true, new Vector2(-1.43f, 0.43f), new Vector2(0.26f, 0.26f), -8f, 0.62f),
                 Mask("S04-尖拱彩窗", "mask_16_尖拱彩窗.png", true, new Vector2(-0.70f, 0.32f), new Vector2(0.25f, 0.25f), 4f, 0.62f),
@@ -197,16 +210,12 @@ namespace FocusTest.EditorTools
         private static SceneProjectionProfile.SceneConfig Scene(
             string sceneId,
             string displayName,
-            Color cornerLightColor,
-            float cornerLightIntensity,
             params SceneProjectionProfile.Layer[] layers)
         {
             var config = new SceneProjectionProfile.SceneConfig
             {
                 SceneId = sceneId,
                 DisplayName = displayName,
-                CornerLightColor = cornerLightColor,
-                CornerLightIntensity = cornerLightIntensity,
                 Layers = new List<SceneProjectionProfile.Layer>(layers)
             };
             return config;

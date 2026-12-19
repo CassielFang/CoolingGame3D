@@ -10,7 +10,7 @@ namespace FocusTest.EditorTools
 {
     /// <summary>
     /// 在编辑模式下把五个地点的桌面投影实际渲染成 PNG，用于美术验收。
-    /// 菜单：Tools/Focus/场景投影/渲染五场景预览
+    /// 菜单：Tools/策划/场景投影/渲染五场景预览
     /// 批处理：FocusTest.EditorTools.SceneProjectionCapture.CaptureAll
     ///
     /// 输出：Screenshots/SceneProjection/S00..S04.png，以及 S00..S04_无投影.png 对照。
@@ -25,7 +25,7 @@ namespace FocusTest.EditorTools
 
         private static readonly string[] SceneIds = { "S00", "S01", "S02", "S03", "S04" };
 
-        [MenuItem("Tools/Focus/场景投影/渲染五场景预览", false, 41)]
+        [MenuItem("Tools/策划/场景投影/渲染五场景预览", false, 41)]
         public static void CaptureFromMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -83,7 +83,7 @@ namespace FocusTest.EditorTools
 
                 director.SetForcedScene(sceneId);
                 Render(camera, Path.Combine(outputRoot, sceneId + ".png"));
-                Debug.Log($"[场景投影] 已渲染 {sceneId} 投影版，图层数={profile.FindScene(sceneId)?.Layers.Count ?? 0}，阴影投射体={director.CasterCount}。");
+                Debug.Log($"[场景投影] 已渲染 {sceneId} 投影版，图层数={profile.FindScene(sceneId)?.Layers.Count ?? 0}，阴影叠加层={director.ShadowQuadCount}。");
 
                 director.SetForcedScene("__none__");
                 Render(camera, Path.Combine(outputRoot, sceneId + "_无投影.png"));

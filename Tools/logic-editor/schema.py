@@ -32,7 +32,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Iterable, TypeVar, Union, get_args, get_origin
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_pascal
 
 # ---------------------------------------------------------------------------
@@ -206,6 +206,19 @@ class DialogueKind(str, Enum):
     SceneChange = "SceneChange"
 
 
+class DialogueImageLayout(Contract):
+    """视觉小说中一张图片相对默认位置的布局。
+
+    x/y 是画布像素偏移（1920x1080 参考分辨率，向右/向上为正），
+    scale 是相对默认显示大小的倍率，flip_x 表示水平翻转。
+    """
+
+    x: float = 0.0
+    y: float = 0.0
+    scale: float = Field(default=1.0, gt=0.05, le=10.0)
+    flip_x: bool = False
+
+
 class DialogueLine(Contract):
     kind: DialogueKind = DialogueKind.Line
     left_art_key: str = ""
@@ -217,12 +230,85 @@ class DialogueLine(Contract):
     text: str = ""
     #: 这一步同时显示的插图（源表「配图」列，和台词同行时用）
     image_art_key: str = ""
+    #: 视觉小说编辑器里的图片布局；None 表示沿用 Unity 里的默认位置/大小
+    left_layout: DialogueImageLayout | None = None
+    right_layout: DialogueImageLayout | None = None
+    image_layout: DialogueImageLayout | None = None
 
 
 class DialogueScript(Contract):
     id: str
     title: str = ""
     lines: list[DialogueLine] = Field(default_factory=list)
+
+
+class VisualNovelImageProfile(Contract):
+    """同一张图片在所有视觉小说帧里共用的显示调整。
+
+    crop_* 是去掉图片四边的比例（0~1）；anchor_x/y 是画布像素偏移，
+    与单帧布局的 x/y 相加；scale 会与单帧 scale 相乘。
+    这些设置只作用于视觉小说，不会影响卡牌、桌面常驻立绘等其它显示。
+    """
+
+    art_key: str
+    crop_left: float = Field(default=0.0, ge=0.0, lt=1.0)
+    crop_top: float = Field(default=0.0, ge=0.0, lt=1.0)
+    crop_right: float = Field(default=0.0, ge=0.0, lt=1.0)
+    crop_bottom: float = Field(default=0.0, ge=0.0, lt=1.0)
+    anchor_x: float = 0.0
+    anchor_y: float = 0.0
+    scale: float = Field(default=1.0, gt=0.05, le=10.0)
+
+    @model_validator(mode="after")
+    def _validate_crop(self) -> VisualNovelImageProfile:
+        if self.crop_left + self.crop_right >= 1.0:
+            raise ValueError("左右裁剪之和必须小于 100%")
+        if self.crop_top + self.crop_bottom >= 1.0:
+            raise ValueError("上下裁剪之和必须小于 100%")
+        return self
+
+    def is_default(self) -> bool:
+        return (
+            self.crop_left == 0.0
+            and self.crop_top == 0.0
+            and self.crop_right == 0.0
+            and self.crop_bottom == 0.0
+            and self.anchor_x == 0.0
+            and self.anchor_y == 0.0
+            and self.scale == 1.0
+        )
+
+
+class DialogueBoxAlignment(str, Enum):
+    """对话框在屏幕上的水平位置。"""
+
+    Left = "Left"
+    Center = "Center"
+    Right = "Right"
+
+
+class DialogueBoxStyle(Contract):
+    """视觉小说对话框的全局外观。
+
+    默认值就是游戏原有 prefab 的样式：1920×1440、底部对齐屏幕底边、
+    居中、不透明度 1，底图用 prefab 自带的暗色渐变。
+    所有尺寸都用 1920×1080 参考画布的像素。
+    """
+
+    width: float = Field(default=1920.0, ge=200.0, le=2560.0)
+    height: float = Field(default=1440.0, ge=120.0, le=1800.0)
+    opacity: float = Field(default=1.0, ge=0.0, le=1.0)
+    background_art_key: str = ""
+    alignment: DialogueBoxAlignment = DialogueBoxAlignment.Center
+
+    def is_default(self) -> bool:
+        return (
+            self.width == 1920.0
+            and self.height == 1440.0
+            and self.opacity == 1.0
+            and self.background_art_key == ""
+            and self.alignment is DialogueBoxAlignment.Center
+        )
 
 
 class NewspaperSection(Contract):
@@ -382,6 +468,10 @@ class CaseMeta(Contract):
     final_question_page_id: str | None = None
     opening_dialogue_id: str | None = None
     closing_dialogue_id: str | None = None
+    #: 视觉小说里按图片 ArtKey 生效的全局裁剪 / 锚点 / 缩放
+    visual_novel_images: list[VisualNovelImageProfile] = Field(default_factory=list)
+    #: 视觉小说对话框全局样式；默认值等于游戏原 prefab 样式
+    dialogue_box: DialogueBoxStyle = Field(default_factory=DialogueBoxStyle)
 
 
 class CaseBundle(Contract):
@@ -501,14 +591,111 @@ def _prune(annotation: Any, value: Any) -> Any:
     return value
 
 
+def _dialogue_layout_payload(layout: DialogueImageLayout | None) -> dict[str, object] | None:
+    if layout is None or layout == DialogueImageLayout():
+        return None
+    return layout.model_dump(mode="json", by_alias=True)
+
+
+def _dialogues_payload(bundle: CaseBundle) -> list[object]:
+    """对白里默认/未设置的布局不落盘，保持已有 JSON 文件干净。"""
+    items: list[object] = []
+    for script in bundle.dialogues:
+        script_data = script.model_dump(mode="json", by_alias=True)
+        lines: list[dict[str, object]] = []
+        for line in script.lines:
+            line_data = line.model_dump(mode="json", by_alias=True)
+            for key, field_name in (
+                ("LeftLayout", "left_layout"),
+                ("RightLayout", "right_layout"),
+                ("ImageLayout", "image_layout"),
+            ):
+                if _dialogue_layout_payload(getattr(line, field_name)) is None:
+                    line_data.pop(key, None)
+            lines.append(line_data)
+        script_data["Lines"] = lines
+        items.append(script_data)
+    return items
+
+
+def save_dialogues(bundle: CaseBundle, case_dir: Path | str) -> None:
+    """只写 dialogues.json，供视觉小说编辑器保存，避免覆盖其它窗口的未保存修改。"""
+    case_dir = Path(case_dir)
+    case_dir.mkdir(parents=True, exist_ok=True)
+    _dump_json(_dialogues_payload(bundle), case_dir / "dialogues.json")
+
+
+def save_visual_novel_images(bundle: CaseBundle, case_dir: Path | str) -> None:
+    """只合并写 case.json 的 VisualNovelImages，保留磁盘上其它字段。
+
+    没有全局调整时删掉这个键，保持 case.json 干净；游戏侧缺省即为空列表。
+    """
+    case_dir = Path(case_dir)
+    case_dir.mkdir(parents=True, exist_ok=True)
+    path = case_dir / "case.json"
+    data: dict[str, object] = {}
+    if path.exists():
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            data = loaded
+    profiles = bundle.meta.visual_novel_images
+    if profiles:
+        data["VisualNovelImages"] = [
+            profile.model_dump(mode="json", by_alias=True) for profile in profiles
+        ]
+    else:
+        data.pop("VisualNovelImages", None)
+    _dump_json(data, path)
+
+
+def save_dialogue_box(bundle: CaseBundle, case_dir: Path | str) -> None:
+    """只合并写 case.json 的 DialogueBox，保留磁盘上其它字段。
+
+    默认样式不落盘（游戏侧缺省即原 prefab 样式），避免污染 case.json。
+    """
+    case_dir = Path(case_dir)
+    case_dir.mkdir(parents=True, exist_ok=True)
+    path = case_dir / "case.json"
+    data: dict[str, object] = {}
+    if path.exists():
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            data = loaded
+    style = bundle.meta.dialogue_box
+    if style.is_default():
+        data.pop("DialogueBox", None)
+    else:
+        data["DialogueBox"] = style.model_dump(mode="json", by_alias=True)
+    _dump_json(data, path)
+
+
+def save_visual_novel(bundle: CaseBundle, case_dir: Path | str) -> None:
+    """视觉小说窗口保存：对白、图片全局配置、对话框样式分开合并，避免覆盖其它工具字段。"""
+    save_dialogues(bundle, case_dir)
+    save_visual_novel_images(bundle, case_dir)
+    save_dialogue_box(bundle, case_dir)
+
+
+def _case_meta_payload(meta: CaseMeta) -> dict[str, object]:
+    """case.json 写入：默认对话框样式不落盘，保持旧文件干净。"""
+    data = meta.model_dump(mode="json", by_alias=True)
+    if meta.dialogue_box.is_default():
+        data.pop("DialogueBox", None)
+    return data
+
+
 def save_bundle(bundle: CaseBundle, case_dir: Path | str) -> None:
-    """把案件数据按 9 个文件写出（会覆盖）。"""
+    """把案件数据按 FILE_MAP 中的文件写出（会覆盖）。"""
     case_dir = Path(case_dir)
     case_dir.mkdir(parents=True, exist_ok=True)
     for filename, attr in FILE_MAP.items():
         value = getattr(bundle, attr)
-        if isinstance(value, list):
-            data: object = [item.model_dump(mode="json", by_alias=True) for item in value]
+        if attr == "dialogues":
+            data: object = _dialogues_payload(bundle)
+        elif attr == "meta":
+            data = _case_meta_payload(bundle.meta)
+        elif isinstance(value, list):
+            data = [item.model_dump(mode="json", by_alias=True) for item in value]
         else:
             data = value.model_dump(mode="json", by_alias=True)
         _dump_json(data, case_dir / filename)

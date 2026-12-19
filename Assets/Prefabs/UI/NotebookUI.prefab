@@ -76,7 +76,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.82, g: 0.77, b: 0.66, a: 0.86}
+  m_fontColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -227,8 +227,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 0.14, g: 0.12, b: 0.1, a: 1}
+    rgba: 4278190080
+  m_fontColor: {r: 0, g: 0, b: 0, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -366,7 +366,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.82, g: 0.77, b: 0.66, a: 0.86}
+  m_fontColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -519,7 +519,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.82, g: 0.77, b: 0.66, a: 0.86}
+  m_fontColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -988,8 +988,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 0.38, g: 0.34, b: 0.29, a: 0.82}
+    rgba: 4278190080
+  m_fontColor: {r: 0, g: 0, b: 0, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1651,7 +1651,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.93, g: 0.88, b: 0.77, a: 0.98}
+  m_fontColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1848,6 +1848,7 @@ MonoBehaviour:
   clueStage: {fileID: 6691647378158978960}
   clueList: {fileID: 9076816477591228237}
   dock: {fileID: 854119052631146757}
+  bookDefaultSprite: {fileID: 21300000, guid: 0e61a43c891beb14587298b04be5f0ca, type: 3}
   slotList: {fileID: 7275336055038089415}
   pageTitle: {fileID: 5780771805540154476}
   hint: {fileID: 1794163759628519788}
@@ -1857,10 +1858,10 @@ MonoBehaviour:
   prevPageButton: {fileID: 1453690436144245969}
   nextPageButton: {fileID: 1084810782045816589}
   font: {fileID: 11400000, guid: d135e2076e55e5542ad51a69dac48330, type: 2}
-  ink: {r: 0.14, g: 0.12, b: 0.1, a: 1}
-  selectedInk: {r: 0.42, g: 0.08, b: 0.04, a: 1}
-  hintColor: {r: 0.86, g: 0.82, b: 0.72, a: 0.95}
-  captionColor: {r: 0.88, g: 0.83, b: 0.72, a: 0.95}
+  ink: {r: 0, g: 0, b: 0, a: 1}
+  selectedInk: {r: 0, g: 0, b: 0, a: 1}
+  hintColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
+  captionColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
   clueFontSize: 19.5
   captionFontSize: 19.5
   slotLabelFontSize: 24
@@ -1889,14 +1890,14 @@ MonoBehaviour:
   ropeTint: {r: 1, g: 1, b: 1, a: 1}
   clueEntryColor: {r: 1, g: 1, b: 1, a: 1}
   clueEntrySelectedColor: {r: 1, g: 0.78, b: 0.55, a: 1}
-  clueEntryTextColor: {r: 0.95, g: 0.91, b: 0.82, a: 1}
-  clueEntrySelectedTextColor: {r: 1, g: 0.88, b: 0.62, a: 1}
+  clueEntryTextColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
+  clueEntrySelectedTextColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
   clueCardPlaceholderColor: {r: 0.18, g: 0.16, b: 0.14, a: 1}
   slotFillSprite: {fileID: 21300000, guid: 8c3a9d86248840c4a85ebd85ec2d27f1, type: 3}
   slotFillColor: {r: 1, g: 1, b: 1, a: 1}
-  slotFilledTextColor: {r: 0.96, g: 0.92, b: 0.83, a: 1}
-  slotEmptyTextColor: {r: 0.68, g: 0.64, b: 0.56, a: 0.85}
-  slotLabelColor: {r: 0.14, g: 0.12, b: 0.1, a: 1}
+  slotFilledTextColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
+  slotEmptyTextColor: {r: 0.94, g: 0.92, b: 0.86, a: 1}
+  slotLabelColor: {r: 0, g: 0, b: 0, a: 1}
   slotEntrySize: {x: 590, y: 74}
   slotRowGap: 12
   slotLabelWidth: 118

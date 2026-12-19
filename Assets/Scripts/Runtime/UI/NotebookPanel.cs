@@ -33,6 +33,7 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private RectTransform clueStage;
         [SerializeField] private RectTransform clueList;
         [SerializeField] private RectTransform dock;
+        [SerializeField] private Sprite bookDefaultSprite;
         [SerializeField] private RectTransform slotList;
         [SerializeField] private TMP_Text pageTitle;
         [SerializeField] private TMP_Text hint;
@@ -44,10 +45,11 @@ namespace CoolingGame.Runtime.UI
 
         [Header("文字样式")]
         [SerializeField] private TMP_FontAsset font;
-        [SerializeField] private Color ink = new Color(0.14f, 0.12f, 0.10f, 1f);
-        [SerializeField] private Color selectedInk = new Color(0.42f, 0.08f, 0.04f, 1f);
-        [SerializeField] private Color hintColor = new Color(0.86f, 0.82f, 0.72f, 0.95f);
-        [SerializeField] private Color captionColor = new Color(0.88f, 0.83f, 0.72f, 0.95f);
+        // 纸面/标签文字：黑色，保证在浅色书页底图上清晰；填框/线索条内的文字仍用浅色。
+        [SerializeField] private Color ink = new Color(0f, 0f, 0f, 1f);
+        [SerializeField] private Color selectedInk = new Color(0f, 0f, 0f, 1f);
+        [SerializeField] private Color hintColor = new Color(0.94f, 0.92f, 0.86f, 1f);
+        [SerializeField] private Color captionColor = new Color(0.94f, 0.92f, 0.86f, 1f);
         [SerializeField] private float clueFontSize = 19.5f;
         [SerializeField] private float captionFontSize = 19.5f;
         [SerializeField] private float slotLabelFontSize = 24f;
@@ -80,16 +82,16 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private Color ropeTint = Color.white;
         [SerializeField] private Color clueEntryColor = Color.white;
         [SerializeField] private Color clueEntrySelectedColor = new Color(1f, 0.78f, 0.55f, 1f);
-        [SerializeField] private Color clueEntryTextColor = new Color(0.95f, 0.91f, 0.82f, 1f);
-        [SerializeField] private Color clueEntrySelectedTextColor = new Color(1f, 0.88f, 0.62f, 1f);
+        [SerializeField] private Color clueEntryTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
+        [SerializeField] private Color clueEntrySelectedTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
         [SerializeField] private Color clueCardPlaceholderColor = new Color(0.18f, 0.16f, 0.14f, 1f);
 
         [Header("问题页（右侧）")]
         [SerializeField] private Sprite slotFillSprite;
         [SerializeField] private Color slotFillColor = Color.white;
-        [SerializeField] private Color slotFilledTextColor = new Color(0.96f, 0.92f, 0.83f, 1f);
-        [SerializeField] private Color slotEmptyTextColor = new Color(0.68f, 0.64f, 0.56f, 0.85f);
-        [SerializeField] private Color slotLabelColor = new Color(0.14f, 0.12f, 0.10f, 1f);
+        [SerializeField] private Color slotFilledTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
+        [SerializeField] private Color slotEmptyTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
+        [SerializeField] private Color slotLabelColor = new Color(0f, 0f, 0f, 1f);
         [SerializeField] private Vector2 slotEntrySize = new Vector2(590f, 74f);
         [SerializeField] private float slotRowGap = 12f;
         [SerializeField] private float slotLabelWidth = 118f;
@@ -114,6 +116,43 @@ namespace CoolingGame.Runtime.UI
         public bool IsOpen => root != null && root.gameObject.activeSelf;
 
         public event Action Closed;
+
+        /// <summary>
+        /// TableConfig 调试入口：替换右侧半本底图，并调整底图在 Dock 内的 AnchoredPosition 和缩放。
+        /// sprite 留空时恢复为预制体默认底图。
+        /// </summary>
+        public void ApplyBackgroundTuning(Sprite sprite, Vector2 anchoredPosition, Vector2 scale)
+        {
+            if (dock == null)
+            {
+                return;
+            }
+
+            Transform bookTransform = dock.Find("Book");
+            if (bookTransform == null)
+            {
+                return;
+            }
+
+            if (bookTransform is RectTransform rect)
+            {
+                rect.anchoredPosition = anchoredPosition;
+                rect.localScale = new Vector3(
+                    Mathf.Max(0.01f, scale.x),
+                    Mathf.Max(0.01f, scale.y),
+                    1f);
+            }
+
+            Image image = bookTransform.GetComponent<Image>();
+            if (image != null)
+            {
+                Sprite target = sprite != null ? sprite : bookDefaultSprite;
+                if (target != null)
+                {
+                    image.sprite = target;
+                }
+            }
+        }
 
         private void Awake()
         {
@@ -783,7 +822,11 @@ namespace CoolingGame.Runtime.UI
             ShowEmptySlot(false, "");
             if (_session == null || _session.QuestionBook.Count == 0)
             {
-                if (pageTitle != null) pageTitle.text = "还没有问题页";
+                if (pageTitle != null)
+                {
+                    pageTitle.color = ink;
+                    pageTitle.text = "还没有问题页";
+                }
                 ShowEmptySlot(true, "还没有问题页。");
                 return;
             }
@@ -791,6 +834,7 @@ namespace CoolingGame.Runtime.UI
             QuestionPageModel page = _session.QuestionBook.Pages[_pageIndex];
             if (pageTitle != null)
             {
+                pageTitle.color = ink;
                 pageTitle.text = page.Title + "（" + (_pageIndex + 1) + "/" + _session.QuestionBook.Count + "）";
             }
 
@@ -912,6 +956,7 @@ namespace CoolingGame.Runtime.UI
             emptySlotHint.gameObject.SetActive(visible);
             if (visible)
             {
+                emptySlotHint.color = ink;
                 emptySlotHint.text = text;
             }
         }

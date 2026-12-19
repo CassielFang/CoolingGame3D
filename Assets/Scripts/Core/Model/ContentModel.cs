@@ -19,6 +19,31 @@ namespace CoolingGame.Core
         Go,
     }
 
+    /// <summary>视觉小说里按图片 ArtKey 生效的全局裁剪 / 锚点 / 缩放。</summary>
+    [Serializable]
+    public sealed class VisualNovelImageProfile
+    {
+        public string ArtKey;
+        public float CropLeft;
+        public float CropTop;
+        public float CropRight;
+        public float CropBottom;
+        public float AnchorX;
+        public float AnchorY;
+        public float Scale = 1f;
+    }
+
+    /// <summary>视觉小说对话框的全局样式。默认值等于原 prefab 外观。</summary>
+    [Serializable]
+    public sealed class DialogueBoxStyle
+    {
+        public float Width = 1920f;
+        public float Height = 1440f;
+        public float Opacity = 1f;
+        public string BackgroundArtKey = "";
+        public string Alignment = "Center";
+    }
+
     /// <summary>case.json</summary>
     [Serializable]
     public sealed class CaseMeta
@@ -34,6 +59,8 @@ namespace CoolingGame.Core
         public string FinalQuestionPageId;
         public string OpeningDialogueId;
         public string ClosingDialogueId;
+        public List<VisualNovelImageProfile> VisualNovelImages = new List<VisualNovelImageProfile>();
+        public DialogueBoxStyle DialogueBox = new DialogueBoxStyle();
     }
 
     /// <summary>cards.json 的一项。</summary>

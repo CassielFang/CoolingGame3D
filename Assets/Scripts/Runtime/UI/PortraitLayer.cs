@@ -1,4 +1,5 @@
 using System.Collections;
+using CoolingGame.Core;
 using CoolingGame.Runtime.Art;
 using UnityEngine;
 using UnityEngine.UI;
@@ -63,6 +64,51 @@ namespace CoolingGame.Runtime.UI
         // 逻辑上“该显示哪张图”（null = 该收起）。请求和它一致时只更新亮度。
         private Texture2D _leftDesired;
         private Texture2D _rightDesired;
+        private DialogueImageLayout _leftDesiredLayout;
+        private DialogueImageLayout _rightDesiredLayout;
+        private VisualNovelImageProfile _leftDesiredProfile;
+        private VisualNovelImageProfile _rightDesiredProfile;
+        private LayoutState _leftAppliedLayout = LayoutState.Default;
+        private LayoutState _rightAppliedLayout = LayoutState.Default;
+        private VisualNovelImageProfile _leftAppliedProfile;
+        private VisualNovelImageProfile _rightAppliedProfile;
+        private Vector3 _leftBaseScale = Vector3.one;
+        private Vector3 _rightBaseScale = Vector3.one;
+
+        /// <summary>每张图的位置 / 大小 / 翻转微调。与 JSON 里的 DialogueImageLayout 一一对应。</summary>
+        private struct LayoutState
+        {
+            public static readonly LayoutState Default = new LayoutState { Scale = 1f };
+
+            public float X;
+            public float Y;
+            public float Scale;
+            public bool FlipX;
+
+            public static LayoutState From(DialogueImageLayout layout)
+            {
+                if (layout == null)
+                {
+                    return Default;
+                }
+
+                return new LayoutState
+                {
+                    X = layout.X,
+                    Y = layout.Y,
+                    Scale = layout.Scale > 0f ? layout.Scale : 1f,
+                    FlipX = layout.FlipX,
+                };
+            }
+
+            public bool SameAs(LayoutState other)
+            {
+                return Mathf.Approximately(X, other.X)
+                    && Mathf.Approximately(Y, other.Y)
+                    && Mathf.Approximately(Scale, other.Scale)
+                    && FlipX == other.FlipX;
+            }
+        }
 
         // 桌面常驻的办案人阴影底线：对白 HideAll / 换人后都回到这里，直到玩家主动清空桌面。
         private Texture2D _deskTexture;
@@ -147,6 +193,11 @@ namespace CoolingGame.Runtime.UI
 
         public void HideAll()
         {
+            _leftDesiredLayout = null;
+            _rightDesiredLayout = null;
+            _leftDesiredProfile = null;
+            _rightDesiredProfile = null;
+
             // 有办案人基线时，对白/黑屏/插图这一层收起后回到左侧阴影；
             // 只有空桌 ClearDeskPortrait 才真正把基线清掉。
             if (_deskTexture != null)
@@ -167,6 +218,10 @@ namespace CoolingGame.Runtime.UI
         public void ShowDeskPortrait(Texture2D texture)
         {
             _deskTexture = texture;
+            _leftDesiredLayout = null;
+            _rightDesiredLayout = null;
+            _leftDesiredProfile = null;
+            _rightDesiredProfile = null;
             if (texture == null)
             {
                 HideAll();
@@ -185,8 +240,19 @@ namespace CoolingGame.Runtime.UI
         }
 
         /// <summary>按对白的一行更新左右立绘。</summary>
-        public void ApplyLine(string leftKey, string rightKey, bool leftDimmed, bool rightDimmed)
+        public void ApplyLine(
+            string leftKey,
+            string rightKey,
+            bool leftDimmed,
+            bool rightDimmed,
+            DialogueImageLayout leftLayout = null,
+            DialogueImageLayout rightLayout = null)
         {
+            _leftDesiredLayout = leftLayout;
+            _rightDesiredLayout = rightLayout;
+            _leftDesiredProfile = VisualNovelImageProfiles.Find(leftKey);
+            _rightDesiredProfile = VisualNovelImageProfiles.Find(rightKey);
+
             Texture2D leftTexture = string.IsNullOrEmpty(leftKey) || artCatalog == null
                 ? null
                 : artCatalog.PortraitOf(leftKey);
@@ -199,6 +265,8 @@ namespace CoolingGame.Runtime.UI
             {
                 leftTexture = _deskTexture;
                 leftDimmed = true;
+                _leftDesiredLayout = null;
+                _leftDesiredProfile = null;
             }
 
             SetSide(left, leftTexture, leftDimmed);
@@ -208,6 +276,10 @@ namespace CoolingGame.Runtime.UI
         /// <summary>点人物卡时只把这一侧推出来（不播对白）。</summary>
         public void ShowSingle(Texture2D texture, bool leftSide)
         {
+            _leftDesiredLayout = null;
+            _rightDesiredLayout = null;
+            _leftDesiredProfile = null;
+            _rightDesiredProfile = null;
             if (leftSide)
             {
                 SetSide(right, null, false);
@@ -231,6 +303,10 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
+            _leftDesiredLayout = null;
+            _rightDesiredLayout = null;
+            _leftDesiredProfile = null;
+            _rightDesiredProfile = null;
             if (_deskTexture == null)
             {
                 ShowSingle(texture, leftSide: true);
@@ -258,6 +334,13 @@ namespace CoolingGame.Runtime.UI
             {
                 if (texture != null)
                 {
+                    if (ApplyLayoutIfNeeded(target, isLeft) && !IsSliding(isLeft))
+                    {
+                        StopDim(isLeft);
+                        target.rectTransform.localPosition = Dimmed(isLeft) ? DimmedHome(isLeft) : Home(isLeft);
+                        ApplyShadowTo(target, isLeft);
+                    }
+
                     ApplyDim(target, isLeft, dimmed);
                 }
 
@@ -705,11 +788,58 @@ namespace CoolingGame.Runtime.UI
         {
             target.texture = texture;
 
-            // 按贴图真实宽高算宽度：高度固定，宽度 = 高度 × (宽/高)，
-            // 不靠肉眼看比例，避免立绘被拉伸。
-            float width = portraitHeight * texture.width / texture.height;
+            // 高度固定，宽度按裁剪后的真实宽高比计算，避免立绘被拉伸。
+            VisualNovelImageProfile profile = target == left ? _leftDesiredProfile : _rightDesiredProfile;
+            float width = portraitHeight * VisualNovelImageProfiles.CropAspect(profile, texture);
             target.rectTransform.sizeDelta = new Vector2(width, portraitHeight);
+            ApplyLayout(target, target == left);
             SetColor(target, color, target.color.a);
+        }
+
+        private void ApplyLayout(RawImage target, bool isLeft)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            LayoutState layout = LayoutState.From(isLeft ? _leftDesiredLayout : _rightDesiredLayout);
+            VisualNovelImageProfile profile = isLeft ? _leftDesiredProfile : _rightDesiredProfile;
+            Vector3 baseScale = isLeft ? _leftBaseScale : _rightBaseScale;
+            target.rectTransform.localScale = baseScale * layout.Scale * VisualNovelImageProfiles.Scale(profile);
+            target.uvRect = VisualNovelImageProfiles.UvRect(profile, layout.FlipX);
+
+            if (isLeft)
+            {
+                _leftAppliedLayout = layout;
+                _leftAppliedProfile = profile;
+            }
+            else
+            {
+                _rightAppliedLayout = layout;
+                _rightAppliedProfile = profile;
+            }
+        }
+
+        private bool ApplyLayoutIfNeeded(RawImage target, bool isLeft)
+        {
+            LayoutState wanted = LayoutState.From(isLeft ? _leftDesiredLayout : _rightDesiredLayout);
+            LayoutState applied = isLeft ? _leftAppliedLayout : _rightAppliedLayout;
+            VisualNovelImageProfile profile = isLeft ? _leftDesiredProfile : _rightDesiredProfile;
+            VisualNovelImageProfile appliedProfile = isLeft ? _leftAppliedProfile : _rightAppliedProfile;
+            if (wanted.SameAs(applied) && profile == appliedProfile)
+            {
+                return false;
+            }
+
+            if (target.texture != null)
+            {
+                float width = portraitHeight * VisualNovelImageProfiles.CropAspect(profile, target.texture);
+                target.rectTransform.sizeDelta = new Vector2(width, portraitHeight);
+            }
+
+            ApplyLayout(target, isLeft);
+            return true;
         }
 
         private void ApplyInstant(RawImage target, Texture2D texture, bool isLeft, Color color)
@@ -857,17 +987,29 @@ namespace CoolingGame.Runtime.UI
             if (left != null)
             {
                 _leftHome = left.rectTransform.localPosition;
+                _leftBaseScale = left.rectTransform.localScale;
             }
 
             if (right != null)
             {
                 _rightHome = right.rectTransform.localPosition;
+                _rightBaseScale = right.rectTransform.localScale;
             }
         }
 
         private Vector3 Home(bool isLeft)
         {
-            return isLeft ? _leftHome : _rightHome;
+            Vector3 home = isLeft ? _leftHome : _rightHome;
+            LayoutState layout = LayoutState.From(isLeft ? _leftDesiredLayout : _rightDesiredLayout);
+            VisualNovelImageProfile profile = isLeft ? _leftDesiredProfile : _rightDesiredProfile;
+            home.x += layout.X;
+            home.y += layout.Y;
+            if (profile != null)
+            {
+                home.x += profile.AnchorX;
+                home.y += profile.AnchorY;
+            }
+            return home;
         }
     }
 }

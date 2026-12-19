@@ -24,7 +24,7 @@ import types
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Union, get_args, get_origin
+from typing import Any, Callable, Union, get_args, get_origin
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QColor, QFont, QIcon, QPalette
@@ -819,16 +819,31 @@ class PropertyPanel(QWidget):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, case_dir: Path) -> None:
-        super().__init__()
+    def __init__(
+        self,
+        case_dir: Path,
+        *,
+        bundle: CaseBundle | None = None,
+        on_changed: Callable[[], None] | None = None,
+        on_saved: Callable[[], None] | None = None,
+        on_reloaded: Callable[[CaseBundle], None] | None = None,
+        on_closed: Callable[[MainWindow], None] | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
         self.case_dir = case_dir
-        self.bundle: CaseBundle = load_bundle(case_dir)
+        self.bundle: CaseBundle = bundle if bundle is not None else load_bundle(case_dir)
         self.dirty = False
+        self._on_changed = on_changed
+        self._on_saved = on_saved
+        self._on_reloaded = on_reloaded
+        self._on_closed = on_closed
         self._recipe_workbench: Any | None = None
         #: 左侧取消勾选的节点 id；树重建后靠它恢复每一行的勾选状态
         self._hidden_node_ids: set[str] = set()
+        self._base_title = f"卡牌逻辑 — {case_dir.parent.name}/{case_dir.name}"
 
-        self.setWindowTitle(f"迷城双探 · 剧情逻辑编辑器 — {case_dir.parent.name}/{case_dir.name}")
+        self.setWindowTitle(self._base_title)
         self.resize(1600, 950)
 
         # 左：数据树（节点类别的勾选框只控制右侧「卡牌图」显示）
@@ -973,16 +988,6 @@ class MainWindow(QMainWindow):
         play_button.setText("自动播放")
         play_button.clicked.connect(self.auto_play)
         bar.addWidget(play_button)
-
-        bar.addSeparator()
-
-        workbench = QAction("配方工坊", self)
-        workbench.triggered.connect(lambda _checked=False: self.open_recipe_workbench())
-        bar.addAction(workbench)
-
-        art = QAction("卡牌贴图", self)
-        art.triggered.connect(lambda _checked=False: self.open_card_art())
-        bar.addAction(art)
 
         bar.addSeparator()
         hint = QLabel("  拖动/滚轮缩放 · 鼠标扫过节点看它的边 · 点节点看字段")
@@ -1304,7 +1309,13 @@ class MainWindow(QMainWindow):
 
     def _mark_dirty(self) -> None:
         self.dirty = True
-        self.setWindowTitle("* " + self.windowTitle().lstrip("* "))
+        self.setWindowTitle("* " + self._base_title)
+        if self._on_changed is not None:
+            self._on_changed()
+
+    def _notify_saved(self) -> None:
+        if self._on_saved is not None:
+            self._on_saved()
 
     def save(self) -> None:
         try:
@@ -1313,8 +1324,9 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "保存失败", str(exc))
             return
         self.dirty = False
-        self.setWindowTitle(self.windowTitle().lstrip("* "))
+        self.setWindowTitle(self._base_title)
         self.status.setText(f"已保存 → {self.case_dir}")
+        self._notify_saved()
 
     def auto_play(self) -> None:
         """让理想玩家跑一遍，把过程显示出来——流程通不通、卡在哪。"""
@@ -1362,9 +1374,10 @@ class MainWindow(QMainWindow):
 
     def _on_workbench_saved(self) -> None:
         self.dirty = False
-        self.setWindowTitle(self.windowTitle().lstrip("* "))
+        self.setWindowTitle(self._base_title)
         self.run_validation()
         self.status.setText(f"已保存 → {self.case_dir}")
+        self._notify_saved()
 
     def _on_workbench_closed(self, window: Any) -> None:
         if self._recipe_workbench is window:
@@ -1388,6 +1401,11 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.status.setText("卡牌贴图已保存，切回 Unity 后会自动重新导入。")
 
+    def closeEvent(self, event) -> None:  # type: ignore[override]
+        if self._on_closed is not None:
+            self._on_closed(self)
+        super().closeEvent(event)
+
     def _close_recipe_workbench(self) -> None:
         window = self._recipe_workbench
         if window is None:
@@ -1399,11 +1417,14 @@ class MainWindow(QMainWindow):
         self._close_recipe_workbench()
         self.bundle = load_bundle(self.case_dir)
         self.dirty = False
+        self.setWindowTitle(self._base_title)
         self.props.show_object(None)
         self._populate_tree()
         self.refresh_graphs()
         self.run_validation()
         self.status.setText("已重新加载")
+        if self._on_reloaded is not None:
+            self._on_reloaded(self.bundle)
 
     def import_from_xlsx(self) -> None:
         """从设定集 xlsx 导入。只影响 6 张表，不自动存盘。"""
@@ -1542,8 +1563,15 @@ def main(argv: list[str] | None = None) -> int:
         recipes_window.show()
         return app.exec()
 
-    window = MainWindow(case_dir)
-    window.show()
+    if "--logic" in argv:
+        window = MainWindow(case_dir)
+        window.show()
+        return app.exec()
+
+    from ui.hub_window import HubWindow
+
+    hub = HubWindow(case_dir)
+    hub.show()
     return app.exec()
 
 

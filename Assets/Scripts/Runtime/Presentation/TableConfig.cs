@@ -13,6 +13,48 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class TableConfig : MonoBehaviour
 {
+    /// <summary>scenes.json 里的地点枚举。需要按地点调灯光时直接选这个枚举，不用手填字符串。</summary>
+    public enum PlaceId
+    {
+        S00 = 0,
+        S01 = 1,
+        S02 = 2,
+        S03 = 3,
+        S04 = 4,
+    }
+
+    /// <summary>单个地点的灯光覆盖参数；主光灯 + 环境光，改完由 TableEnvironment 统一切换。</summary>
+    [System.Serializable]
+    public sealed class PlaceLightSetting
+    {
+        [Tooltip("地点枚举（S00~S04）")]
+        public PlaceId place = PlaceId.S00;
+
+        [Tooltip("主光颜色")]
+        public Color lightColor = Color.white;
+
+        [Tooltip("主光强度；地点中心亮度由这里决定。S00 是全局亮度的基准")]
+        [Range(0f, 12f)] public float lightIntensity = 4f;
+
+        [Tooltip("主光照射范围")]
+        [Range(0.5f, 12f)] public float lightRange = 4f;
+
+        [Tooltip("阴影强度（0 = 无阴影，1 = 全强度）")]
+        [Range(0f, 1f)] public float shadowStrength = 1f;
+
+        [Tooltip("聚光灯外角")]
+        [Range(0f, 179f)] public float spotAngle = 120f;
+
+        [Tooltip("聚光灯内角")]
+        [Range(0f, 179f)] public float innerSpotAngle = 40f;
+
+        [Tooltip("环境光颜色")]
+        public Color ambientColor = new Color(0.26f, 0.26f, 0.2652f, 1f);
+    }
+
+    /// <summary>分地点灯光在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string PlaceLightTabHeader = "分地点灯光（按地点）";
+
     [Header("引用")]
     [SerializeField] private Light keyLight;
     [SerializeField] private Camera sceneCamera;
@@ -34,6 +76,10 @@ public class TableConfig : MonoBehaviour
     [Header("环境")]
     [SerializeField] private Color ambientColor = new Color(0.38f, 0.35f, 0.32f, 1f);
     [SerializeField] private Color cameraBackground = new Color(0.03f, 0.03f, 0.03f, 1f);
+
+    [Header(PlaceLightTabHeader)]
+    [Tooltip("按地点覆盖主光与环境光；切换到对应地点时由 TableEnvironment 应用。留空则回退到上方全局灯光")]
+    [SerializeField] private PlaceLightSetting[] placeLights = CreateDefaultPlaceLights();
 
     [Header("卡牌手感")]
     [SerializeField, Range(0.01f, 0.3f)] private float hoverHeight = 0.06f;
@@ -135,6 +181,19 @@ public class TableConfig : MonoBehaviour
     [Tooltip("两个按钮之间的间距")]
     [SerializeField, Range(0f, 200f)] private float buttonGap = 16f;
 
+    /// <summary>笔记本底图参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string NotebookBackgroundTabHeader = "笔记本底图（调试）";
+
+    [Header(NotebookBackgroundTabHeader)]
+    [Tooltip("替换右侧半本底图；留空 = 使用预制体默认底图")]
+    [SerializeField] private Sprite notebookBackgroundSprite;
+
+    [Tooltip("底图在右侧 Dock 内的 AnchoredPosition（Canvas 单位）；默认 (0,0) 为原位置")]
+    [SerializeField] private Vector2 notebookBackgroundOffset = Vector2.zero;
+
+    [Tooltip("底图缩放；默认 (1,1) 为原大小")]
+    [SerializeField] private Vector2 notebookBackgroundScale = Vector2.one;
+
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);
 
@@ -199,6 +258,87 @@ public class TableConfig : MonoBehaviour
     {
         tutorGlow.BlinkCurve = TutorGlowSettings.CreatePulseCurve();
         ApplyTutorGlow();
+    }
+
+    /// <summary>
+    /// 恢复默认配置：把所有可调参数还原成字段初始值。
+    /// 场景对象引用（主光 Light、相机、光晕预设）不算可调参数，保留不动。
+    /// </summary>
+    public void ResetToDefaults()
+    {
+        // 主光
+        lightColor = new Color(1f, 0.84f, 0.62f, 1f);
+        lightIntensity = 3f;
+        lightRange = 4f;
+        shadowStrength = 1f;
+        spotAngle = 85f;
+        innerSpotAngle = 40f;
+
+        // 闪烁
+        flickerEnabled = true;
+        flickerAmount = 0.3f;
+        flickerSpeed = 2.5f;
+        jitterAmount = 0.08f;
+
+        // 环境
+        ambientColor = new Color(0.38f, 0.35f, 0.32f, 1f);
+        cameraBackground = new Color(0.03f, 0.03f, 0.03f, 1f);
+
+        // 分地点灯光
+        placeLights = CreateDefaultPlaceLights();
+
+        // 卡牌手感
+        hoverHeight = 0.06f;
+        followSpeed = 20f;
+        liftClearance = 0.006f;
+        flipDuration = 0.22f;
+
+        // 卡牌尺寸
+        cardScale = 1f;
+        selectedScale = 1.08f;
+
+        // 盖章
+        stampStartLift = 0.004f;
+        stampStartScale = 1.05f;
+        stampPressScale = 0.94f;
+        stampBounceScale = 1.02f;
+        stampDropDuration = 0.30f;
+        stampBounceDuration = 0.20f;
+        stampSettleDuration = 0.20f;
+
+        // 开局教学光晕（tutorGlowProfile 引用保留）
+        tutorGlow = TutorGlowSettings.Default;
+
+        // 桌面物件出场
+        propIntroEnabled = true;
+        propIntroDelay = 0.15f;
+        propIntroDuration = 0.55f;
+        propIntroDistance = 1.4f;
+        propIntroAngle = 0f;
+        propIntroCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+        propIntroNotebookStart = new PropIntroStart();
+        propIntroNewspaperStart = new PropIntroStart();
+        propIntroShowPath = false;
+
+        // 发牌牌堆
+        dealPileViewport = new Vector2(0f, 1f);
+        showDealPileHint = false;
+        dealFlyDuration = 0.32f;
+        dealInterval = 0.08f;
+        dealMotionCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+        // 右下角按钮
+        buttonWidth = 120f;
+        buttonHeight = 120f;
+        buttonMargin = 24f;
+        buttonGap = 16f;
+
+        // 笔记本底图
+        notebookBackgroundSprite = null;
+        notebookBackgroundOffset = Vector2.zero;
+        notebookBackgroundScale = Vector2.one;
+
+        Apply();
     }
 
     /// <summary>保存光晕预设用的资产（可能为空，Awake 时会自动找）。</summary>
@@ -278,12 +418,118 @@ public class TableConfig : MonoBehaviour
     public void Apply()
     {
         EnsureBlinkCurve();
+        EnsurePlaceLights();
         ResolveRefs();
         ApplyLighting();
         ApplyEnvironment();
         ApplyCards();
         ApplyTutorGlow();
         ApplyGameControls();
+        ApplyNotebookBackground();
+    }
+
+    /// <summary>
+    /// 应用某个地点的灯光覆盖（主光 + 环境光）。返回 false 时调用方应退回自己的地点配置。
+    /// 供 TableEnvironment 在切换地点时调用；编辑器的场景投影截图也走这条路径。
+    /// </summary>
+    public bool ApplyPlaceLighting(string sceneId)
+    {
+        ResolveRefs();
+
+        if (!TryGetPlaceLight(sceneId, out PlaceLightSetting setting))
+        {
+            return false;
+        }
+
+        appliedPlaceLight = setting;
+        ApplyLightToKeyLight(
+            setting.lightColor,
+            setting.lightIntensity,
+            setting.lightRange,
+            setting.shadowStrength,
+            setting.spotAngle,
+            setting.innerSpotAngle);
+        RenderSettings.ambientLight = setting.ambientColor;
+        return true;
+    }
+
+    /// <summary>按场景 ID（S00~S04）取地点灯光覆盖；没有配置时返回 false。</summary>
+    public bool TryGetPlaceLight(string sceneId, out PlaceLightSetting setting)
+    {
+        setting = null;
+        if (placeLights == null || !TryParsePlaceId(sceneId, out PlaceId place))
+        {
+            return false;
+        }
+
+        foreach (PlaceLightSetting item in placeLights)
+        {
+            if (item != null && item.place == place)
+            {
+                setting = item;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool TryParsePlaceId(string sceneId, out PlaceId place)
+    {
+        switch (sceneId)
+        {
+            case "S00": place = PlaceId.S00; return true;
+            case "S01": place = PlaceId.S01; return true;
+            case "S02": place = PlaceId.S02; return true;
+            case "S03": place = PlaceId.S03; return true;
+            case "S04": place = PlaceId.S04; return true;
+            default: place = PlaceId.S00; return false;
+        }
+    }
+
+    private void EnsurePlaceLights()
+    {
+        if (placeLights == null || placeLights.Length == 0)
+        {
+            placeLights = CreateDefaultPlaceLights();
+        }
+    }
+
+    private static PlaceLightSetting[] CreateDefaultPlaceLights()
+    {
+        return new[]
+        {
+            new PlaceLightSetting
+            {
+                place = PlaceId.S00,
+                lightIntensity = 4f,
+                ambientColor = new Color(0.26f, 0.26f, 0.2652f, 1f),
+            },
+            new PlaceLightSetting
+            {
+                place = PlaceId.S01,
+                lightIntensity = 3.57f,
+                ambientColor = new Color(0.21f, 0.21f, 0.2142f, 1f),
+            },
+            new PlaceLightSetting
+            {
+                place = PlaceId.S02,
+                lightIntensity = 9.23f,
+                ambientColor = new Color(0.15f, 0.15f, 0.153f, 1f),
+            },
+            new PlaceLightSetting
+            {
+                place = PlaceId.S03,
+                lightIntensity = 6.22f,
+                ambientColor = new Color(0.23f, 0.23f, 0.2346f, 1f),
+            },
+            new PlaceLightSetting
+            {
+                place = PlaceId.S04,
+                lightIntensity = 7.24f,
+                ambientColor = new Color(0.26f, 0.26f, 0.2652f, 1f),
+            },
+        };
     }
 
     /// <summary>旧场景/旧预设里没有曲线字段时，补一条默认的正弦脉冲。</summary>
@@ -294,6 +540,9 @@ public class TableConfig : MonoBehaviour
             tutorGlow.BlinkCurve = TutorGlowSettings.CreatePulseCurve();
         }
     }
+
+    private TableEnvironment tableEnvironment;
+    private PlaceLightSetting appliedPlaceLight;
 
     private void ResolveRefs()
     {
@@ -310,41 +559,74 @@ public class TableConfig : MonoBehaviour
         {
             sceneCamera = Camera.main;
         }
+
+        if (tableEnvironment == null)
+        {
+            tableEnvironment = FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
+        }
     }
 
     private void ApplyLighting()
+    {
+        appliedPlaceLight = null;
+
+        // 主场景里地点切换由 TableEnvironment 驱动，这里按它当前的地点取覆盖参数；
+        // 没有地点配置（或地点不在枚举内）时回退到上方全局灯光。
+        if (tableEnvironment != null && ApplyPlaceLighting(tableEnvironment.CurrentSceneId))
+        {
+            return;
+        }
+
+        ApplyLightToKeyLight(
+            lightColor,
+            lightIntensity,
+            lightRange,
+            shadowStrength,
+            spotAngle,
+            innerSpotAngle);
+    }
+
+    private void ApplyLightToKeyLight(
+        Color color,
+        float intensity,
+        float range,
+        float shadow,
+        float spot,
+        float innerSpot)
     {
         if (keyLight == null)
         {
             return;
         }
 
-        keyLight.color = lightColor;
-        keyLight.range = lightRange;
-        keyLight.shadowStrength = shadowStrength;
+        keyLight.color = color;
+        keyLight.range = range;
+        keyLight.shadowStrength = shadow;
 
         if (keyLight.type == LightType.Spot)
         {
-            keyLight.spotAngle = spotAngle;
-            keyLight.innerSpotAngle = innerSpotAngle;
+            keyLight.spotAngle = spot;
+            keyLight.innerSpotAngle = innerSpot;
         }
 
         // "主光 → 强度"就是基准亮度：闪烁开的时候 LampFlicker 在这个值上波动，
         // 关掉的时候直接用它。之前把两者拆成两个参数，
         // 导致闪烁开着时调"主光强度"完全没反应。
-        keyLight.intensity = lightIntensity;
+        keyLight.intensity = Mathf.Max(0f, intensity);
 
         var flicker = keyLight.GetComponent<LampFlicker>();
         if (flicker != null)
         {
             flicker.Configure(
-                flickerEnabled, lightIntensity, flickerAmount, flickerSpeed, jitterAmount);
+                flickerEnabled, keyLight.intensity, flickerAmount, flickerSpeed, jitterAmount);
         }
     }
 
     private void ApplyEnvironment()
     {
-        RenderSettings.ambientLight = ambientColor;
+        RenderSettings.ambientLight = appliedPlaceLight != null
+            ? appliedPlaceLight.ambientColor
+            : ambientColor;
 
         if (sceneCamera != null)
         {
@@ -407,6 +689,26 @@ public class TableConfig : MonoBehaviour
         }
 
         gameControls.ApplyLayout(buttonWidth, buttonHeight, buttonMargin, buttonGap);
+    }
+
+    /// <summary>
+    /// 把笔记本底图的替换图 / 位置 / 缩放推给场景里的 NotebookPanel。
+    /// 编辑模式下也会执行，因此不进 Play 也能在 Game 视图预览。
+    /// </summary>
+    private void ApplyNotebookBackground()
+    {
+        if (notebookBackgroundScale.x <= 0f && notebookBackgroundScale.y <= 0f)
+        {
+            notebookBackgroundScale = Vector2.one;
+        }
+
+        foreach (NotebookPanel panel in FindObjectsByType<NotebookPanel>(FindObjectsInactive.Include))
+        {
+            panel.ApplyBackgroundTuning(
+                notebookBackgroundSprite,
+                notebookBackgroundOffset,
+                notebookBackgroundScale);
+        }
     }
 }
 

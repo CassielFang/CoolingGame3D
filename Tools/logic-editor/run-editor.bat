@@ -9,6 +9,7 @@ rem Usage:
 rem   run-editor.bat                 open the default case
 rem   run-editor.bat <case dir>      open a specific case
 rem   run-editor.bat --check         validate only, no window
+rem   run-editor.bat --logic         open the card-logic window directly
 rem   run-editor.bat --recipes       open the recipe workbench directly
 
 setlocal

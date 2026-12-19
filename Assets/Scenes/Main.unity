@@ -20,7 +20,7 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.26, g: 0.26, b: 0.27, a: 1}
+  m_AmbientSkyColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
   m_AmbientIntensity: 1
@@ -163,6 +163,47 @@ MonoBehaviour:
   jitterAmount: 0.08
   ambientColor: {r: 0.26, g: 0.26, b: 0.27, a: 1}
   cameraBackground: {r: 0.03, g: 0.03, b: 0.03, a: 1}
+  placeLights:
+  - place: 0
+    lightColor: {r: 1, g: 1, b: 1, a: 1}
+    lightIntensity: 4
+    lightRange: 4
+    shadowStrength: 1
+    spotAngle: 120
+    innerSpotAngle: 40
+    ambientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
+  - place: 1
+    lightColor: {r: 1, g: 1, b: 1, a: 1}
+    lightIntensity: 3.57
+    lightRange: 4
+    shadowStrength: 1
+    spotAngle: 120
+    innerSpotAngle: 40
+    ambientColor: {r: 0.21, g: 0.21, b: 0.2142, a: 1}
+  - place: 2
+    lightColor: {r: 1, g: 1, b: 1, a: 1}
+    lightIntensity: 9.23
+    lightRange: 4
+    shadowStrength: 1
+    spotAngle: 120
+    innerSpotAngle: 40
+    ambientColor: {r: 0.15, g: 0.15, b: 0.153, a: 1}
+  - place: 3
+    lightColor: {r: 1, g: 1, b: 1, a: 1}
+    lightIntensity: 6.22
+    lightRange: 4
+    shadowStrength: 1
+    spotAngle: 120
+    innerSpotAngle: 40
+    ambientColor: {r: 0.23, g: 0.23, b: 0.2346, a: 1}
+  - place: 4
+    lightColor: {r: 1, g: 1, b: 1, a: 1}
+    lightIntensity: 7.24
+    lightRange: 4
+    shadowStrength: 1
+    spotAngle: 120
+    innerSpotAngle: 40
+    ambientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
   hoverHeight: 0.06
   followSpeed: 20
   liftClearance: 0.006
@@ -342,6 +383,9 @@ MonoBehaviour:
   buttonHeight: 120
   buttonMargin: 24
   buttonGap: 16
+  notebookBackgroundSprite: {fileID: 21300000, guid: ebb7ec3800cf847419a6afbe9f75df0c, type: 3}
+  notebookBackgroundOffset: {x: 400, y: 0}
+  notebookBackgroundScale: {x: 2.4, y: 1}
 --- !u!4 &30902378
 Transform:
   m_ObjectHideFlags: 0
@@ -763,6 +807,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 236601439935683460, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 2.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 236601439935683460, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 236601439935683460, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 400
+      objectReference: {fileID: 0}
+    - target: {fileID: 236601439935683460, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 249290792040330642, guid: 80bec8e3e62ebcc41acbead4d31c7458, type: 3}
       propertyPath: m_AdditionalShaderChannelsFlag
       value: 25
@@ -1557,7 +1617,7 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 0
-  m_Color: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 4
   m_Range: 4
   m_SpotAngle: 120
@@ -2567,50 +2627,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3546ac54c46b24b4c970181440bd0c04, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Presentation.TableEnvironment
-  keyLight: {fileID: 0}
-  targetCamera: {fileID: 0}
-  deskRenderer: {fileID: 0}
+  keyLight: {fileID: 1036565451}
+  targetCamera: {fileID: 330585545}
+  deskRenderer: {fileID: 1175064755}
   places:
   - SceneId: S00
     DisplayName: "\u8B66\u5BDF\u5C40"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
-    LightIntensity: 0.9
+    LightIntensity: 4
     AmbientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
     BackgroundColor: {r: 0.03, g: 0.03, b: 0.031499997, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
-    DeskTexture: {fileID: 0}
+    DeskTexture: {fileID: 2800000, guid: d2f5bef402564af396f4909f091fd14b, type: 3}
   - SceneId: S01
     DisplayName: "\u7816\u74E6\u5DF7\u8857\u9053"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
-    LightIntensity: 0.68
+    LightIntensity: 4
     AmbientColor: {r: 0.21, g: 0.21, b: 0.21419999, a: 1}
     BackgroundColor: {r: 0.024, g: 0.024, b: 0.025199998, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
-    DeskTexture: {fileID: 2800000, guid: a73893a6a94d8f242bac6568d3b3e623, type: 3}
+    DeskTexture: {fileID: 2800000, guid: dfe1b8d17bbb466797f5dfec363425f2, type: 3}
   - SceneId: S02
     DisplayName: "\u79C1\u4EBA\u4FF1\u4E50\u90E8"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
-    LightIntensity: 0.46
+    LightIntensity: 4
     AmbientColor: {r: 0.15, g: 0.15, b: 0.153, a: 1}
     BackgroundColor: {r: 0.014, g: 0.014, b: 0.0147, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
-    DeskTexture: {fileID: 2800000, guid: de1b20f62c0e90f4da1e7b96a6250d5d, type: 3}
+    DeskTexture: {fileID: 2800000, guid: c191adcaf1e94b8e9db804f6530fc614, type: 3}
   - SceneId: S03
     DisplayName: "\u9752\u5E74\u8BFB\u4E66\u6C99\u9F99"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
-    LightIntensity: 0.78
+    LightIntensity: 4
     AmbientColor: {r: 0.23, g: 0.23, b: 0.2346, a: 1}
     BackgroundColor: {r: 0.028, g: 0.028, b: 0.0294, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
-    DeskTexture: {fileID: 2800000, guid: 85150261c0a8d53469192152faccf186, type: 3}
+    DeskTexture: {fileID: 2800000, guid: 093613c2420e4a7c9276ed54c92c8eb7, type: 3}
   - SceneId: S04
     DisplayName: "\u6559\u5802"
     LightColor: {r: 1, g: 1, b: 1, a: 1}
-    LightIntensity: 0.9
+    LightIntensity: 4
     AmbientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
     BackgroundColor: {r: 0.03, g: 0.03, b: 0.031499997, a: 1}
     DeskTint: {r: 1, g: 1, b: 1, a: 1}
-    DeskTexture: {fileID: 2800000, guid: a47eb1d5f4e295c4cbe87d69c0ecf894, type: 3}
+    DeskTexture: {fileID: 2800000, guid: 56836001b49f4637809b799f9dea7fe4, type: 3}
   fadeDuration: 0.45
 --- !u!4 &1962832934
 Transform:

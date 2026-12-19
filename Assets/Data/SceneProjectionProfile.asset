@@ -12,20 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9355b4ed6197e464bb775370c3be98f7, type: 3}
   m_Name: SceneProjectionProfile
   m_EditorClassIdentifier: Assembly-CSharp::FocusTest.SceneProjectionProfile
-  CasterMaterial: {fileID: 2100000, guid: 7d21a3db37032c94c8d16393f51f654b, type: 2}
+  ShadowMaterial: {fileID: 2100000, guid: c75d914ba7084383a3566aad691d7ac4, type: 2}
   ReceiverHeight: 0.012
-  UseCornerLight: 1
-  CornerLightTablePosition: {x: -1.08, y: 0.53}
-  CornerLightHeight: 1.6
-  CornerLightRange: 3
-  CornerLightSpotAngle: 58
-  CornerLightInnerSpotAngle: 38
-  CornerLightShadowStrength: 0.92
+  ShadowStrength: 0.82
+  ShadowSoftness: 0.3
+  ShadowLightResponse: 1
+  KeyLightReferenceIntensity: 4
   Scenes:
   - SceneId: S00
     DisplayName: "\u8B66\u5BDF\u5C40\xB7\u6848\u4EF6\u5BA4"
-    CornerLightColor: {r: 1, g: 0.96, b: 0.9, a: 1}
-    CornerLightIntensity: 1.05
     Layers:
     - Label: "S00-\u767E\u53F6\u7A97\u5F71"
       Mask: {fileID: 2800000, guid: 5bfd55b8aab5eb84a9847c84e37493dc, type: 3}
@@ -65,8 +60,6 @@ MonoBehaviour:
       Height: 0.56
   - SceneId: S01
     DisplayName: "\u7816\u74E6\u5DF7\u8857\u9053"
-    CornerLightColor: {r: 0.88, g: 0.93, b: 1, a: 1}
-    CornerLightIntensity: 0.9
     Layers:
     - Label: "S01-\u7EFF\u7ED2\u5E37\u5E55"
       Mask: {fileID: 2800000, guid: 5ccd2c4fe29c5d74da12f2c9298acb2e, type: 3}
@@ -115,8 +108,6 @@ MonoBehaviour:
       Height: 0.56
   - SceneId: S02
     DisplayName: "\u79C1\u4EBA\u4FF1\u4E50\u90E8"
-    CornerLightColor: {r: 1, g: 0.88, b: 0.72, a: 1}
-    CornerLightIntensity: 0.95
     Layers:
     - Label: "S02-\u7EA2\u7ED2\u5E37\u5E55"
       Mask: {fileID: 2800000, guid: ddc2148ca447b27479fe0a817f0e7446, type: 3}
@@ -174,8 +165,6 @@ MonoBehaviour:
       Height: 0.56
   - SceneId: S03
     DisplayName: "\u9752\u5E74\u8BFB\u4E66\u6C99\u9F99"
-    CornerLightColor: {r: 1, g: 0.93, b: 0.82, a: 1}
-    CornerLightIntensity: 0.95
     Layers:
     - Label: "S03-\u4E66\u5806A"
       Mask: {fileID: 2800000, guid: d5aff29941e79df4b91c42fc4de678d3, type: 3}
@@ -233,8 +222,6 @@ MonoBehaviour:
       Height: 0.56
   - SceneId: S04
     DisplayName: "\u6559\u5802"
-    CornerLightColor: {r: 0.86, g: 0.92, b: 1, a: 1}
-    CornerLightIntensity: 1.1
     Layers:
     - Label: "S04-\u54E5\u7279\u77F3\u6846\u7A97"
       Mask: {fileID: 2800000, guid: f2b6e107aaa1bbc44ba96ba645318bf5, type: 3}

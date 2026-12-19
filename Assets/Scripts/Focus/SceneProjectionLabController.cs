@@ -71,7 +71,7 @@ namespace FocusTest
         private bool _showPanel = true;
         private bool _showGuides = true;
         private bool _showPalette;
-        private bool _showLightSection;
+        private bool _showShadowSection;
         private bool _compareWithoutProjection;
         private bool _lockAspect = true;
         private float _aspectRatio = 1f;
@@ -193,7 +193,7 @@ namespace FocusTest
             if (profile == null || environment == null || director == null)
             {
                 Debug.LogError(
-                    "[投影摆位] 场景缺少投影配置、TableEnvironment 或 Director。请用 Tools/Focus/场景投影/打开投影摆位测试场景 重新生成或检查引用。",
+                    "[投影摆位] 场景缺少投影配置、TableEnvironment 或 Director。请用 Tools/策划/场景投影/打开投影摆位测试场景 重新生成或检查引用。",
                     this);
                 enabled = false;
                 return;
@@ -638,9 +638,7 @@ namespace FocusTest
             }
 
             if (left.SceneId != right.SceneId
-                || left.DisplayName != right.DisplayName
-                || left.CornerLightColor != right.CornerLightColor
-                || !Mathf.Approximately(left.CornerLightIntensity, right.CornerLightIntensity))
+                || left.DisplayName != right.DisplayName)
             {
                 return false;
             }
@@ -691,15 +689,12 @@ namespace FocusTest
                 return left == right;
             }
 
-            return left.CasterMaterial == right.CasterMaterial
+            return left.ShadowMaterial == right.ShadowMaterial
                    && Mathf.Approximately(left.ReceiverHeight, right.ReceiverHeight)
-                   && left.UseCornerLight == right.UseCornerLight
-                   && left.CornerLightTablePosition == right.CornerLightTablePosition
-                   && Mathf.Approximately(left.CornerLightHeight, right.CornerLightHeight)
-                   && Mathf.Approximately(left.CornerLightRange, right.CornerLightRange)
-                   && Mathf.Approximately(left.CornerLightSpotAngle, right.CornerLightSpotAngle)
-                   && Mathf.Approximately(left.CornerLightInnerSpotAngle, right.CornerLightInnerSpotAngle)
-                   && Mathf.Approximately(left.CornerLightShadowStrength, right.CornerLightShadowStrength);
+                   && Mathf.Approximately(left.ShadowStrength, right.ShadowStrength)
+                   && Mathf.Approximately(left.ShadowSoftness, right.ShadowSoftness)
+                   && Mathf.Approximately(left.ShadowLightResponse, right.ShadowLightResponse)
+                   && Mathf.Approximately(left.KeyLightReferenceIntensity, right.KeyLightReferenceIntensity);
         }
 
         private void ApplyCurrentSceneToGame()
@@ -727,7 +722,7 @@ namespace FocusTest
             SaveDraft();
             UnityEditor.AssetDatabase.SaveAssets();
             _isDirtyAgainstGame = false;
-            ShowStatus("已应用到游戏：当前地点 " + source.SceneId + " 与全局辅光参数已写入 SceneProjectionProfile.asset。");
+            ShowStatus("已应用到游戏：当前地点 " + source.SceneId + " 与全局阴影参数已写入 SceneProjectionProfile.asset。");
 #endif
         }
 
@@ -766,7 +761,7 @@ namespace FocusTest
             RebuildPreview();
             _isDirtyAgainstGame = false;
             ClearPendingAction();
-            ShowStatus("已从游戏配置还原当前地点和全局辅光参数。");
+            ShowStatus("已从游戏配置还原当前地点和全局阴影参数。");
 #endif
         }
 
@@ -776,8 +771,6 @@ namespace FocusTest
         {
             target.SceneId = source.SceneId;
             target.DisplayName = source.DisplayName;
-            target.CornerLightColor = source.CornerLightColor;
-            target.CornerLightIntensity = source.CornerLightIntensity;
             target.Layers = new List<SceneProjectionProfile.Layer>();
             if (source.Layers != null)
             {
@@ -793,15 +786,12 @@ namespace FocusTest
 
         private static void CopyGlobalConfig(SceneProjectionProfile source, SceneProjectionProfile target)
         {
-            target.CasterMaterial = source.CasterMaterial;
+            target.ShadowMaterial = source.ShadowMaterial;
             target.ReceiverHeight = source.ReceiverHeight;
-            target.UseCornerLight = source.UseCornerLight;
-            target.CornerLightTablePosition = source.CornerLightTablePosition;
-            target.CornerLightHeight = source.CornerLightHeight;
-            target.CornerLightRange = source.CornerLightRange;
-            target.CornerLightSpotAngle = source.CornerLightSpotAngle;
-            target.CornerLightInnerSpotAngle = source.CornerLightInnerSpotAngle;
-            target.CornerLightShadowStrength = source.CornerLightShadowStrength;
+            target.ShadowStrength = source.ShadowStrength;
+            target.ShadowSoftness = source.ShadowSoftness;
+            target.ShadowLightResponse = source.ShadowLightResponse;
+            target.KeyLightReferenceIntensity = source.KeyLightReferenceIntensity;
         }
 
         private void EnsurePalette()
@@ -1381,18 +1371,6 @@ namespace FocusTest
             DrawTableRect(new Rect(-1.6f, 0.15f, 1.05f, 0.71f), SafeZoneColor, 1.5f);
             Vector2 safeLabelPoint = TableToGui(new Vector2(-1.6f, 0.86f));
             GUI.Label(new Rect(safeLabelPoint.x + 5f, safeLabelPoint.y - 20f, 220f, 18f), "左上摆位参考区", _guideLabelStyle);
-
-            SceneProjectionProfile.SceneConfig scene = CurrentScene;
-            if (profile.UseCornerLight && scene != null && scene.CornerLightIntensity > 0.001f)
-            {
-                float radius = profile.CornerLightHeight * Mathf.Tan(profile.CornerLightSpotAngle * 0.5f * Mathf.Deg2Rad);
-                if (radius > 0.01f)
-                {
-                    DrawTableCircle(profile.CornerLightTablePosition, radius, new Color(1f, 0.55f, 0.25f, 0.36f), 1.25f);
-                    Vector2 lightLabelPoint = TableToGui(profile.CornerLightTablePosition + new Vector2(0f, radius));
-                    GUI.Label(new Rect(lightLabelPoint.x - 50f, lightLabelPoint.y - 19f, 180f, 18f), "左上辅光覆盖范围", _guideLabelStyle);
-                }
-            }
         }
 
         private void DrawLayerOutlines(bool onlySelected)
@@ -1559,7 +1537,7 @@ namespace FocusTest
             DrawSceneSection();
             DrawLayerSection();
             DrawLayerInspector();
-            DrawLightSection();
+            DrawShadowSection();
             DrawFooter();
 
             GUILayout.EndScrollView();
@@ -1912,10 +1890,14 @@ namespace FocusTest
 
         private void DrawRiskWarning(SceneProjectionProfile.Layer layer)
         {
-            if (profile.UseCornerLight && CurrentScene != null && CurrentScene.CornerLightIntensity > 0.001f
-                && profile.CornerLightHeight <= profile.ReceiverHeight + layer.Height + 0.02f)
+            if (profile.ShadowMaterial == null)
             {
-                GUILayout.Label("辅光高度不高于遮挡层高度，这一层不会显示影子。请降低“高度”或抬高左上辅光。", _warningStyle);
+                GUILayout.Label("未指定阴影材质，投影层不会渲染。", _warningStyle);
+            }
+            else if (profile.ShadowMaterial.shader == null
+                     || profile.ShadowMaterial.shader.name != "CoolingGame/SceneProjectionShadow")
+            {
+                GUILayout.Label("阴影材质使用的 Shader 不是 CoolingGame/SceneProjectionShadow。", _warningStyle);
             }
         }
 
@@ -2086,7 +2068,7 @@ namespace FocusTest
             }
         }
 
-        private void DrawLightSection()
+        private void DrawShadowSection()
         {
             if (profile == null)
             {
@@ -2094,104 +2076,66 @@ namespace FocusTest
             }
 
             DrawSeparator();
-            if (GUILayout.Button((_showLightSection ? "▾ " : "▸ ") + "左上角辅光（全局参数 + 当前地点强度）", _foldoutStyle, GUILayout.ExpandWidth(true)))
+            if (GUILayout.Button((_showShadowSection ? "▾ " : "▸ ") + "阴影叠加（全局参数）", _foldoutStyle, GUILayout.ExpandWidth(true)))
             {
-                _showLightSection = !_showLightSection;
+                _showShadowSection = !_showShadowSection;
             }
 
-            if (!_showLightSection)
+            if (!_showShadowSection)
             {
                 return;
             }
 
-            if (ToggleButton(profile.UseCornerLight, "启用左上角投影辅光"))
+            GUILayout.Label("阴影直接画在桌面纹理上，不新增灯光；深浅与冷暖随游戏主光（KeyLight）变化。", _helpStyle);
+            if (profile.ShadowMaterial == null)
             {
-                profile.UseCornerLight = !profile.UseCornerLight;
-                MarkMutated(true);
-            }
-
-            GUILayout.Label("辅光是让左上角影子清晰可见的关键；它只在左上角照射。", _helpStyle);
-            SceneProjectionProfile.SceneConfig scene = CurrentScene;
-            if (scene != null)
-            {
-                bool changed;
-                float intensity = FloatControl("强度", scene.CornerLightIntensity, 0f, 4f, out changed);
-                if (changed)
-                {
-                    scene.CornerLightIntensity = intensity;
-                    MarkMutated(true);
-                }
-
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("颜色", _labelStyle, GUILayout.Width(54f));
-                Color newColor = UnityEditor.EditorGUILayout.ColorField(scene.CornerLightColor, GUILayout.Width(120f));
-                GUILayout.EndHorizontal();
-                if (newColor != scene.CornerLightColor)
-                {
-                    scene.CornerLightColor = newColor;
-                    MarkMutated(true);
-                }
+                GUILayout.Label("未指定阴影材质。", _warningStyle);
             }
 
             GUILayout.Label("以下参数对所有地点生效。", _smallStyle);
 
             bool globalChanged;
-            float lightX = FloatControl("光位 X", profile.CornerLightTablePosition.x, -PositionXLimit, PositionXLimit, out globalChanged, true);
+            float shadowStrength = FloatControl("阴影强度", profile.ShadowStrength, 0f, 1f, out globalChanged);
             if (globalChanged)
             {
-                profile.CornerLightTablePosition = new Vector2(lightX, profile.CornerLightTablePosition.y);
+                profile.ShadowStrength = shadowStrength;
                 MarkMutated(true);
             }
 
-            float lightY = FloatControl("光位 Y", profile.CornerLightTablePosition.y, -PositionYLimit, PositionYLimit, out globalChanged, true);
+            float shadowSoftness = FloatControl("边缘柔化", profile.ShadowSoftness, 0f, 1f, out globalChanged, true);
             if (globalChanged)
             {
-                profile.CornerLightTablePosition = new Vector2(profile.CornerLightTablePosition.x, lightY);
+                profile.ShadowSoftness = shadowSoftness;
                 MarkMutated(true);
             }
 
-            float lightHeight = FloatControl("离桌高", profile.CornerLightHeight, 0.2f, 4f, out globalChanged, true);
+            float lightResponse = FloatControl("光感响应", profile.ShadowLightResponse, 0f, 2f, out globalChanged);
             if (globalChanged)
             {
-                profile.CornerLightHeight = lightHeight;
+                profile.ShadowLightResponse = lightResponse;
                 MarkMutated(true);
             }
 
-            float lightRange = FloatControl("射程", profile.CornerLightRange, 1f, 6f, out globalChanged);
+            float referenceIntensity = FloatControl(
+                "主光基准强度",
+                profile.KeyLightReferenceIntensity,
+                0.1f,
+                8f,
+                out globalChanged);
             if (globalChanged)
             {
-                profile.CornerLightRange = lightRange;
+                profile.KeyLightReferenceIntensity = referenceIntensity;
                 MarkMutated(true);
             }
 
-            float spotAngle = FloatControl("外锥角", profile.CornerLightSpotAngle, 20f, 120f, out globalChanged, true);
+            float receiverHeight = FloatControl("桌面高度", profile.ReceiverHeight, 0.004f, 0.04f, out globalChanged);
             if (globalChanged)
             {
-                profile.CornerLightSpotAngle = spotAngle;
-                profile.CornerLightInnerSpotAngle = Mathf.Min(profile.CornerLightInnerSpotAngle, Mathf.Max(0f, profile.CornerLightSpotAngle - 1f));
+                profile.ReceiverHeight = receiverHeight;
                 MarkMutated(true);
             }
 
-            float innerAngle = FloatControl(
-                "内锥角",
-                profile.CornerLightInnerSpotAngle,
-                0f,
-                Mathf.Max(0f, profile.CornerLightSpotAngle - 1f),
-                out globalChanged,
-                true);
-            if (globalChanged)
-            {
-                profile.CornerLightInnerSpotAngle = innerAngle;
-                MarkMutated(true);
-            }
-
-            float shadowStrength = FloatControl("阴影强度", profile.CornerLightShadowStrength, 0f, 1f, out globalChanged);
-            if (globalChanged)
-            {
-                profile.CornerLightShadowStrength = shadowStrength;
-                MarkMutated(true);
-            }
-
+            GUILayout.Label("主光基准强度 = 阴影最浓时的主光强度；影子会随主光的强弱、锥角和距离自动变淡。", _helpStyle);
             GUILayout.Space(4f);
         }
 

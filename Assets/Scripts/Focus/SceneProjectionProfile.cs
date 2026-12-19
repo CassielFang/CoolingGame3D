@@ -7,9 +7,9 @@ namespace FocusTest
     /// <summary>
     /// 地点场景投影（桌面影子）的数据资产。
     ///
-    /// 每层影子都定义成「希望打在桌面上的位置 / 尺寸 / 旋转 / 离桌高度」，
-    /// 运行时再根据 KeyLight 的位置反推遮挡物应该放在哪里，因此不需要在场景里
-    /// 手工摆隐藏 Quad。改一个地点的投影只需要改这个资产。
+    /// 每层影子都定义成「桌面上的位置 / 尺寸 / 旋转 / 离桌高度」。
+    /// 运行时直接用遮罩在桌面上叠加一层乘法阴影，不再生成遮挡物，
+    /// 也不再需要额外投影灯；主光的强度、锥角、距离和颜色会实时影响影子深浅。
     /// </summary>
     [CreateAssetMenu(menuName = "FocusTest/Scene Projection Profile", fileName = "SceneProjectionProfile")]
     public sealed class SceneProjectionProfile : ScriptableObject
@@ -43,7 +43,7 @@ namespace FocusTest
             public float RotationDegrees;
 
             [Range(0.05f, 1.4f)]
-            [Tooltip("遮挡物离桌面的高度。越高影子越虚、遮挡物本身越小；太低会贴到卡牌")]
+            [Tooltip("原遮挡物的离桌高度。现在只参与计算影子边缘的虚化程度：越高边缘越软")]
             public float Height = 0.56f;
 
             [Tooltip("摆位工作室里暂时隐藏此层。隐藏的层不参与投影，也不会被应用到游戏的投影导演渲染")]
@@ -58,46 +58,32 @@ namespace FocusTest
 
             public string DisplayName = "";
 
-            [Tooltip("左上角投影辅光颜色。辅光只负责让暗角里的影子清晰起来")]
-            public Color CornerLightColor = new Color(1f, 1f, 1f, 1f);
-
-            [Range(0f, 4f)]
-            [Tooltip("左上角投影辅光强度；0 表示该地点不启用辅光")]
-            public float CornerLightIntensity = 0.55f;
-
             public List<Layer> Layers = new List<Layer>();
         }
 
         [Header("引用")]
-        [Tooltip("由 SceneProjectionCaster.shader 创建的材质；运行时为每层复制一份再换贴图")]
-        public Material CasterMaterial;
+        [Tooltip("SceneProjectionShadow.shader 创建的阴影叠加材质；运行时为每层复制一份再换遮罩")]
+        public Material ShadowMaterial;
 
-        [Tooltip("接影面高度。桌面顶面约 0.012，卡牌静止高度也在此附近")]
+        [Tooltip("影子所在的桌面高度。桌面顶面为 0，卡牌静止时中心约 0.012，贴图放在桌面之上、卡牌之下")]
         public float ReceiverHeight = 0.012f;
 
-        [Header("左上角投影辅光")]
-        [Tooltip("角落在偏暗的木纹上时，单靠主光遮挡的明暗差太小。开启后会在左上角加一盏窄聚光，专门照亮影子所在的小块桌面。")]
-        public bool UseCornerLight = true;
-
-        [Tooltip("辅光在桌面上的照射中心；范围保持在屏幕左上角")]
-        public Vector2 CornerLightTablePosition = new Vector2(-1.08f, 0.52f);
-
-        [Range(0.2f, 4f)]
-        public float CornerLightHeight = 1.6f;
-
-        [Range(1f, 6f)]
-        public float CornerLightRange = 2.8f;
-
-        [Range(20f, 120f)]
-        [Tooltip("外锥角；边缘柔和衰减到画面中央之前")]
-        public float CornerLightSpotAngle = 56f;
-
-        [Range(0f, 120f)]
-        [Tooltip("内锥角；高亮区域只覆盖左上角聚影区")]
-        public float CornerLightInnerSpotAngle = 34f;
+        [Header("阴影外观（全局）")]
+        [Range(0f, 1f)]
+        [Tooltip("被主光照亮的区域里，影子最多压暗多少")]
+        public float ShadowStrength = 0.82f;
 
         [Range(0f, 1f)]
-        public float CornerLightShadowStrength = 0.92f;
+        [Tooltip("投影边缘的半影宽度。0 = 硬边，越大越虚；较高的层会在此基础上再软一些")]
+        public float ShadowSoftness = 0.3f;
+
+        [Range(0f, 2f)]
+        [Tooltip("影子跟着主光强弱变化的程度。0 = 恒定深影子，1 = 主光越弱影子越淡，2 = 更快吃满")]
+        public float ShadowLightResponse = 1f;
+
+        [Range(0.1f, 8f)]
+        [Tooltip("主光强度 / 颜色达到这个参考值时，被照到的影子吃满深度。调小会让暗处的影子也明显")]
+        public float KeyLightReferenceIntensity = 4f;
 
         [Header("地点")]
         public List<SceneConfig> Scenes = new List<SceneConfig>();

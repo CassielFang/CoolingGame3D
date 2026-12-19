@@ -7,7 +7,7 @@ namespace CoolingGame.Tests
 {
     /// <summary>
     /// 场景投影配置、摆位工具草稿与背景目录的冒烟测试。
-    /// 投影位置和辅光由设计师在 SceneProjectionLab 中自由摆位并显式写回，这里只守住
+    /// 投影位置由设计师在 SceneProjectionLab 中自由摆位并显式写回，这里只守住
     /// “能渲染、贴图/尺寸有效、五个地点都有配置、草稿与正式配置互相独立”等数据完整性，
     /// 不再用固定的安全区或坐标限制摆位。
     /// 说明：FocusTest 脚本在默认 Assembly-CSharp，程序集测试不能直接引用，所以用 SerializedObject 读配置。
@@ -24,12 +24,14 @@ namespace CoolingGame.Tests
             Assert.IsNotNull(profile, "找不到场景投影配置：" + ProfilePath);
 
             var serialized = new SerializedObject(profile);
-            SerializedProperty materialProperty = serialized.FindProperty("CasterMaterial");
+            SerializedProperty materialProperty = serialized.FindProperty("ShadowMaterial");
             Assert.IsNotNull(materialProperty);
-            Material casterMaterial = materialProperty.objectReferenceValue as Material;
-            Assert.IsNotNull(casterMaterial, "配置没有指定遮挡物材质");
-            Assert.AreEqual("CoolingGame/SceneProjectionCaster", casterMaterial.shader.name);
+            Material shadowMaterial = materialProperty.objectReferenceValue as Material;
+            Assert.IsNotNull(shadowMaterial, "配置没有指定阴影叠加材质");
+            Assert.AreEqual("CoolingGame/SceneProjectionShadow", shadowMaterial.shader.name);
             Assert.Greater(serialized.FindProperty("ReceiverHeight").floatValue, 0f);
+            Assert.That(serialized.FindProperty("ShadowStrength").floatValue, Is.InRange(0f, 1f));
+            Assert.That(serialized.FindProperty("ShadowSoftness").floatValue, Is.InRange(0f, 1f));
 
             SerializedProperty scenes = serialized.FindProperty("Scenes");
             Assert.IsNotNull(scenes);
@@ -86,8 +88,8 @@ namespace CoolingGame.Tests
             Assert.AreNotSame(game, draft, "摆位草稿必须是独立资产，不能直接改正式配置");
 
             var serialized = new SerializedObject(draft);
-            Assert.IsNotNull(serialized.FindProperty("CasterMaterial").objectReferenceValue,
-                "摆位草稿缺少遮挡物材质");
+            Assert.IsNotNull(serialized.FindProperty("ShadowMaterial").objectReferenceValue,
+                "摆位草稿缺少阴影叠加材质");
             SerializedProperty scenes = serialized.FindProperty("Scenes");
             Assert.IsNotNull(scenes);
             Assert.Greater(scenes.arraySize, 0, "摆位草稿中还没有任何地点配置");

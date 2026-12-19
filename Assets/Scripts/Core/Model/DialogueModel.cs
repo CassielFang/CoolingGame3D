@@ -28,6 +28,19 @@ namespace CoolingGame.Core
         public List<DialogueLine> Lines = new List<DialogueLine>();
     }
 
+    /// <summary>
+    /// 一张图在 1920×1080 画布里的微调。X/Y 是描点偏移（向右/向上为正），
+    /// Scale 是相对默认大小的倍率，FlipX 是水平镜像。null 表示全部用默认值。
+    /// </summary>
+    [Serializable]
+    public sealed class DialogueImageLayout
+    {
+        public float X;
+        public float Y;
+        public float Scale = 1f;
+        public bool FlipX;
+    }
+
     /// <summary>剧情里的一步。字段名与 JSON 逐字一致。</summary>
     [Serializable]
     public sealed class DialogueLine
@@ -40,5 +53,8 @@ namespace CoolingGame.Core
         public string Speaker = "";
         public string Text = "";
         public string ImageArtKey = "";
+        public DialogueImageLayout LeftLayout;
+        public DialogueImageLayout RightLayout;
+        public DialogueImageLayout ImageLayout;
     }
 }

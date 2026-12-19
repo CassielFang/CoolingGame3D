@@ -18,7 +18,11 @@ if str(_ROOT) not in sys.path:
 from PIL import Image  # noqa: E402
 import pytest  # noqa: E402
 
-from art_config import ArtConfigError, load_art_config  # noqa: E402
+from art_config import (  # noqa: E402
+    ArtConfigError,
+    ensure_dialogue_box_texture,
+    load_art_config,
+)
 
 
 def _guid(number: int) -> str:
@@ -113,6 +117,29 @@ def _make_project(
 
 def _config(project) -> object:
     return load_art_config(project["case_dir"], project["case_card_ids"])
+
+
+def test_dialogue_box_texture_registry_is_reused_and_appended(tmp_path: Path) -> None:
+    project = _make_project(tmp_path)
+    root = project["root"]
+    catalog = project["art"] / "ArtCatalog.asset"
+    first_guid = project["guids"]["photo"]
+    second_guid = project["guids"]["face1"]
+
+    first_key = ensure_dialogue_box_texture(root, first_guid)
+    assert first_key == f"box/{first_guid}"
+    text = catalog.read_text(encoding="utf-8")
+    assert "DialogueBoxes:" in text
+    assert f"guid: {first_guid}" in text
+
+    assert ensure_dialogue_box_texture(root, first_guid) == first_key
+    second_key = ensure_dialogue_box_texture(root, second_guid)
+    assert second_key == f"box/{second_guid}"
+    text = catalog.read_text(encoding="utf-8")
+    assert text.count("DialogueBoxes:") == 1
+    assert f"Key: {first_key}" in text and f"Key: {second_key}" in text
+    # 原有卡面条目不丢
+    assert f"guid: {project['guids']['old_face']}" in text
 
 
 def test_load_reports_current_refs_and_library(tmp_path: Path) -> None:

@@ -1,23 +1,23 @@
 using System.Collections.Generic;
 using CoolingGame.Runtime.Presentation;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace FocusTest
 {
     /// <summary>
-    /// 把当前地点的隐藏遮挡物布置在桌面左上角上方，让专用投影灯在桌面上投下场景影子。
+    /// 在桌面上叠加当前地点的纹理阴影。
     ///
-    /// 遮挡物使用 ShadowsOnly：相机永远看不到它们，它们只参与阴影贴图。
-    /// 只用主光时，左上角木纹很暗，影子会被环境光淹没；所以配置开启后会在左上角
-    /// 加一盏窄聚光专门烘托这块区域，同时把遮挡层从主光中排除，避免出现两套影子。
-    /// 地点由 TableEnvironment.CurrentSceneId 决定；切地点后的下一帧自动换影子。
+    /// 每层影子直接贴在桌面高度、位于卡牌之下，由 SceneProjectionShadow 做乘法压暗。
+    /// 不再生成遮挡物、不创建额外投影灯、也不修改 KeyLight 的 cullingMask，因此
+    /// 场景原有光照结构保持不变；影子的深浅、冷暖会跟随 KeyLight 的强度、锥角、
+    /// 距离和颜色实时变化。地点由 TableEnvironment.CurrentSceneId 决定。
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("FocusTest/Scene Projection Director")]
     public sealed class SceneProjectionDirector : MonoBehaviour
     {
-        private const int CasterLayer = 2;
+        private const int OverlayLayer = 2;
+        private const float SoftnessUvScale = 0.03f;
 
         [Header("引用（留空会自动查找 KeyLight / TableEnvironment）")]
         [SerializeField] private SceneProjectionProfile profile;
@@ -32,21 +32,14 @@ namespace FocusTest
         private readonly List<Material> _materials = new List<Material>();
         private GameObject _root;
         private string _activeSceneId;
-        private Vector3 _builtLightPosition;
-        private Light _builtProjectionLight;
-        private bool _hasBuiltLightPosition;
         private bool _warnedMissingLight;
-        private Light _cornerLight;
-        private int _savedKeyLightCullingMask;
-        private bool _keyLightMaskSaved;
 
         public string ActiveSceneId => _activeSceneId;
         public string ForcedSceneId => forcedSceneId;
         public SceneProjectionProfile Profile => profile;
         public Light KeyLight => keyLight;
-        public Light CornerLight => _cornerLight;
         public TableEnvironment EnvironmentReference => environment;
-        public int CasterCount => _spawned.Count;
+        public int ShadowQuadCount => _spawned.Count;
 
         private void Awake()
         {
@@ -84,12 +77,8 @@ namespace FocusTest
                 return;
             }
 
-            // 投影灯位置变了（比如美术在 Play 中拖灯）时，遮挡物必须重新定位。
-            if (_hasBuiltLightPosition && _builtProjectionLight != null
-                && (_builtProjectionLight.transform.position - _builtLightPosition).sqrMagnitude > 0.0001f)
-            {
-                Rebuild(sceneId);
-            }
+            // 主光移动、变色或调强度时，无需重建四边形，直接把新光线参数写给所有阴影层。
+            UpdateLightParameters();
         }
 
         private void OnDestroy()
@@ -164,7 +153,7 @@ namespace FocusTest
             Clear();
             _activeSceneId = sceneId ?? "";
 
-            if (profile == null || profile.CasterMaterial == null || string.IsNullOrEmpty(sceneId))
+            if (profile == null || profile.ShadowMaterial == null || string.IsNullOrEmpty(sceneId))
             {
                 return;
             }
@@ -174,7 +163,7 @@ namespace FocusTest
                 if (!_warnedMissingLight)
                 {
                     _warnedMissingLight = true;
-                    Debug.LogWarning("[场景投影] 找不到 KeyLight，无法布置桌面影子。", this);
+                    Debug.LogWarning("[场景投影] 找不到 KeyLight，无法确定阴影的光线响应。", this);
                 }
 
                 return;
@@ -192,23 +181,6 @@ namespace FocusTest
             _root.transform.localRotation = Quaternion.identity;
             _root.transform.localScale = Vector3.one;
 
-            Light projectionLight = keyLight;
-            if (profile.UseCornerLight && config.CornerLightIntensity > 0.001f)
-            {
-                _cornerLight = CreateCornerLight(config);
-                if (_cornerLight != null)
-                {
-                    projectionLight = _cornerLight;
-                    ExcludeCasterLayerFromKeyLight();
-                }
-            }
-
-            Vector3 lightPosition = projectionLight.transform.position;
-            _builtLightPosition = lightPosition;
-            _builtProjectionLight = projectionLight;
-            _hasBuiltLightPosition = true;
-
-            float receiverY = profile.ReceiverHeight;
             for (int i = 0; i < config.Layers.Count; i++)
             {
                 SceneProjectionProfile.Layer layer = config.Layers[i];
@@ -217,110 +189,33 @@ namespace FocusTest
                     continue;
                 }
 
-                if (!TryProjectLayer(sceneId, i, layer, lightPosition, receiverY))
-                {
-                    Debug.LogWarning(
-                        $"[场景投影] {sceneId} / {layer.Label} 的遮挡物高度 {layer.Height:0.00} 无法放到投影灯与桌面之间，已跳过。",
-                        this);
-                }
+                TryCreateShadowQuad(sceneId, i, layer);
             }
+
+            UpdateLightParameters();
         }
 
-        private Light CreateCornerLight(SceneProjectionProfile.SceneConfig config)
+        private void TryCreateShadowQuad(string sceneId, int index, SceneProjectionProfile.Layer layer)
         {
-            var go = new GameObject("ProjectionCornerLight");
-            go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(
-                profile.CornerLightTablePosition.x,
-                profile.CornerLightHeight,
-                profile.CornerLightTablePosition.y);
-            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-
-            Light light = go.AddComponent<Light>();
-            light.type = LightType.Spot;
-            light.color = config.CornerLightColor;
-            light.intensity = config.CornerLightIntensity;
-            light.range = profile.CornerLightRange;
-            light.spotAngle = profile.CornerLightSpotAngle;
-            light.innerSpotAngle = profile.CornerLightInnerSpotAngle;
-            light.shadows = LightShadows.Soft;
-            light.shadowStrength = profile.CornerLightShadowStrength;
-            light.shadowBias = 0.02f;
-            light.shadowNormalBias = 0.1f;
-            light.shadowNearPlane = 0.05f;
-            light.renderMode = LightRenderMode.Auto;
-            light.cullingMask = ~0;
-            return light;
-        }
-
-        private void ExcludeCasterLayerFromKeyLight()
-        {
-            if (keyLight == null)
+            float receiverY = profile.ReceiverHeight;
+            if (receiverY <= 0f)
             {
                 return;
             }
 
-            if (!_keyLightMaskSaved)
-            {
-                _savedKeyLightCullingMask = keyLight.cullingMask;
-                _keyLightMaskSaved = true;
-            }
-
-            // 主光仍正常照亮桌面和卡牌，但不再渲染左上角隐藏遮挡物，
-            // 影子只由 CornerLight 产生，避免同一张贴图出现两套位置不同的影子。
-            keyLight.cullingMask = _savedKeyLightCullingMask & ~(1 << CasterLayer);
-        }
-
-        private void RestoreKeyLightCullingMask()
-        {
-            if (!_keyLightMaskSaved)
-            {
-                return;
-            }
-
-            if (keyLight != null)
-            {
-                keyLight.cullingMask = _savedKeyLightCullingMask;
-            }
-
-            _keyLightMaskSaved = false;
-        }
-
-        private bool TryProjectLayer(
-            string sceneId,
-            int index,
-            SceneProjectionProfile.Layer layer,
-            Vector3 lightPosition,
-            float receiverY)
-        {
-            // 投影灯在桌面下方或遮挡物贴到灯上时，投影关系不成立。
-            float casterY = receiverY + Mathf.Max(0.05f, layer.Height);
-            float denominator = lightPosition.y - casterY;
-            if (lightPosition.y <= receiverY + 0.01f || denominator <= 0.01f)
-            {
-                return false;
-            }
-
-            // 桌面上的目标点 P 经过投影灯中心投影到高度 casterY 的平面上：
-            // casterCenter = Light + (P - Light) / magnification。
-            float magnification = (lightPosition.y - receiverY) / denominator;
-            Vector3 target = new Vector3(layer.TablePosition.x, receiverY, layer.TablePosition.y);
-            Vector3 casterCenter = lightPosition + (target - lightPosition) / magnification;
-            casterCenter.y = casterY;
-
-            GameObject caster = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            caster.name = string.IsNullOrEmpty(layer.Label) ? "Layer " + (index + 1) : layer.Label;
-            caster.layer = CasterLayer; // Ignore Raycast，卡牌射线不要点到隐藏遮挡物
-            caster.transform.SetParent(_root.transform, false);
-            caster.transform.position = casterCenter;
-            caster.transform.rotation =
+            GameObject overlay = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            overlay.name = string.IsNullOrEmpty(layer.Label) ? "Layer " + (index + 1) : layer.Label;
+            overlay.layer = OverlayLayer; // 内置 Ignore Raycast，不参与卡牌射线检测
+            overlay.transform.SetParent(_root.transform, false);
+            overlay.transform.position = new Vector3(layer.TablePosition.x, receiverY, layer.TablePosition.y);
+            overlay.transform.rotation =
                 Quaternion.Euler(0f, layer.RotationDegrees, 0f) * Quaternion.Euler(90f, 0f, 0f);
-            caster.transform.localScale = new Vector3(
-                layer.TableSize.x / magnification,
-                layer.TableSize.y / magnification,
+            overlay.transform.localScale = new Vector3(
+                Mathf.Max(0.01f, layer.TableSize.x),
+                Mathf.Max(0.01f, layer.TableSize.y),
                 1f);
 
-            Collider collider = caster.GetComponent<Collider>();
+            Collider collider = overlay.GetComponent<Collider>();
             if (collider != null)
             {
                 if (Application.isPlaying)
@@ -333,47 +228,82 @@ namespace FocusTest
                 }
             }
 
-            MeshRenderer renderer = caster.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            MeshRenderer renderer = overlay.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            renderer.lightProbeUsage = LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             renderer.allowOcclusionWhenDynamic = false;
 
-            Material material = new Material(profile.CasterMaterial)
+            Material material = new Material(profile.ShadowMaterial)
             {
-                name = $"SceneProjection_{sceneId}_{caster.name}"
+                name = $"SceneProjection_{sceneId}_{overlay.name}"
             };
             material.SetTexture("_MainTex", layer.Mask);
             material.SetFloat("_Cutoff", layer.Cutoff);
             material.SetFloat("_UseAlpha", layer.UseAlpha ? 1f : 0f);
             material.SetFloat("_WhiteIsOpaque", layer.WhiteIsOpaque ? 1f : 0f);
+            material.SetFloat("_Strength", Mathf.Clamp01(profile.ShadowStrength));
+            float heightWeight = Mathf.InverseLerp(0.1f, 1.4f, layer.Height);
+            float softness = profile.ShadowSoftness * SoftnessUvScale * Mathf.Lerp(0.7f, 1.15f, heightWeight);
+            material.SetFloat("_Softness", Mathf.Clamp(softness, 0f, 0.05f));
+            material.SetFloat("_LightResponse", Mathf.Max(0f, profile.ShadowLightResponse));
+            ApplyLightParameters(material);
             renderer.sharedMaterial = material;
 
-            _spawned.Add(caster);
+            _spawned.Add(overlay);
             _materials.Add(material);
-            return true;
+        }
+
+        private void UpdateLightParameters()
+        {
+            if (keyLight == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _materials.Count; i++)
+            {
+                ApplyLightParameters(_materials[i]);
+            }
+        }
+
+        private void ApplyLightParameters(Material material)
+        {
+            if (material == null || keyLight == null || profile == null)
+            {
+                return;
+            }
+
+            Vector3 position = keyLight.transform.position;
+            Vector3 forward = keyLight.transform.forward;
+            material.SetVector("_LightPositionWS", new Vector4(position.x, position.y, position.z, 0f));
+            material.SetVector("_LightDirectionWS", new Vector4(forward.x, forward.y, forward.z, 0f));
+            material.SetColor("_LightColor", keyLight.color);
+            material.SetFloat("_LightIntensity", Mathf.Max(0f, keyLight.intensity));
+            material.SetFloat("_LightRange", Mathf.Max(0.01f, keyLight.range));
+            material.SetFloat("_KeyLightReferenceIntensity", Mathf.Max(0.01f, profile.KeyLightReferenceIntensity));
+
+            if (keyLight.type == LightType.Spot)
+            {
+                float outerHalfAngle = Mathf.Clamp(keyLight.spotAngle * 0.5f, 0.1f, 89f);
+                float innerHalfAngle = Mathf.Clamp(keyLight.innerSpotAngle * 0.5f, 0f, outerHalfAngle);
+                material.SetFloat("_LightKind", 0f);
+                material.SetFloat("_LightSpotOuterCos", Mathf.Cos(outerHalfAngle * Mathf.Deg2Rad));
+                material.SetFloat("_LightSpotInnerCos", Mathf.Cos(innerHalfAngle * Mathf.Deg2Rad));
+            }
+            else if (keyLight.type == LightType.Directional)
+            {
+                material.SetFloat("_LightKind", 2f);
+            }
+            else
+            {
+                material.SetFloat("_LightKind", 1f);
+            }
         }
 
         private void Clear()
         {
-            RestoreKeyLightCullingMask();
-
-            if (_cornerLight != null)
-            {
-                if (Application.isPlaying)
-                {
-                    _cornerLight.gameObject.SetActive(false);
-                    Destroy(_cornerLight.gameObject);
-                }
-                else
-                {
-                    DestroyImmediate(_cornerLight.gameObject);
-                }
-
-                _cornerLight = null;
-            }
-
             for (int i = 0; i < _spawned.Count; i++)
             {
                 if (_spawned[i] != null)
@@ -424,9 +354,6 @@ namespace FocusTest
 
                 _root = null;
             }
-
-            _hasBuiltLightPosition = false;
-            _builtProjectionLight = null;
         }
     }
 }

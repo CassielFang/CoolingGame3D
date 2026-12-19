@@ -34,7 +34,7 @@ namespace FocusTest.EditorTools
             "Environment"
         };
 
-        [MenuItem("Tools/Focus/场景投影/打开投影摆位测试场景", false, 41)]
+        [MenuItem("Tools/策划/场景投影/打开投影摆位测试场景", false, 41)]
         public static void OpenLabSceneFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -53,7 +53,7 @@ namespace FocusTest.EditorTools
             Debug.Log("[投影摆位] 已打开 SceneProjectionLab。按 Play 后，在 Game 视图里拖动投影框可以摆位；草稿不会自动覆盖游戏配置。");
         }
 
-        [MenuItem("Tools/Focus/场景投影/重建投影摆位测试场景", false, 42)]
+        [MenuItem("Tools/策划/场景投影/重建投影摆位测试场景", false, 42)]
         public static void RebuildLabSceneFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -134,12 +134,12 @@ namespace FocusTest.EditorTools
             {
                 SceneProjectionProfile game =
                     AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(GameProfilePath);
-                if (game != null && draft.CasterMaterial == null)
+                if (game != null && draft.ShadowMaterial == null)
                 {
-                    draft.CasterMaterial = game.CasterMaterial;
+                    draft.ShadowMaterial = game.ShadowMaterial;
                     EditorUtility.SetDirty(draft);
                     AssetDatabase.SaveAssets();
-                    Debug.Log("[投影摆位] 草稿缺少遮挡材质，已从游戏配置补上。");
+                    Debug.Log("[投影摆位] 草稿缺少阴影材质，已从游戏配置补上。");
                 }
                 return draft;
             }
@@ -266,9 +266,9 @@ namespace FocusTest.EditorTools
                 return false;
             }
 
-            if (draft.CasterMaterial == null)
+            if (draft.ShadowMaterial == null)
             {
-                draft.CasterMaterial = game.CasterMaterial;
+                draft.ShadowMaterial = game.ShadowMaterial;
                 EditorUtility.SetDirty(draft);
             }
 

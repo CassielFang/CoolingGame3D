@@ -7,7 +7,7 @@ namespace FocusTest
 {
     /// <summary>
     /// 「照片工坊」窗口。左侧：选道具、拍摄、看预览；右侧：直接调参数并实时重拍。
-    /// 菜单：Tools/Focus/照片工坊。
+    /// 菜单：Tools/策划/照片工坊。
     /// </summary>
     public sealed class PhotoStudioWindow : EditorWindow
     {
@@ -44,7 +44,7 @@ namespace FocusTest
         private bool foldFilm = true;
         private bool foldImage = true;
 
-        [MenuItem("Tools/Focus/照片工坊")]
+        [MenuItem("Tools/策划/照片工坊")]
         public static void Open()
         {
             var window = GetWindow<PhotoStudioWindow>(false, "照片工坊", true);
@@ -52,7 +52,7 @@ namespace FocusTest
             window.Show();
         }
 
-        [MenuItem("Tools/Focus/打开 FocusLab 场景")]
+        [MenuItem("Tools/策划/打开 FocusLab 场景")]
         private static void OpenLabScene()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -64,7 +64,7 @@ namespace FocusTest
             Open();
         }
 
-        [MenuItem("Tools/Focus/照片工坊原始设定")]
+        [MenuItem("Tools/策划/照片工坊原始设定")]
         private static void SelectDefaults()
         {
             PhotoStudioDefaults defaults = PhotoStudioIO.LoadOrCreateDefaults();

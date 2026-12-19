@@ -30,9 +30,10 @@ namespace FocusTest.EditorTools
 
         private const float DockWidth = 906f;
 
-        private static readonly Color Ink = new Color(0.14f, 0.12f, 0.10f, 1f);
-        private static readonly Color Cream = new Color(0.93f, 0.88f, 0.77f, 0.98f);
-        private static readonly Color CreamDim = new Color(0.82f, 0.77f, 0.66f, 0.86f);
+        // 纸面/标签文字：黑色，保证在浅色书页底图上清晰；填框/线索条内的文字仍用浅色。
+        private static readonly Color Ink = new Color(0f, 0f, 0f, 1f);
+        private static readonly Color Cream = new Color(0.94f, 0.92f, 0.86f, 1f);
+        private static readonly Color CreamDim = new Color(0.94f, 0.92f, 0.86f, 1f);
 
         [MenuItem("Tools/UI/重建笔记本预制体（半本滑入版）", false, 21)]
         public static void BuildAndApply()
@@ -203,7 +204,7 @@ namespace FocusTest.EditorTools
                 new Vector2(590f, 660f), new Vector2(0f, -96f));
 
             TextMeshProUGUI emptySlot = CreateTmp("EmptySlotHint", questionPage, "这一页暂时没有要填的空。", font, 22f,
-                new Color(0.38f, 0.34f, 0.29f, 0.82f), TextAlignmentOptions.Center,
+                Ink, TextAlignmentOptions.Center,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(500f, 100f), new Vector2(0f, -30f), false);
             emptySlot.gameObject.SetActive(false);
 
@@ -223,6 +224,7 @@ namespace FocusTest.EditorTools
             SetObj(so, "clueStage", clueStage);
             SetObj(so, "clueList", clueScroll);
             SetObj(so, "dock", dock);
+            SetObj(so, "bookDefaultSprite", notebookSprite);
             SetObj(so, "slotList", slotList);
             SetObj(so, "pageTitle", pageTitle);
             SetObj(so, "hint", hint);
