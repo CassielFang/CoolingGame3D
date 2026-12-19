@@ -34,7 +34,6 @@ namespace CoolingGame.Runtime.Presentation
         private Material _material;
         private CardView _view;
         private bool _builtFaceUp;
-        private float _time;
 
         /// <summary>给某个卡牌套上外发光边框；参数由 TableConfig 提供。</summary>
         public static TutorHighlight Attach(GameObject target, TutorGlowSettings settings)
@@ -348,9 +347,8 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            _time += Time.deltaTime;
-
-            float pulse = _settings.EvaluateBlink(_time);
+            // 所有卡牌和行动按钮共用全局时间，保证多张牌同时提示时闪烁相位一致。
+            float pulse = _settings.EvaluateBlink(Time.time);
             float alpha = _settings.AlphaMin + pulse * (_settings.AlphaMax - _settings.AlphaMin);
 
             Color c = _settings.Color * _settings.Intensity;

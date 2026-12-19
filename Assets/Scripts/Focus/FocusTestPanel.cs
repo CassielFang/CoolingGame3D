@@ -1,4 +1,3 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -697,10 +696,25 @@ namespace FocusTest
 
         private static TMP_FontAsset LoadFont()
         {
+#if UNITY_EDITOR
             var font = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                 "Assets/Art/Fonts/ChillHuoFangSongBold SDF.asset");
-            return font != null ? font : TMP_Settings.defaultFontAsset;
+            if (font != null)
+            {
+                return font;
+            }
+#endif
+            // 打包版没有 AssetDatabase：场景里已经引用并加载了这个字体，直接从已加载资源里取
+            TMP_FontAsset[] loaded = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
+            for (int i = 0; i < loaded.Length; i++)
+            {
+                if (loaded[i] != null && loaded[i].name == "ChillHuoFangSongBold SDF")
+                {
+                    return loaded[i];
+                }
+            }
+
+            return TMP_Settings.defaultFontAsset;
         }
     }
 }
-#endif

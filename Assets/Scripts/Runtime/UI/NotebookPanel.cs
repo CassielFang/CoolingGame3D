@@ -24,6 +24,10 @@ namespace CoolingGame.Runtime.UI
     /// </summary>
     public sealed class NotebookPanel : MonoBehaviour
     {
+        private const string FirstClueDragHint = "拖拽左侧照片下的线索，到右侧填空";
+        private const string DefaultHint = "把线索拖到右边的空里，或先点线索再点空。";
+        private const string SelectedClueHint = "把线索拖到右边的空里，或再点一个空。";
+
         [Header("Prefab 引用")]
         [SerializeField] private RectTransform root;
         [SerializeField] private RectTransform clueStage;
@@ -73,7 +77,7 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private float clueGroupTilt = 1.4f;
         [SerializeField] private float clueHoverLift = 2f;
         [SerializeField] private float clueSelectedLift = 4f;
-        [SerializeField] private Color ropeTint = new Color(1f, 0.95f, 0.85f, 1f);
+        [SerializeField] private Color ropeTint = Color.white;
         [SerializeField] private Color clueEntryColor = Color.white;
         [SerializeField] private Color clueEntrySelectedColor = new Color(1f, 0.78f, 0.55f, 1f);
         [SerializeField] private Color clueEntryTextColor = new Color(0.95f, 0.91f, 0.82f, 1f);
@@ -105,6 +109,7 @@ namespace CoolingGame.Runtime.UI
         private readonly List<GameObject> _clueSpawned = new List<GameObject>();
         private readonly List<Button> _slotButtons = new List<Button>();
         private readonly List<GameObject> _slotRows = new List<GameObject>();
+        private bool _hasCompletedFirstClueDrag;
 
         public bool IsOpen => root != null && root.gameObject.activeSelf;
 
@@ -140,7 +145,8 @@ namespace CoolingGame.Runtime.UI
                     backdrop.gameObject.SetActive(true);
                     if (backdropImage != null)
                     {
-                        backdropImage.color = new Color(0f, 0f, 0f, 0.35f);
+                        // 渐变底图的透明度由 sprite 自己决定，不要在这里覆盖成纯色。
+                        backdropImage.color = Color.white;
                     }
                 }
 
@@ -753,14 +759,20 @@ namespace CoolingGame.Runtime.UI
             }
 
             _selectedClueId = _selectedClueId == clueId ? null : clueId;
-            if (hint != null)
+            SetHint(_selectedClueId != null ? SelectedClueHint : DefaultHint);
+            RebuildClues();
+        }
+
+        /// <summary>第一次把线索成功拖进右侧空格前，左下角始终显示固定教学提示。</summary>
+        private void SetHint(string message)
+        {
+            if (hint == null)
             {
-                hint.text = _selectedClueId != null
-                    ? "把线索拖到右边的空里，或再点一个空。"
-                    : "拖拽照片看更多；把线索拖到右边的空里，或先点线索再点空。";
+                return;
             }
 
-            RebuildClues();
+            hint.color = hintColor;
+            hint.text = _hasCompletedFirstClueDrag ? message : FirstClueDragHint;
         }
 
         // ── 右页：问题页 ───────────────────────────────────────────────────
@@ -870,11 +882,7 @@ namespace CoolingGame.Runtime.UI
                 ShowEmptySlot(true, "这一页暂时没有要填的空。");
             }
 
-            if (hint != null)
-            {
-                hint.color = hintColor;
-                hint.text = "把线索拖到右边的空里，或先点线索再点空。";
-            }
+            SetHint(DefaultHint);
         }
 
         private string FilledText(QuestionSlotState slot)
@@ -928,20 +936,21 @@ namespace CoolingGame.Runtime.UI
 
             if (!QuestionPageModel.IsClueCorrect(slot, drag.ClueId))
             {
-                if (hint != null) hint.text = "这条线索对不上这个空。";
+                SetHint("这条线索对不上这个空。");
                 return false;
             }
 
             if (!_session.PlaceClueAnswer(pageId, slotId, drag.ClueId))
             {
-                if (hint != null) hint.text = "这个空已经填过了。";
+                SetHint("这个空已经填过了。");
                 return false;
             }
 
             drag.CancelDrag();
             _selectedClueId = null;
+            _hasCompletedFirstClueDrag = true;
             Rebuild();
-            if (hint != null) hint.text = "填上了。";
+            SetHint("填上了。");
             return true;
         }
 
@@ -961,16 +970,16 @@ namespace CoolingGame.Runtime.UI
                     {
                         _selectedClueId = null;
                         Rebuild();
-                        if (hint != null) hint.text = "填上了。";
+                        SetHint("填上了。");
                     }
-                    else if (hint != null)
+                    else
                     {
-                        hint.text = "这个空已经填过了。";
+                        SetHint("这个空已经填过了。");
                     }
                 }
-                else if (hint != null)
+                else
                 {
-                    hint.text = "这条线索对不上这个空。";
+                    SetHint("这条线索对不上这个空。");
                 }
 
                 return;
@@ -978,7 +987,7 @@ namespace CoolingGame.Runtime.UI
 
             _session.ClearAnswer(page.Id, slotId);
             Rebuild();
-            if (hint != null) hint.text = "擦掉了。";
+            SetHint("擦掉了。");
         }
 
         // ── 小工具 ──────────────────────────────────────────────────────────

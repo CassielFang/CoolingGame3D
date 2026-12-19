@@ -25,6 +25,8 @@ namespace FocusTest.EditorTools
         private const string ArrowRightPath = "Assets/Art/Test/UI/NotebookArrowRight.png";
         private const string RopePath = "Assets/Art/Test/UI/Notebook/RopeTile.png";
         private const string PegPath = "Assets/Art/Test/UI/Notebook/Peg.png";
+        private const string BackdropGradientPath = "Assets/Art/UI/NotebookBackdropGradient.png";
+        private const string CloseIconPath = "Assets/Resources/UI/Newspaper/Close.png";
 
         private const float DockWidth = 906f;
 
@@ -63,10 +65,13 @@ namespace FocusTest.EditorTools
             Sprite arrowRight = LoadSprite(ArrowRightPath, false);
             Sprite ropeSprite = LoadSprite(RopePath, true);
             Sprite pegSprite = LoadSprite(PegPath, false);
+            Sprite backdropGradient = LoadSprite(BackdropGradientPath, false);
+            Sprite closeIcon = LoadSprite(CloseIconPath, false);
 
-            if (font == null || notebookSprite == null)
+            if (font == null || notebookSprite == null || backdropGradient == null || closeIcon == null)
             {
-                Debug.LogError("[NotebookUI] 缺字体或半本贴图：" + FontPath + " / " + NotebookSpritePath);
+                Debug.LogError("[NotebookUI] 缺字体、半本贴图或 UI 素材：" + FontPath + " / "
+                    + NotebookSpritePath + " / " + BackdropGradientPath + " / " + CloseIconPath);
                 return null;
             }
 
@@ -86,8 +91,9 @@ namespace FocusTest.EditorTools
             RectTransform root = CreateEmpty("Root", canvasGo.transform);
             StretchFill(root);
 
-            // 遮罩：点右半本之外收起
-            Image backdrop = CreateImage("Backdrop", root, null, new Color(0f, 0f, 0f, 0.35f));
+            // 遮罩：从上到下的暗色→透明渐变，既让笔记本和桌面分开，又不压暗下方线索区。
+            // 同时点击右半本之外仍可收起笔记本。
+            Image backdrop = CreateImage("Backdrop", root, backdropGradient, Color.white);
             StretchFill(backdrop.rectTransform);
             backdrop.raycastTarget = true;
             var backdropButton = backdrop.gameObject.AddComponent<Button>();
@@ -149,9 +155,9 @@ namespace FocusTest.EditorTools
             AddTextShadow(emptyClue, 0.85f, 1.4f);
 
             TextMeshProUGUI hint = CreateTmp("Hint", clueStage,
-                "拖拽照片看更多；把线索拖到右边的空里，或先点线索再点空。", font, 14f, CreamDim,
+                "拖拽左侧照片下的线索，到右侧填空", font, 14f, CreamDim,
                 TextAlignmentOptions.Left, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(930f, 26f), new Vector2(38f, 22f), false);
+                new Vector2(930f, 26f), new Vector2(58f, 22f), false);
             hint.textWrappingMode = TextWrappingModes.NoWrap;
             hint.overflowMode = TextOverflowModes.Ellipsis;
             hint.enableAutoSizing = true;
@@ -206,9 +212,9 @@ namespace FocusTest.EditorTools
             Button next = CreateIconButton("Next", questionPage, arrowRight, new Vector2(0.5f, 0f),
                 new Vector2(0.5f, 0.5f), new Vector2(66f, 66f), new Vector2(96f, 66f));
 
-            Button close = CreateTextButton("Close", questionPage, "合上", font, 20f,
-                new Color(0.12f, 0.11f, 0.10f, 0.92f), new Color(0.94f, 0.89f, 0.78f, 1f),
-                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(96f, 40f), new Vector2(-82f, -4f));
+            // 关闭按钮：换成 × 图标，放在笔记本左上角（画面的上端）。
+            Button close = CreateIconButton("Close", dock, closeIcon, new Vector2(0f, 1f),
+                new Vector2(0f, 1f), new Vector2(80f, 80f), new Vector2(14f, -10f));
 
             // ── 把引用绑到 NotebookPanel ────────────────────────────────
             var panel = canvasGo.AddComponent<NotebookPanel>();

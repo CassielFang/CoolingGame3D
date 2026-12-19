@@ -56,10 +56,10 @@ namespace CoolingGame.Runtime.UI
         private ActionKind? _selectedAction;
         private IReadOnlyList<ActionOption> _options;
 
-        private RawImage _tutorialGlow;
+        private Image _tutorialGlow;
         private Texture2D _tutorialGlowTexture;
+        private Sprite _tutorialGlowSprite;
         private TutorGlowSettings _tutorialGlowSettings = TutorGlowSettings.Default;
-        private float _tutorialGlowTime;
 
         public event Action<ActionKind> ActionSelected;
         public event Action ConfirmClicked;
@@ -274,13 +274,24 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
-            Button target = null;
-            for (int i = 0; i < _actionButtons.Count; i++)
+            // 「哪个东西是真的按钮」取决于当前行动数量：
+            // 只有一个行动时（含隐藏了文字的测试样式），整张行动小卡就是按钮，
+            // 不能再拿卡内那个 420×170 的透明文字块当目标，否则光晕会比可见按钮大一圈。
+            RectTransform target = null;
+            if (_options != null && _options.Count == 1 && root != null)
             {
-                if (_actionButtons[i] != null && _actionButtons[i].name == "Action_" + action)
+                target = root;
+            }
+            else
+            {
+                for (int i = 0; i < _actionButtons.Count; i++)
                 {
-                    target = _actionButtons[i];
-                    break;
+                    Button button = _actionButtons[i];
+                    if (button != null && button.name == "Action_" + action)
+                    {
+                        target = button.transform as RectTransform;
+                        break;
+                    }
                 }
             }
 
@@ -291,8 +302,8 @@ namespace CoolingGame.Runtime.UI
 
             _tutorialGlowSettings = settings.Clamped();
 
-            var glowGo = new GameObject("TutorialGlow", typeof(RectTransform), typeof(RawImage));
-            glowGo.transform.SetParent(target.transform, false);
+            var glowGo = new GameObject("TutorialGlow", typeof(RectTransform), typeof(Image));
+            glowGo.transform.SetParent(target, false);
             glowGo.transform.SetAsFirstSibling();
 
             var rect = glowGo.GetComponent<RectTransform>();
@@ -300,11 +311,13 @@ namespace CoolingGame.Runtime.UI
             rect.anchorMax = Vector2.one;
             rect.offsetMin = new Vector2(-28f, -28f);
             rect.offsetMax = new Vector2(28f, 28f);
+            // 按钮光晕的调试缩放：1 = 贴合按钮，可在 TutorGlowSettings / TutorGlowProfile 的 config 里调整。
+            glowGo.transform.localScale = Vector3.one * _tutorialGlowSettings.ButtonGlowScale;
 
-            _tutorialGlow = glowGo.GetComponent<RawImage>();
-            _tutorialGlow.texture = ResolveTutorialGlowTexture();
+            _tutorialGlow = glowGo.GetComponent<Image>();
+            _tutorialGlow.sprite = ResolveTutorialGlowSprite();
+            _tutorialGlow.type = Image.Type.Sliced;
             _tutorialGlow.raycastTarget = false;
-            _tutorialGlowTime = 0f;
             ApplyTutorialGlowColor();
         }
 
@@ -318,16 +331,36 @@ namespace CoolingGame.Runtime.UI
             _tutorialGlow = null;
         }
 
-        private Texture2D ResolveTutorialGlowTexture()
+        /// <summary>
+        /// 把配置里的光晕参数同步到已经显示出来的按钮光晕上。
+        /// 这样在 Play 中改 TableConfig 的 ButtonGlowScale 就能立刻看到按钮光晕变大或变小。
+        /// </summary>
+        public void SetTutorialGlowSettings(TutorGlowSettings settings)
         {
-            if (_tutorialGlowTexture != null)
+            _tutorialGlowSettings = settings.Clamped();
+            if (_tutorialGlow == null)
             {
-                return _tutorialGlowTexture;
+                return;
             }
 
-            // 程序化生成一张白边透明心的柔光贴图：卡牌那圈长条光框贴到横向按钮上会变形，
-            // 这里只要沿用 TutorGlowSettings 的颜色/闪烁/透明度节奏即可。
+            _tutorialGlow.transform.localScale = Vector3.one * _tutorialGlowSettings.ButtonGlowScale;
+            ApplyTutorialGlowColor();
+        }
+
+        private Sprite ResolveTutorialGlowSprite()
+        {
+            if (_tutorialGlowSprite != null)
+            {
+                return _tutorialGlowSprite;
+            }
+
+            // 程序化生成一圈「向外衰减」的圆角外发光。以前的贴图最外缘最亮、内缘透明，
+            // 放在按钮后面会被按钮本体的不透明底遮住，只露出外侧一条生硬的亮边；
+            // 这里改用圆角矩形 SDF：按钮边缘处最亮，向外 28px 逐渐衰减到 0。
             const int size = 128;
+            const float margin = 28f;
+            const float cornerRadius = 10f;
+
             _tutorialGlowTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
                 name = "ActionButtonTutorialGlow",
@@ -335,15 +368,22 @@ namespace CoolingGame.Runtime.UI
                 filterMode = FilterMode.Bilinear,
             };
 
+            float half = size * 0.5f - margin;
+            float center = size * 0.5f;
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    float nx = (x + 0.5f) / size;
-                    float ny = (y + 0.5f) / size;
-                    float edge = Mathf.Min(Mathf.Min(nx, 1f - nx), Mathf.Min(ny, 1f - ny));
-                    float a = Mathf.Clamp01(1f - edge / 0.16f);
+                    float px = Mathf.Abs(x + 0.5f - center) - (half - cornerRadius);
+                    float py = Mathf.Abs(y + 0.5f - center) - (half - cornerRadius);
+                    float outside = new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)).magnitude;
+                    float inside = Mathf.Min(Mathf.Max(px, py), 0f);
+                    float distance = outside + inside - cornerRadius;
+
+                    // 只保留按钮外侧的一圈光；按钮矩形内部（包括圆角外侧的透明角落）
+                    // 保持完全透明，避免光晕从按钮素材的透明边角里漏出一块白底。
+                    float a = distance >= 0f ? Mathf.Clamp01(1f - distance / margin) : 0f;
                     a = a * a;
                     pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
                 }
@@ -351,7 +391,17 @@ namespace CoolingGame.Runtime.UI
 
             _tutorialGlowTexture.SetPixels32(pixels);
             _tutorialGlowTexture.Apply();
-            return _tutorialGlowTexture;
+
+            _tutorialGlowSprite = Sprite.Create(
+                _tutorialGlowTexture,
+                new Rect(0f, 0f, size, size),
+                new Vector2(0.5f, 0.5f),
+                100f,
+                0,
+                SpriteMeshType.FullRect,
+                new Vector4(margin, margin, margin, margin));
+            _tutorialGlowSprite.name = "ActionButtonTutorialGlowSprite";
+            return _tutorialGlowSprite;
         }
 
         private void ApplyTutorialGlowColor()
@@ -361,7 +411,8 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
-            float pulse = _tutorialGlowSettings.EvaluateBlink(_tutorialGlowTime);
+            // 与卡牌外描边共用同一个时间基准，所有教学光晕同明同暗。
+            float pulse = _tutorialGlowSettings.EvaluateBlink(Time.time);
             float alpha = _tutorialGlowSettings.AlphaMin
                 + pulse * (_tutorialGlowSettings.AlphaMax - _tutorialGlowSettings.AlphaMin);
             Color color = _tutorialGlowSettings.Color * _tutorialGlowSettings.Intensity;
@@ -376,12 +427,16 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
-            _tutorialGlowTime += Time.deltaTime;
             ApplyTutorialGlowColor();
         }
 
         private void OnDestroy()
         {
+            if (_tutorialGlowSprite != null)
+            {
+                Destroy(_tutorialGlowSprite);
+            }
+
             if (_tutorialGlowTexture != null)
             {
                 Destroy(_tutorialGlowTexture);

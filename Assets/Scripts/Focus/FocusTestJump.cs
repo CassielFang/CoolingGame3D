@@ -1,11 +1,12 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using CoolingGame.Core;
 using CoolingGame.Runtime.Presentation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if UNITY_EDITOR
 using UnityEditor.SceneManagement;
+#endif
 
 namespace FocusTest
 {
@@ -40,7 +41,7 @@ namespace FocusTest
     /// （case.json.OpeningDialogueId）不补播，行动结果里的 ShowDialogueIds 也不在记录范围内。
     /// 这样面板不必硬编码任何对白 Id，数据里新增/改名转场对白时补播顺序会自动跟上。
     ///
-    /// 只在编辑器里编译（依赖 LoadSceneInPlayMode 和 TableInteraction 的编辑器钩子）。
+    /// 编辑器里用 LoadSceneInPlayMode 重载任意场景；打包版退回 SceneManager 重载 Build Settings 里的场景。
     /// </summary>
     public static class FocusTestJump
     {
@@ -93,13 +94,16 @@ namespace FocusTest
         private static void ReloadScene()
         {
             Scene active = SceneManager.GetActiveScene();
+#if UNITY_EDITOR
             if (!string.IsNullOrEmpty(active.path))
             {
                 EditorSceneManager.LoadSceneInPlayMode(
                     active.path, new LoadSceneParameters(LoadSceneMode.Single));
                 return;
             }
+#endif
 
+            // 打包版只能重载 Build Settings 里的场景（Main 已在其中）
             SceneManager.LoadScene(active.name);
         }
 
@@ -305,4 +309,3 @@ namespace FocusTest
         }
     }
 }
-#endif

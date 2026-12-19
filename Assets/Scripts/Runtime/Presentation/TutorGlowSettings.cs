@@ -37,6 +37,9 @@ namespace CoolingGame.Runtime.Presentation
         [Tooltip("光晕从卡牌边缘向外的宽度（米）；贴图按这个宽度整体放大包住卡面")]
         [Range(0.002f, 0.08f)] public float Width;
 
+        [Tooltip("按钮上的光晕整体缩放比例；1 = 贴合按钮，调大调小可用于调试按钮光晕的大小")]
+        [Range(0.2f, 3f)] public float ButtonGlowScale;
+
         [Tooltip("光晕亮度倍率；大于 1 会吃到场景 Bloom，更像真正的光")]
         [Range(0.2f, 4f)] public float Intensity;
 
@@ -62,6 +65,7 @@ namespace CoolingGame.Runtime.Presentation
         {
             GlowTexture = null,
             Width = 0.018f,
+            ButtonGlowScale = 1f,
             Intensity = 1.8f,
             BlinkSpeed = 1.6f,
             AlphaMin = 0.22f,
@@ -116,6 +120,8 @@ namespace CoolingGame.Runtime.Presentation
         {
             TutorGlowSettings s = this;
             s.Width = Mathf.Clamp(s.Width, 0.001f, 0.2f);
+            // 旧配置里还没有这个字段时 Unity 会读成 0，这里按 1 处理，避免按钮光晕直接消失。
+            s.ButtonGlowScale = s.ButtonGlowScale <= 0f ? 1f : Mathf.Clamp(s.ButtonGlowScale, 0.2f, 3f);
             s.Intensity = Mathf.Clamp(s.Intensity, 0f, 8f);
             s.BlinkSpeed = Mathf.Clamp(s.BlinkSpeed, 0f, 20f);
             s.AlphaMin = Mathf.Clamp01(s.AlphaMin);

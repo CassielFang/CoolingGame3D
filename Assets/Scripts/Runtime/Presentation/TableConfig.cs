@@ -380,6 +380,13 @@ public class TableConfig : MonoBehaviour
         {
             highlight.SetSettings(tutorGlow);
         }
+
+        // 行动按钮上的教学光晕与卡牌光晕共用一组参数；单独同步一次，
+        // 保证 Play 中拖动 ButtonGlowScale 时已经显示的按钮光晕也会立即缩放。
+        foreach (ActionPanel panel in FindObjectsByType<ActionPanel>(FindObjectsInactive.Include))
+        {
+            panel.SetTutorialGlowSettings(tutorGlow);
+        }
     }
 
     /// <summary>

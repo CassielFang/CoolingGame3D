@@ -84,6 +84,8 @@ namespace CoolingGame.Runtime.Presentation
 
         private Mp01TutorialPhase _mp01TutorialPhase;
         private CardView _tutorialGlowView;
+        private CardView _openingGlowView;
+        private string _openingTutorialCardId;
         private bool _mp01TutorialDone;
 
         private bool Mp01TutorialActive => _mp01TutorialPhase != Mp01TutorialPhase.None;
@@ -150,6 +152,8 @@ namespace CoolingGame.Runtime.Presentation
         {
             _mp01TutorialPhase = Mp01TutorialPhase.Animating;
             ClearTutorialCardGlow();
+            ClearOpeningCardGlow();
+            _openingTutorialCardId = null;
             _panel?.HideTutorialGlow();
             RefreshCardsInteractable();
 
@@ -241,6 +245,54 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             _tutorialGlowView = null;
+        }
+
+        /// <summary>
+        /// 开局手牌（当前剧本为 I00）先套上外描边光晕，玩家点下它之后收起。
+        /// 它不锁卡、不改变教学阶段，只是让第一步“点哪张牌”一进游戏就看得见。
+        /// </summary>
+        private void ShowOpeningCardGlow()
+        {
+            ClearOpeningCardGlow();
+            _openingTutorialCardId = null;
+
+            if (_session == null || _session.CurrentCaseStage != CaseStage.Stage1)
+            {
+                return;
+            }
+
+            foreach (CardState card in _session.Cards)
+            {
+                if (card == null || card.Id == null)
+                {
+                    continue;
+                }
+
+                if (!_views.TryGetValue(card.Id, out CardView view) || view == null)
+                {
+                    continue;
+                }
+
+                // 开局桌面可能还被主菜单挡着；这里和旧版开场教学一样不看 active。
+                TutorHighlight.Attach(view.gameObject, ResolveTutorGlow());
+                _openingGlowView = view;
+                _openingTutorialCardId = view.CardId;
+                return;
+            }
+        }
+
+        private void ClearOpeningCardGlow()
+        {
+            if (_openingGlowView != null)
+            {
+                var old = _openingGlowView.GetComponentInChildren<TutorHighlight>(true);
+                if (old != null)
+                {
+                    Destroy(old.gameObject);
+                }
+            }
+
+            _openingGlowView = null;
         }
 
         /// <summary>玩家选中 / 确认调查的提示流程是否还在进行。</summary>
@@ -464,11 +516,9 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>
         /// 测试用钩子：session 建好、事件还没订阅时调用，可以直接把桌面状态铺到某个进度点。
         /// 因为订阅之前没有任何监听者，回放过程不会触发剧情、报纸和逐张发牌动画。
-        /// 只在编辑器里编译，发布版没有这个入口。
+        /// 编辑器和打包版都可用（G+M 调试面板用）。
         /// </summary>
-#if UNITY_EDITOR
         public static Action<CaseSession> EditorBeforeSubscribe;
-#endif
 
         private bool _initialized;
 
@@ -519,10 +569,8 @@ namespace CoolingGame.Runtime.Presentation
                 _session = new CaseSession(bundle);
                 Debug.Log("[桌面] Session 已建立：" + (_session != null));
 
-#if UNITY_EDITOR
                 // 测试跳进度：先回放 session 状态，再订阅，回放就不会播剧情/动画。
                 EditorBeforeSubscribe?.Invoke(_session);
-#endif
 
                 Subscribe();
 
@@ -601,6 +649,10 @@ namespace CoolingGame.Runtime.Presentation
 
                 // 按当前地点摆好地点卡（警局里不该出现"前往警察局"）
                 RefreshCardVisibility();
+
+                // 开局第一张牌先闪一圈外描边，提示玩家从这里开始；
+                // 之后 MP01 出现时再接管为办案人教学。
+                ShowOpeningCardGlow();
             }
             catch (Exception exception)
             {
@@ -940,6 +992,8 @@ namespace CoolingGame.Runtime.Presentation
                     {
                         ClearSelection();
                         _portraits?.ClearDeskPortrait();
+                        // 立绘收起来时，办案人状态也要一起清掉，避免“桌上没人但配方仍算有办案人”。
+                        _session?.ClearDetective();
                     }
                 }
 
@@ -1135,6 +1189,12 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 玩家点了开局光晕的那张牌，收起开场提示；之后由正常选中/教学接管。
+            if (_openingGlowView != null && _openingGlowView.CardId == cardId)
+            {
+                ClearOpeningCardGlow();
+            }
+
             // 点办案人卡（莫里森 / 雪莉）= 切换当前办案人。
             // 有些配方必须换人来才能触发（剧本里的「⇄ 切换办案人」）。
             if (card.Definition.Category == CardCategory.Person
@@ -1218,6 +1278,13 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 立绘就是办案人的视觉状态：只要这张办案人立绘被打开，
+            // 立刻同步到 session，避免立绘与配方判定不同步。
+            if (_session != null && _session.ActiveDetectiveId != cardId)
+            {
+                _session.SetDetective(cardId);
+            }
+
             Texture2D portrait = artCatalog.PortraitOf(PortraitKeyOf(cardId));
             _portraits.ShowDeskPortrait(portrait);
         }
@@ -1253,6 +1320,17 @@ namespace CoolingGame.Runtime.Presentation
                 _selectedAction = null;
                 _panel.SetConfirmState(false);
                 _popup?.SetSlot(false, false, null);
+            }
+
+            // 开局第一张卡的教学：点开卡后，「调查」按钮也要接着亮起来。
+            // 取消选中/换卡时 ActionPanel.Hide() 会收掉光晕，重新选回这张卡会再次出现。
+            if (_mp01TutorialPhase == Mp01TutorialPhase.None
+                && !_mp01TutorialDone
+                && !string.IsNullOrEmpty(_openingTutorialCardId)
+                && _openingTutorialCardId == cardId
+                && _selectedAction == ActionKind.Investigate)
+            {
+                _panel.ShowTutorialGlow(ActionKind.Investigate, ResolveTutorGlow());
             }
         }
 
@@ -1510,6 +1588,12 @@ namespace CoolingGame.Runtime.Presentation
                     FinishMp01Tutorial();
                 }
 
+                // 开局卡的教学在它自己的调查确认成功后结束，后续接着由 MP01 教学接管。
+                if (!string.IsNullOrEmpty(_openingTutorialCardId) && primary == _openingTutorialCardId)
+                {
+                    _openingTutorialCardId = null;
+                }
+
                 // 被消耗的卡要从桌上消失（I00/I01/I02 这些文件夹）
                 foreach (string consumedId in result.ConsumedCardIds)
                 {
@@ -1529,8 +1613,9 @@ namespace CoolingGame.Runtime.Presentation
 
                 ClearSelection(keepTalkView: _talkPending);
 
-                // 一次行动完成后回到“未选办案人”，下一步仍须先点办案人卡再点主卡。
-                _session.ClearDetective();
+                // 办案人与桌面立绘保持一致：行动完成后不丢办案人，
+                // 否则玩家每次合成都得重新点一次办案人，且立绘还留在桌上。
+                // 需要换人时由玩家点另一张办案人卡，点空桌时两者一起清除。
 
                 // 配方的即时对白（VN04/VN05 这种）随 ActionResult 返回，由这里播
                 if (result.ShowDialogueIds.Count > 0)
@@ -1617,6 +1702,11 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>换阶段：上一阶段的章全部失效，按新阶段重算。</summary>
         private void OnCaseStageChanged(CaseStage stage)
         {
+            if (stage != CaseStage.Stage1)
+            {
+                _openingTutorialCardId = null;
+            }
+
             RefreshCheckedStamps();
         }
 

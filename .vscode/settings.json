@@ -74,5 +74,5 @@
     "python.testing.pytestArgs": ["tests"],
     "python.testing.pytestEnabled": true,
     "python.testing.unittestEnabled": false,
-    "dotnet.defaultSolution": "CoolingGame3D.slnx"
+    "dotnet.defaultSolution": "MiChengShuangTan3D.slnx"
 }
