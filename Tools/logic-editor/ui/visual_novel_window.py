@@ -19,12 +19,12 @@ from PyQt6.QtGui import (
     QBrush,
     QColor,
     QFont,
-    QFontMetrics,
     QKeySequence,
     QLinearGradient,
     QPainter,
     QPen,
     QPixmap,
+    QPolygonF,
     QShortcut,
 )
 from PyQt6.QtWidgets import (
@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSplitter,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -69,15 +70,19 @@ from schema import (
     save_visual_novel,
 )
 from ui.card_art_dialog import TexturePickerDialog
+from ui.image_edit_dialog import ImageEditDialog
 
 CANVAS_WIDTH = 1920.0
 CANVAS_HEIGHT = 1080.0
 PORTRAIT_HEIGHT = 940.0
 PORTRAIT_PREFAB_SCALE = 1.34
 ILLUSTRATION_HEIGHT = 620.0
-FRAME_CARD_WIDTH = 146
-FRAME_CARD_HEIGHT = 108
-FRAME_CARD_GAP = 10
+FRAME_CARD_WIDTH = 72
+FRAME_CARD_HEIGHT = 40
+FRAME_CARD_GAP = 4
+TIMELINE_RULER_HEIGHT = 18
+TIMELINE_MARGIN_X = 10
+TIMELINE_HEIGHT = TIMELINE_RULER_HEIGHT + FRAME_CARD_HEIGHT + 8
 UNDO_LIMIT = 80
 UNDO_COALESCE_SECONDS = 0.8
 PLAYBACK_BASE_MS = 1600
@@ -88,6 +93,13 @@ KIND_NAMES: dict[str, str] = {
     DialogueKind.BlackScreen.value: "黑屏字幕",
     DialogueKind.Image.value: "插图",
     DialogueKind.SceneChange.value: "切场景",
+}
+
+KIND_SHORT_NAMES: dict[str, str] = {
+    DialogueKind.Line.value: "台词",
+    DialogueKind.BlackScreen.value: "黑屏",
+    DialogueKind.Image.value: "插图",
+    DialogueKind.SceneChange.value: "场景",
 }
 
 SLOT_NAMES: dict[str, str] = {
@@ -260,6 +272,7 @@ class StageLayer:
     art_key: str
     pixmap: QPixmap | None
     rect: QRectF
+    content_rect: QRectF
     flip: bool
     layout_x: float
     layout_y: float
@@ -424,17 +437,18 @@ class VisualStage(QWidget):
 
     def _paint_layer(self, painter: QPainter, layer: StageLayer) -> None:
         rect = layer.rect
+        content = layer.content_rect
         if layer.pixmap is not None and not layer.pixmap.isNull():
             painter.save()
             if layer.flip:
-                center = rect.center()
+                center = content.center()
                 painter.translate(center)
                 painter.scale(-1.0, 1.0)
                 painter.translate(-center)
             source = layer.source_rect
             if source.width() <= 0 or source.height() <= 0:
                 source = QRectF(layer.pixmap.rect())
-            painter.drawPixmap(rect, layer.pixmap, source)
+            painter.drawPixmap(content, layer.pixmap, source)
             painter.restore()
         else:
             painter.save()
@@ -674,22 +688,101 @@ class TimelineWidget(QWidget):
         super().__init__(parent)
         self.script: DialogueScript | None = None
         self.selected_index = -1
-        self.setMinimumHeight(FRAME_CARD_HEIGHT + 24)
-        self.setFixedHeight(FRAME_CARD_HEIGHT + 24)
+        self._hover_index = -1
+        self.setMouseTracking(True)
+        self.setMinimumHeight(TIMELINE_HEIGHT)
+        self.setFixedHeight(TIMELINE_HEIGHT)
+
+    @staticmethod
+    def _frame_x(index: int) -> float:
+        return TIMELINE_MARGIN_X + index * (FRAME_CARD_WIDTH + FRAME_CARD_GAP)
 
     def set_script(self, script: DialogueScript | None, selected_index: int) -> None:
         self.script = script
         self.selected_index = selected_index
+        self._hover_index = -1
+        self.setToolTip("")
         count = len(script.lines) if script is not None else 0
-        width = 16 + max(0, count) * (FRAME_CARD_WIDTH + FRAME_CARD_GAP)
-        self.setMinimumWidth(max(600, width))
+        last_right = (
+            self._frame_x(count - 1) + FRAME_CARD_WIDTH if count else TIMELINE_MARGIN_X
+        )
+        self.setMinimumWidth(max(600, int(last_right + TIMELINE_MARGIN_X)))
         self.updateGeometry()
         self.update()
 
     def sizeHint(self) -> QSize:  # noqa: N802
         count = len(self.script.lines) if self.script is not None else 0
-        width = 16 + max(0, count) * (FRAME_CARD_WIDTH + FRAME_CARD_GAP)
-        return QSize(max(600, width), FRAME_CARD_HEIGHT + 24)
+        last_right = (
+            self._frame_x(count - 1) + FRAME_CARD_WIDTH if count else TIMELINE_MARGIN_X
+        )
+        return QSize(max(600, int(last_right + TIMELINE_MARGIN_X)), TIMELINE_HEIGHT)
+
+    def _index_at(self, x: float) -> int:
+        if self.script is None:
+            return -1
+        index = int((x - TIMELINE_MARGIN_X) // (FRAME_CARD_WIDTH + FRAME_CARD_GAP))
+        if 0 <= index < len(self.script.lines):
+            return index
+        return -1
+
+    @staticmethod
+    def _kind_color(kind: str) -> QColor:
+        return {
+            DialogueKind.Line.value: QColor("#3f6356"),
+            DialogueKind.BlackScreen.value: QColor("#3d3a35"),
+            DialogueKind.Image.value: QColor("#3a5673"),
+            DialogueKind.SceneChange.value: QColor("#5d4536"),
+        }.get(kind, QColor("#3f6356"))
+
+    def tooltip_for(self, index: int) -> str:
+        if self.script is None or not (0 <= index < len(self.script.lines)):
+            return ""
+        line = self.script.lines[index]
+        kind_name = KIND_NAMES.get(line.kind.value, line.kind.value)
+        rows = [f"第 {index + 1} 帧 · {kind_name}"]
+        if line.speaker.strip():
+            rows.append(f"说话人：{line.speaker.strip()}")
+        text = line.text.replace("\r\n", "\n").replace("\r", "\n").strip()
+        if text:
+            if len(text) > 160:
+                text = text[:157] + "..."
+            rows.append(text)
+        pictures: list[str] = []
+        if line.left_art_key:
+            pictures.append(f"左侧立绘：{line.left_art_key}")
+        if line.right_art_key:
+            pictures.append(f"右侧立绘：{line.right_art_key}")
+        if line.image_art_key:
+            pictures.append(f"插图：{line.image_art_key}")
+        if pictures:
+            rows.append("；".join(pictures))
+        return "\n".join(rows)
+
+    def _update_hover(self, index: int) -> None:
+        if index == self._hover_index:
+            return
+        self._hover_index = index
+        self.setToolTip(self.tooltip_for(index))
+
+    def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        self._update_hover(self._index_at(event.position().x()))
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self._hover_index = -1
+        self.setToolTip("")
+        super().leaveEvent(event)
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.ToolTip and self.script is not None:
+            index = self._index_at(event.pos().x())
+            if index >= 0:
+                QToolTip.showText(event.globalPos(), self.tooltip_for(index), self)
+            else:
+                QToolTip.hideText()
+            event.accept()
+            return True
+        return super().event(event)
 
     def paintEvent(self, event) -> None:  # noqa: N802
         painter = QPainter(self)
@@ -698,83 +791,87 @@ class TimelineWidget(QWidget):
         if self.script is None:
             painter.end()
             return
+
+        count = len(self.script.lines)
+        end_x = (
+            self._frame_x(count - 1) + FRAME_CARD_WIDTH
+            if count
+            else TIMELINE_MARGIN_X
+        )
+        ruler_y = TIMELINE_RULER_HEIGHT - 6
+        painter.setPen(QPen(QColor("#4d463b"), 1))
+        painter.drawLine(
+            QPointF(TIMELINE_MARGIN_X, ruler_y),
+            QPointF(end_x + TIMELINE_MARGIN_X, ruler_y),
+        )
+
         font = QFont("Microsoft YaHei")
         for index, line in enumerate(self.script.lines):
-            x = 8 + index * (FRAME_CARD_WIDTH + FRAME_CARD_GAP)
-            rect = QRectF(x, 10, FRAME_CARD_WIDTH, FRAME_CARD_HEIGHT)
-            selected = index == self.selected_index
-            painter.setPen(
-                QPen(QColor("#e6b85c"), 3) if selected else QPen(QColor("#4d463b"), 1)
+            x = self._frame_x(index)
+            center_x = x + FRAME_CARD_WIDTH / 2
+            painter.setPen(QPen(QColor("#6b6253"), 1))
+            painter.drawLine(
+                QPointF(center_x, ruler_y - 4),
+                QPointF(center_x, ruler_y + 4),
             )
-            painter.setBrush(QColor("#3b352b") if selected else QColor("#292621"))
-            painter.drawRoundedRect(rect, 8, 8)
 
-            kind_name = KIND_NAMES.get(line.kind.value, line.kind.value)
-            badge_color = {
-                DialogueKind.Line.value: QColor("#4f7a67"),
-                DialogueKind.BlackScreen.value: QColor("#3d3a35"),
-                DialogueKind.Image.value: QColor("#3f5f80"),
-                DialogueKind.SceneChange.value: QColor("#6a4f3d"),
-            }.get(line.kind.value, QColor("#4f7a67"))
-            badge = QRectF(x + 8, 17, 60, 22)
-            painter.setPen(QPen(Qt.PenStyle.NoPen))
-            painter.setBrush(badge_color)
-            painter.drawRoundedRect(badge, 4, 4)
-            font.setPixelSize(13)
+            selected = index == self.selected_index
+            rect = QRectF(x, TIMELINE_RULER_HEIGHT + 2, FRAME_CARD_WIDTH, FRAME_CARD_HEIGHT)
+            fill = self._kind_color(line.kind.value)
+            painter.setPen(
+                QPen(QColor("#e6b85c"), 2)
+                if selected
+                else QPen(QColor("#4d463b"), 1)
+            )
+            painter.setBrush(fill.lighter(112) if selected else fill)
+            painter.drawRoundedRect(rect, 4, 4)
+
             font.setBold(True)
+            font.setPixelSize(12)
             painter.setFont(font)
             painter.setPen(QColor("#f2ecdf"))
-            painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, kind_name)
-
-            font.setBold(False)
-            font.setPixelSize(13)
-            painter.setFont(font)
-            painter.setPen(QColor("#c9bfa9"))
             painter.drawText(
-                QRectF(x + 78, 17, FRAME_CARD_WIDTH - 84, 22),
+                QRectF(x + 5, rect.top(), 32, FRAME_CARD_HEIGHT),
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                 f"#{index + 1}",
             )
 
-            title = line.speaker or kind_name
-            metrics = QFontMetrics(font)
-            painter.setPen(QColor("#f0d9a8"))
-            painter.drawText(
-                QRectF(x + 8, 45, FRAME_CARD_WIDTH - 16, 20),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                metrics.elidedText(title, Qt.TextElideMode.ElideRight, FRAME_CARD_WIDTH - 16),
-            )
-            font.setPixelSize(12)
+            kind_short = KIND_SHORT_NAMES.get(line.kind.value, line.kind.value[:2])
+            font.setBold(False)
+            font.setPixelSize(11)
             painter.setFont(font)
-            metrics = QFontMetrics(font)
-            painter.setPen(QColor("#b8ae9c"))
-            snippet = line.text.replace("\n", " ") or "（无文本）"
+            painter.setPen(QColor(242, 236, 223, 190))
             painter.drawText(
-                QRectF(x + 8, 67, FRAME_CARD_WIDTH - 16, 34),
-                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
-                metrics.elidedText(snippet, Qt.TextElideMode.ElideRight, FRAME_CARD_WIDTH - 16),
+                QRectF(x + 34, rect.top(), FRAME_CARD_WIDTH - 38, FRAME_CARD_HEIGHT),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                kind_short,
             )
-            marks: list[str] = []
-            if line.left_art_key:
-                marks.append("左")
-            if line.right_art_key:
-                marks.append("右")
-            if line.image_art_key:
-                marks.append("图")
-            if marks:
-                painter.setPen(QColor("#8fb8a2"))
-                painter.drawText(
-                    QRectF(x + 8, FRAME_CARD_HEIGHT - 3, FRAME_CARD_WIDTH - 16, 20),
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    " · ".join(marks),
+
+        if 0 <= self.selected_index < count:
+            playhead_x = self._frame_x(self.selected_index)
+            painter.setPen(QPen(QColor("#e6b85c"), 2))
+            painter.drawLine(
+                QPointF(playhead_x, 1),
+                QPointF(playhead_x, self.height() - 2),
+            )
+            painter.setPen(QPen(Qt.PenStyle.NoPen))
+            painter.setBrush(QColor("#e6b85c"))
+            painter.drawPolygon(
+                QPolygonF(
+                    [
+                        QPointF(playhead_x - 4, 1),
+                        QPointF(playhead_x + 4, 1),
+                        QPointF(playhead_x, 7),
+                    ]
                 )
+            )
         painter.end()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
         if event.button() != Qt.MouseButton.LeftButton or self.script is None:
             return
-        index = int((event.position().x() - 8) // (FRAME_CARD_WIDTH + FRAME_CARD_GAP))
-        if 0 <= index < len(self.script.lines):
+        index = self._index_at(event.position().x())
+        if index >= 0:
             self.frameSelected.emit(index)
 
 
@@ -854,7 +951,8 @@ class VisualNovelWindow(QMainWindow):
         bar.addWidget(self.speed_spin)
         bar.addSeparator()
         hint = QLabel(
-            "  ←/→ 切帧 · 空格 播放/暂停 · Ctrl+Z 撤销 · Ctrl+方向键 微调图片"
+            "  ←/→ 切帧 · 空格 播放 · Ctrl+Z 撤销 · Z/X 选左右立绘 · "
+            "E 编辑图片 · F 翻转 · Ctrl+方向键 微调"
         )
         hint.setStyleSheet("color:#b9b0a0;")
         bar.addWidget(hint)
@@ -866,6 +964,45 @@ class VisualNovelWindow(QMainWindow):
         self._next_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Right), self)
         self._next_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
         self._next_shortcut.activated.connect(lambda: self._step_frame(1))
+
+        self._left_shortcut = QShortcut(QKeySequence("Z"), self)
+        self._left_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._left_shortcut.setAutoRepeat(False)
+        self._left_shortcut.activated.connect(lambda: self._select_portrait_shortcut("left"))
+        self._right_shortcut = QShortcut(QKeySequence("X"), self)
+        self._right_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._right_shortcut.setAutoRepeat(False)
+        self._right_shortcut.activated.connect(lambda: self._select_portrait_shortcut("right"))
+        self._edit_shortcut = QShortcut(QKeySequence("E"), self)
+        self._edit_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._edit_shortcut.setAutoRepeat(False)
+        self._edit_shortcut.activated.connect(self._on_image_edit_clicked)
+        self._flip_shortcut = QShortcut(QKeySequence("F"), self)
+        self._flip_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._flip_shortcut.setAutoRepeat(False)
+        self._flip_shortcut.activated.connect(self._toggle_selected_flip)
+
+    def _select_portrait_shortcut(self, slot: str) -> None:
+        if any(layer.slot == slot for layer in self._layers):
+            self.select_layer(slot)
+
+    def _toggle_selected_flip(self) -> None:
+        line = self._current_line()
+        layer = next(
+            (item for item in self._layers if item.slot == self._selected_slot), None
+        )
+        if line is None or layer is None:
+            return
+        layout = self._layout_for(line, layer.slot)
+        if self._set_layout(
+            layer.slot,
+            x=layout.x,
+            y=layout.y,
+            scale=layout.scale,
+            flip=not layout.flip_x,
+        ):
+            self.mark_dirty()
+        self._refresh_stage()
 
     def eventFilter(self, watched: Any, event: QEvent) -> bool:  # noqa: N802
         if event.type() == QEvent.Type.KeyPress and self.isActiveWindow():
@@ -894,6 +1031,23 @@ class VisualNovelWindow(QMainWindow):
                     self.undo()
                     event.accept()
                     return True
+                if plain and not event.isAutoRepeat():
+                    if key == Qt.Key.Key_Z:
+                        self._select_portrait_shortcut("left")
+                        event.accept()
+                        return True
+                    if key == Qt.Key.Key_X:
+                        self._select_portrait_shortcut("right")
+                        event.accept()
+                        return True
+                    if key == Qt.Key.Key_E:
+                        self._on_image_edit_clicked()
+                        event.accept()
+                        return True
+                    if key == Qt.Key.Key_F:
+                        self._toggle_selected_flip()
+                        event.accept()
+                        return True
         return super().eventFilter(watched, event)
 
     @staticmethod
@@ -943,7 +1097,7 @@ class VisualNovelWindow(QMainWindow):
         self.stage.layoutEdited.connect(self._on_stage_layout_edited)
         left_layout.addWidget(self.stage, 1)
 
-        timeline_label = QLabel("时间轴（点击卡片切换到那一帧）")
+        timeline_label = QLabel("时间轴（点击帧切换，悬停查看详情）")
         timeline_label.setStyleSheet("color:#c9bfa9;")
         left_layout.addWidget(timeline_label)
         self.timeline = TimelineWidget()
@@ -957,7 +1111,7 @@ class VisualNovelWindow(QMainWindow):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.timeline_scroll.setWidget(self.timeline)
-        self.timeline_scroll.setFixedHeight(FRAME_CARD_HEIGHT + 52)
+        self.timeline_scroll.setFixedHeight(TIMELINE_HEIGHT + 18)
         left_layout.addWidget(self.timeline_scroll)
         splitter.addWidget(left)
 
@@ -1035,49 +1189,21 @@ class VisualNovelWindow(QMainWindow):
         self.global_label = QLabel("未选中图片")
         self.global_label.setStyleSheet("color:#f0d9a8; font-weight:bold;")
         global_layout.addWidget(self.global_label)
-        global_form = QGridLayout()
-        global_form.setHorizontalSpacing(8)
-        global_form.setVerticalSpacing(4)
-        self.crop_left_spin = self._make_spin(0, 90, 1, " %")
-        self.crop_top_spin = self._make_spin(0, 90, 1, " %")
-        self.crop_right_spin = self._make_spin(0, 90, 1, " %")
-        self.crop_bottom_spin = self._make_spin(0, 90, 1, " %")
-        self.global_anchor_x_spin = self._make_spin(-5000, 5000, 1, " px")
-        self.global_anchor_y_spin = self._make_spin(-5000, 5000, 1, " px")
-        self.global_scale_spin = self._make_spin(5, 1000, 0, " %")
-        self.global_scale_spin.setValue(100)
-        global_form.addWidget(QLabel("裁剪·左"), 0, 0)
-        global_form.addWidget(self.crop_left_spin, 0, 1)
-        global_form.addWidget(QLabel("裁剪·右"), 0, 2)
-        global_form.addWidget(self.crop_right_spin, 0, 3)
-        global_form.addWidget(QLabel("裁剪·上"), 1, 0)
-        global_form.addWidget(self.crop_top_spin, 1, 1)
-        global_form.addWidget(QLabel("裁剪·下"), 1, 2)
-        global_form.addWidget(self.crop_bottom_spin, 1, 3)
-        global_form.addWidget(QLabel("锚点偏移 X"), 2, 0)
-        global_form.addWidget(self.global_anchor_x_spin, 2, 1)
-        global_form.addWidget(QLabel("锚点偏移 Y"), 2, 2)
-        global_form.addWidget(self.global_anchor_y_spin, 2, 3)
-        global_form.addWidget(QLabel("全局缩放"), 3, 0)
-        global_form.addWidget(self.global_scale_spin, 3, 1, 1, 3)
-        global_layout.addLayout(global_form)
-        for spin in (
-            self.crop_left_spin,
-            self.crop_top_spin,
-            self.crop_right_spin,
-            self.crop_bottom_spin,
-            self.global_anchor_x_spin,
-            self.global_anchor_y_spin,
-            self.global_scale_spin,
-        ):
-            spin.valueChanged.connect(self._on_global_controls_changed)
-        self.global_reset_button = QPushButton("清除这张图片的全局处理")
+        self.global_summary = QLabel("选择一张图片后，可以打开图片编辑窗口。")
+        self.global_summary.setWordWrap(True)
+        self.global_summary.setStyleSheet("color:#c9bfa9;")
+        global_layout.addWidget(self.global_summary)
+        global_buttons = QHBoxLayout()
+        self.global_edit_button = QPushButton("打开图片编辑…")
+        self.global_edit_button.clicked.connect(self._on_image_edit_clicked)
+        self.global_reset_button = QPushButton("清除全局处理")
         self.global_reset_button.clicked.connect(self._on_global_reset_clicked)
-        global_layout.addWidget(self.global_reset_button)
+        global_buttons.addWidget(self.global_edit_button)
+        global_buttons.addWidget(self.global_reset_button)
+        global_layout.addLayout(global_buttons)
         global_hint = QLabel(
-            "单帧布局只改当前帧；全局处理改这张图片在所有视觉小说里的显示。"
-            "全局缩放会叠加在单帧缩放上，全局锚点会叠加在单帧偏移上。"
-            "裁剪是去掉图片四边的百分比。"
+            "裁剪、位置和缩放都在独立的图片编辑窗口中调整；"
+            "窗口关闭前不能操作本界面。这里的设置只影响视觉小说中的显示，不会改动原始图片文件。"
         )
         global_hint.setWordWrap(True)
         global_hint.setStyleSheet("color:#9c9384;")
@@ -1281,19 +1407,25 @@ class VisualNovelWindow(QMainWindow):
                 )
                 anchor_x = profile.anchor_x if profile is not None else 0.0
                 anchor_y = profile.anchor_y if profile is not None else 0.0
+                pad_l, pad_r, pad_t, pad_b = self._padding_display(
+                    pixmap, profile, source, height
+                )
+                box_width = width + pad_l + pad_r
+                box_height = height + pad_t + pad_b
                 bottom_y = CANVAS_HEIGHT + 10.0 - layout.y - anchor_y
-                top = bottom_y - height
+                top = bottom_y - box_height
                 if is_left:
                     x = -30.0 + layout.x + anchor_x
                 else:
-                    x = CANVAS_WIDTH + 30.0 + layout.x + anchor_x - width
+                    x = CANVAS_WIDTH + 30.0 + layout.x + anchor_x - box_width
                 layers.append(
                     StageLayer(
                         slot=slot,
                         title=SLOT_NAMES[slot],
                         art_key=key,
                         pixmap=pixmap,
-                        rect=QRectF(x, top, width, height),
+                        rect=QRectF(x, top, box_width, box_height),
+                        content_rect=QRectF(x + pad_l, top + pad_t, width, height),
                         flip=layout.flip_x,
                         layout_x=layout.x,
                         layout_y=layout.y,
@@ -1318,15 +1450,25 @@ class VisualNovelWindow(QMainWindow):
             width = height * aspect
             anchor_x = profile.anchor_x if profile is not None else 0.0
             anchor_y = profile.anchor_y if profile is not None else 0.0
+            pad_l, pad_r, pad_t, pad_b = self._padding_display(
+                pixmap, profile, source, height
+            )
+            box_width = width + pad_l + pad_r
+            box_height = height + pad_t + pad_b
             center_x = CANVAS_WIDTH / 2 + layout.x + anchor_x
             center_y = CANVAS_HEIGHT / 2 - layout.y - anchor_y
+            box_left = center_x - box_width / 2
+            box_top = center_y - box_height / 2
             layers.append(
                 StageLayer(
                     slot="image",
                     title=SLOT_NAMES["image"],
                     art_key=key,
                     pixmap=pixmap,
-                    rect=QRectF(center_x - width / 2, center_y - height / 2, width, height),
+                    rect=QRectF(box_left, box_top, box_width, box_height),
+                    content_rect=QRectF(
+                        box_left + pad_l, box_top + pad_t, width, height
+                    ),
                     flip=layout.flip_x,
                     layout_x=layout.x,
                     layout_y=layout.y,
@@ -1335,6 +1477,28 @@ class VisualNovelWindow(QMainWindow):
                 )
             )
         return layers
+
+    @staticmethod
+    def _padding_display(
+        pixmap: QPixmap | None,
+        profile: VisualNovelImageProfile | None,
+        source: QRectF,
+        content_height: float,
+    ) -> tuple[float, float, float, float]:
+        """负裁剪（透明空位）在画布上的显示尺寸：左、右、上、下。"""
+        if (
+            pixmap is None
+            or pixmap.isNull()
+            or profile is None
+            or source.height() <= 0.0
+        ):
+            return 0.0, 0.0, 0.0, 0.0
+        display_per_source = content_height / source.height()
+        left = max(0.0, -profile.crop_left) * pixmap.width() * display_per_source
+        right = max(0.0, -profile.crop_right) * pixmap.width() * display_per_source
+        top = max(0.0, -profile.crop_top) * pixmap.height() * display_per_source
+        bottom = max(0.0, -profile.crop_bottom) * pixmap.height() * display_per_source
+        return left, right, top, bottom
 
     @staticmethod
     def _source_rect(
@@ -1510,11 +1674,11 @@ class VisualNovelWindow(QMainWindow):
             if line is None or layer is None:
                 self.layout_label.setText("未选中图片")
                 self.global_label.setText("未选中图片")
+                self.global_summary.setText("选择一张图片后，可以打开图片编辑窗口。")
                 self.x_spin.setValue(0)
                 self.y_spin.setValue(0)
                 self.scale_spin.setValue(100)
                 self.flip_check.setChecked(False)
-                self._set_global_controls(None)
                 self._set_controls_enabled(False)
                 return
             layout = self._layout_for(line, layer.slot)
@@ -1525,28 +1689,19 @@ class VisualNovelWindow(QMainWindow):
             self.flip_check.setChecked(layout.flip_x)
             profile = self._profile_for(layer.art_key)
             self.global_label.setText(f"全局图片：{layer.art_key}")
-            self._set_global_controls(profile)
+            if profile is None:
+                self.global_summary.setText("当前：未做全局图片处理（使用原图）。")
+            else:
+                self.global_summary.setText(
+                    f"当前：裁剪 左{profile.crop_left * 100:.0f}% / 右{profile.crop_right * 100:.0f}% / "
+                    f"上{profile.crop_top * 100:.0f}% / 下{profile.crop_bottom * 100:.0f}%，"
+                    f"偏移 X {profile.anchor_x:+.0f} / Y {profile.anchor_y:+.0f}，"
+                    f"缩放 {profile.scale * 100:.0f}%"
+                )
             self._set_controls_enabled(True)
+            self.global_reset_button.setEnabled(profile is not None)
         finally:
             self._updating = False
-
-    def _set_global_controls(self, profile: VisualNovelImageProfile | None) -> None:
-        if profile is None:
-            self.crop_left_spin.setValue(0.0)
-            self.crop_top_spin.setValue(0.0)
-            self.crop_right_spin.setValue(0.0)
-            self.crop_bottom_spin.setValue(0.0)
-            self.global_anchor_x_spin.setValue(0.0)
-            self.global_anchor_y_spin.setValue(0.0)
-            self.global_scale_spin.setValue(100.0)
-            return
-        self.crop_left_spin.setValue(profile.crop_left * 100.0)
-        self.crop_top_spin.setValue(profile.crop_top * 100.0)
-        self.crop_right_spin.setValue(profile.crop_right * 100.0)
-        self.crop_bottom_spin.setValue(profile.crop_bottom * 100.0)
-        self.global_anchor_x_spin.setValue(profile.anchor_x)
-        self.global_anchor_y_spin.setValue(profile.anchor_y)
-        self.global_scale_spin.setValue(profile.scale * 100.0)
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         for widget in (
@@ -1555,13 +1710,7 @@ class VisualNovelWindow(QMainWindow):
             self.scale_spin,
             self.flip_check,
             self.reset_button,
-            self.crop_left_spin,
-            self.crop_top_spin,
-            self.crop_right_spin,
-            self.crop_bottom_spin,
-            self.global_anchor_x_spin,
-            self.global_anchor_y_spin,
-            self.global_scale_spin,
+            self.global_edit_button,
             self.global_reset_button,
         ):
             widget.setEnabled(enabled)
@@ -1650,52 +1799,47 @@ class VisualNovelWindow(QMainWindow):
             self.mark_dirty()
         self._refresh_stage()
 
-    def _on_global_controls_changed(self) -> None:
-        if self._updating:
-            return
+    def _on_image_edit_clicked(self) -> None:
         layer = next(
             (item for item in self._layers if item.slot == self._selected_slot), None
         )
         if layer is None:
             return
-        crop_left = self.crop_left_spin.value() / 100.0
-        crop_top = self.crop_top_spin.value() / 100.0
-        crop_right = self.crop_right_spin.value() / 100.0
-        crop_bottom = self.crop_bottom_spin.value() / 100.0
-        if crop_left + crop_right >= 1.0 or crop_top + crop_bottom >= 1.0:
-            self.status.setText("裁剪失败：左边+右边（或上边+下边）的裁剪比例必须小于 100%")
-            self._sync_layout_controls()
-            return
-        new_profile = VisualNovelImageProfile(
+        self._stop_playback()
+        dialog = ImageEditDialog(
+            self,
             art_key=layer.art_key,
-            crop_left=round(crop_left, 4),
-            crop_top=round(crop_top, 4),
-            crop_right=round(crop_right, 4),
-            crop_bottom=round(crop_bottom, 4),
-            anchor_x=round(self.global_anchor_x_spin.value(), 2),
-            anchor_y=round(self.global_anchor_y_spin.value(), 2),
-            scale=round(max(0.05, self.global_scale_spin.value() / 100.0), 4),
+            pixmap=layer.pixmap,
+            profile=self._profile_for(layer.art_key),
+            slot=layer.slot,
+            desk_pixmap=self._resolver.desk_background_pixmap(),
         )
-        normalized: VisualNovelImageProfile | None = (
-            None if new_profile.is_default() else new_profile
-        )
-        if self._profile_for(layer.art_key) == normalized:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        self._push_undo(("global", layer.art_key))
-        self._set_profile(layer.art_key, normalized)
+        if self._apply_global_profile(layer.art_key, dialog.result_profile()):
+            self.status.setText(f"已更新全局图片处理：{layer.art_key}")
+
+    def _apply_global_profile(
+        self, art_key: str, profile: VisualNovelImageProfile | None
+    ) -> bool:
+        normalized: VisualNovelImageProfile | None = (
+            None if profile is None or profile.is_default() else profile
+        )
+        if self._profile_for(art_key) == normalized:
+            return False
+        self._push_undo(("global", art_key))
+        self._set_profile(art_key, normalized)
         self.mark_dirty()
         self._refresh_stage()
+        return True
 
     def _on_global_reset_clicked(self) -> None:
         layer = next(
             (item for item in self._layers if item.slot == self._selected_slot), None
         )
-        if layer is None or self._profile_for(layer.art_key) is None:
+        if layer is None:
             return
-        self._push_undo(("global", layer.art_key))
-        self._set_profile(layer.art_key, None)
-        self.mark_dirty()
-        self._refresh_stage()
+        self._apply_global_profile(layer.art_key, None)
 
     def _sync_dialogue_box_controls(self) -> None:
         style = self.bundle.meta.dialogue_box

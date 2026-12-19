@@ -1473,15 +1473,15 @@ def apply_dark_theme(app: QApplication) -> None:
     app.setStyleSheet(
         """
         QTreeWidget, QTableWidget, QPlainTextEdit { background:#1b1a17; color:#e8e0d0; }
-        QLineEdit, QComboBox, QSpinBox, QListWidget, QTextEdit {
+        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget, QTextEdit {
             background:#262320; color:#f2ecdf;
             border:1px solid #4d463b; border-radius:4px; padding:4px 6px;
             selection-background-color:#7a5c2e; selection-color:#fff6e0;
         }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QListWidget:focus, QTextEdit:focus {
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QListWidget:focus, QTextEdit:focus {
             border:1px solid #c79a55;
         }
-        QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QListWidget:disabled {
+        QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QListWidget:disabled {
             background:#201e1a; color:#8f8778;
         }
         QComboBox::drop-down { border:0; width:22px; }

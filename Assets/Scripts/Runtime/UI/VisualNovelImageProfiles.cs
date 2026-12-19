@@ -50,6 +50,36 @@ namespace CoolingGame.Runtime.UI
             return texture.width * width / Mathf.Max(1f, texture.height * height);
         }
 
+        /// <summary>
+        /// 负裁剪产生的透明空位（左、右、上、下），单位与内容高度相同。
+        /// contentHeight 是可见内容实际显示高度（已包含全局缩放和单帧缩放）。
+        /// </summary>
+        public static Vector4 Padding(
+            VisualNovelImageProfile profile,
+            Texture texture,
+            float contentHeight)
+        {
+            if (profile == null || texture == null || texture.height <= 0)
+            {
+                return Vector4.zero;
+            }
+
+            float visibleWidth = Fraction(1f - Left(profile) - Right(profile));
+            float visibleHeight = Fraction(1f - Top(profile) - Bottom(profile));
+            float sourceHeight = texture.height * visibleHeight;
+            if (sourceHeight <= 0.001f)
+            {
+                return Vector4.zero;
+            }
+
+            float unitsPerPixel = contentHeight / sourceHeight;
+            return new Vector4(
+                Mathf.Max(0f, -profile.CropLeft) * texture.width * unitsPerPixel,
+                Mathf.Max(0f, -profile.CropRight) * texture.width * unitsPerPixel,
+                Mathf.Max(0f, -profile.CropTop) * texture.height * unitsPerPixel,
+                Mathf.Max(0f, -profile.CropBottom) * texture.height * unitsPerPixel);
+        }
+
         public static float Scale(VisualNovelImageProfile profile)
         {
             return profile != null && profile.Scale > 0f ? profile.Scale : 1f;

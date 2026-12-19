@@ -11,5 +11,17 @@
   ],
   "FinalQuestionPageId": "Q05",
   "OpeningDialogueId": "VN00",
-  "ClosingDialogueId": null
+  "ClosingDialogueId": null,
+  "VisualNovelImages": [
+    {
+      "ArtKey": "char/sp02_default",
+      "CropLeft": 0.029,
+      "CropTop": -0.025,
+      "CropRight": -0.027,
+      "CropBottom": 0.029,
+      "AnchorX": 0.0,
+      "AnchorY": 0.0,
+      "Scale": 0.85
+    }
+  ]
 }

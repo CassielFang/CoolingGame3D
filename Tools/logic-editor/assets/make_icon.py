@@ -1,7 +1,6 @@
 """从游戏美术生成编辑器图标。
 
-源图用 `GameArt/道具一/笔记本.png`——语义贴切（梳理线索就是笔记本），
-而且和游戏本身的画风一致，不用另做一套。
+源图用 `Assets/Art/Icon/版式A_西式圆章雾海_桌面图标_1024x1024.png`。
 
 输出（本目录）：
   icon.png   256×256，带透明通道，给 Qt 用
@@ -20,7 +19,13 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parents[2]
-SOURCE = PROJECT_ROOT / "GameArt" / "道具一" / "笔记本.png"
+SOURCE = (
+    PROJECT_ROOT
+    / "Assets"
+    / "Art"
+    / "Icon"
+    / "版式A_西式圆章雾海_桌面图标_1024x1024.png"
+)
 
 CANVAS = 256
 INNER = 238  # 留一点边距，避免贴满被裁

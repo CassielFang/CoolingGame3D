@@ -506,9 +506,13 @@ namespace CoolingGame.Runtime.UI
             float height = illustrationHeight * frameScale * VisualNovelImageProfiles.Scale(profile);
             illustration.rectTransform.sizeDelta = new Vector2(height * aspect, height);
             Vector2 anchor = VisualNovelImageProfiles.Anchor(profile);
+            Vector4 padding = VisualNovelImageProfiles.Padding(profile, texture, height);
+            Vector2 paddingOffset = new Vector2(
+                (padding.x - padding.y) * 0.5f,
+                (padding.w - padding.z) * 0.5f);
             illustration.rectTransform.anchoredPosition = _illustrationHome + new Vector2(
                 (layout != null ? layout.X : 0f) + anchor.x,
-                (layout != null ? layout.Y : 0f) + anchor.y);
+                (layout != null ? layout.Y : 0f) + anchor.y) + paddingOffset;
             illustration.rectTransform.localScale = _illustrationBaseScale;
             illustration.uvRect = VisualNovelImageProfiles.UvRect(profile, layout != null && layout.FlipX);
         }

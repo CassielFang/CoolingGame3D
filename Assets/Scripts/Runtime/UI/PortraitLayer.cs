@@ -1009,6 +1009,26 @@ namespace CoolingGame.Runtime.UI
                 home.x += profile.AnchorX;
                 home.y += profile.AnchorY;
             }
+
+            // 负裁剪给裁剪框增加透明空位：RawImage 只承载可见内容，
+            // 内容在裁剪框内的位置由 offset 体现；空位会随缩放一起变化。
+            RawImage target = isLeft ? left : right;
+            Texture2D texture = target != null ? target.texture as Texture2D : null;
+            if (profile != null && texture != null)
+            {
+                float contentHeight = portraitHeight * layout.Scale * VisualNovelImageProfiles.Scale(profile);
+                Vector4 padding = VisualNovelImageProfiles.Padding(profile, texture, contentHeight);
+                if (isLeft)
+                {
+                    home.x += padding.x;
+                }
+                else
+                {
+                    home.x -= padding.y;
+                }
+                home.y += padding.w;
+            }
+
             return home;
         }
     }

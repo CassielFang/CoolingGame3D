@@ -47,7 +47,13 @@
         "RightDimmed": false,
         "Speaker": "警员",
         "Text": "……",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "RightLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -57,7 +63,13 @@
         "RightDimmed": true,
         "Speaker": "莫里森",
         "Text": "上级又在警告我了，再抓不到犯人，全警队都要倒霉！",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "RightLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -67,7 +79,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "在莫里森警长的训斥下，警局立刻又忙碌了起来，以至于一个陌生的女人，径直走到了莫里森桌前才被人发现。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "RightLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",

@@ -245,16 +245,17 @@ class DialogueScript(Contract):
 class VisualNovelImageProfile(Contract):
     """同一张图片在所有视觉小说帧里共用的显示调整。
 
-    crop_* 是去掉图片四边的比例（0~1）；anchor_x/y 是画布像素偏移，
-    与单帧布局的 x/y 相加；scale 会与单帧 scale 相乘。
+    crop_* 是裁剪框相对原图四条边的偏移（0~1）：正数表示裁掉该边，
+    负数（最低 -2.0）表示向该侧外扩透明空位。左右和、上下和仍须小于 1。
+    anchor_x/y 是画布像素偏移，与单帧布局的 x/y 相加；scale 会与单帧 scale 相乘。
     这些设置只作用于视觉小说，不会影响卡牌、桌面常驻立绘等其它显示。
     """
 
     art_key: str
-    crop_left: float = Field(default=0.0, ge=0.0, lt=1.0)
-    crop_top: float = Field(default=0.0, ge=0.0, lt=1.0)
-    crop_right: float = Field(default=0.0, ge=0.0, lt=1.0)
-    crop_bottom: float = Field(default=0.0, ge=0.0, lt=1.0)
+    crop_left: float = Field(default=0.0, ge=-2.0, lt=1.0)
+    crop_top: float = Field(default=0.0, ge=-2.0, lt=1.0)
+    crop_right: float = Field(default=0.0, ge=-2.0, lt=1.0)
+    crop_bottom: float = Field(default=0.0, ge=-2.0, lt=1.0)
     anchor_x: float = 0.0
     anchor_y: float = 0.0
     scale: float = Field(default=1.0, gt=0.05, le=10.0)

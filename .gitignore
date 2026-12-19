@@ -122,3 +122,6 @@ Tools/logic-editor/preview_*.png
 
 # 本地打包/临时压缩文件
 *.zip
+/Dist/*
+!/Dist/文档.md
+/发布包/*
