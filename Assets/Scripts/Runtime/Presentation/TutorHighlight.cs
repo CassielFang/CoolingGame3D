@@ -250,18 +250,13 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader == null)
-            {
-                shader = Shader.Find("Universal Render Pipeline/Lit");
-            }
-
-            if (shader == null)
+            _material = RuntimeMaterialTemplates.CreateUnlitTransparent();
+            if (_material == null)
             {
                 return;
             }
 
-            _material = new Material(shader) { name = "TutorEdgeGlow" };
+            _material.name = "TutorEdgeGlow";
             _material.SetFloat("_Surface", 1f);
             _material.SetFloat("_Blend", 0f);
             _material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);

@@ -140,7 +140,15 @@ namespace CoolingGame.Runtime.Presentation
 
             _stamp.GetComponent<MeshFilter>().sharedMesh = PrimitiveMesh();
 
-            _stampMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            _stampMaterial = RuntimeMaterialTemplates.CreateUnlitTransparent();
+            if (_stampMaterial == null)
+            {
+                Destroy(_stamp);
+                _stamp = null;
+                return;
+            }
+
+            _stampMaterial.name = "CheckedStamp";
             _stampMaterial.SetTexture("_BaseMap", texture);
             _stampMaterial.SetFloat("_Surface", 1f);              // Transparent
             _stampMaterial.SetFloat("_Blend", 0f);

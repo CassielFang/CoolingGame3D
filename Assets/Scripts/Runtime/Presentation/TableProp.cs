@@ -57,6 +57,12 @@ namespace CoolingGame.Runtime.Presentation
                     return;
                 }
 
+                Material alertMaterial = RuntimeMaterialTemplates.CreateUnlitTransparent();
+                if (alertMaterial == null)
+                {
+                    return;
+                }
+
                 _alert = new GameObject("NewAlert", typeof(MeshFilter), typeof(MeshRenderer));
                 _alert.transform.SetParent(transform, false);
 
@@ -66,16 +72,15 @@ namespace CoolingGame.Runtime.Presentation
                 Destroy(temp);
 
                 var renderer = _alert.GetComponent<MeshRenderer>();
-                var material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                material.SetTexture("_BaseMap", texture);
-                material.SetFloat("_Surface", 1f);
-                material.SetFloat("_Blend", 0f);
-                material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                material.SetFloat("_ZWrite", 0f);
-                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                material.renderQueue = 3010;
-                renderer.sharedMaterial = material;
+                alertMaterial.SetTexture("_BaseMap", texture);
+                alertMaterial.SetFloat("_Surface", 1f);
+                alertMaterial.SetFloat("_Blend", 0f);
+                alertMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                alertMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                alertMaterial.SetFloat("_ZWrite", 0f);
+                alertMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                alertMaterial.renderQueue = 3010;
+                renderer.sharedMaterial = alertMaterial;
             }
 
             // 摆在物件自身范围内（别伸出桌子边缘，那样会出画）
