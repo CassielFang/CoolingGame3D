@@ -25,7 +25,8 @@ namespace CoolingGame.Runtime.Presentation
             Vector3 position,
             Quaternion rotation,
             bool faceUp = true,
-            TMPro.TMP_FontAsset faceFont = null)
+            TMPro.TMP_FontAsset faceFont = null,
+            string currentSceneId = null)
         {
             if (card == null)
             {
@@ -37,29 +38,10 @@ namespace CoolingGame.Runtime.Presentation
                 throw new InvalidOperationException("CardVisualProfile 没配齐正反面材质");
             }
 
-            Texture2D faceTexture = art != null ? art.FaceOf(card.Id) : null;
-            Texture2D backTexture = ResolveBackTexture(art, profile);
-
-            if (faceTexture == null)
-            {
-                // 没有卡面素材：用同一个胶片框 + 卡名文字生成占位，
-                // 不要拿卡背充数（那样正面看起来就是一块白的）。
-                try
-                {
-                    Texture2D frame = profile != null ? profile.FrameTexture : null;
-                    faceTexture = CardFaceGenerator.Make(card, faceFont, frame);
-                }
-                catch (Exception exception)
-                {
-                    Debug.LogWarning("[卡面] 生成文字卡面失败（" + card.Id + "）：" + exception.Message);
-                    faceTexture = null;
-                }
-            }
-
-            if (faceTexture == null)
-            {
-                faceTexture = backTexture;
-            }
+            Texture2D backTexture = ResolveBackTexture(art, profile, card);
+            Texture2D faceTexture = ResolveFaceTexture(
+                card, art, profile, faceFont, currentSceneId, backTexture);
+            string frontFaceKey = ResolveFaceKey(card, art, currentSceneId);
 
             if (faceTexture == null || backTexture == null)
             {
@@ -101,7 +83,7 @@ namespace CoolingGame.Runtime.Presentation
             GameObject back = CreateQuad(go.transform, "Back", backMesh, backMaterial,
                 new Vector3(0f, -profile.Thickness * 0.5f, 0f), Quaternion.Euler(180f, 0f, 0f));
 
-            view.OwnFaceResources(faceMesh, frontMaterial, backMesh, backMaterial);
+            view.OwnFaceResources(faceMesh, frontMaterial, backMesh, backMaterial, frontFaceKey);
             view.BindFaces(front, back, frontMask, backMask);
 
             var body = go.AddComponent<Rigidbody>();
@@ -131,6 +113,104 @@ namespace CoolingGame.Runtime.Presentation
             view.RefreshFace();
 
             return view;
+        }
+
+        /// <summary>
+        /// 当前场景对应的正面贴图。优先取 ArtCatalog 的 (卡Id, 当前场景Id) 覆盖，
+        /// 再退回普通卡面；都没有时生成带卡名的占位卡面，最后才退回背面。
+        /// </summary>
+        public static Texture2D ResolveFaceTexture(
+            CardData card,
+            ArtCatalog art,
+            CardVisualProfile profile,
+            TMPro.TMP_FontAsset faceFont = null,
+            string currentSceneId = null,
+            Texture2D fallbackBack = null)
+        {
+            if (card == null)
+            {
+                return fallbackBack;
+            }
+
+            Texture2D faceTexture = art != null ? art.FaceOf(card.Id, currentSceneId) : null;
+            if (faceTexture == null)
+            {
+                // 没有卡面素材：用同一个胶片框 + 卡名文字生成占位，
+                // 不要拿卡背充数（那样正面看起来就是一块白的）。
+                try
+                {
+                    Texture2D frame = profile != null ? profile.FrameTexture : null;
+                    faceTexture = CardFaceGenerator.Make(card, faceFont, frame);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[卡面] 生成文字卡面失败（" + card.Id + "）：" + exception.Message);
+                    faceTexture = null;
+                }
+            }
+
+            if (faceTexture == null)
+            {
+                faceTexture = fallbackBack != null
+                    ? fallbackBack
+                    : ResolveBackTexture(art, profile, card);
+            }
+
+            return faceTexture;
+        }
+
+        private static string ResolveFaceKey(CardData card, ArtCatalog art, string currentSceneId)
+        {
+            Texture2D face = art != null && card != null ? art.FaceOf(card.Id, currentSceneId) : null;
+            if (face != null)
+            {
+                return "art:" + face.GetEntityId();
+            }
+
+            return "placeholder:" + (card != null ? card.Id : "");
+        }
+
+        /// <summary>
+        /// 按新的当前场景刷新一张已有卡牌的正面。贴图没变时直接跳过，
+        /// 所以 S00 这张“回警局”牌可以在不同出发地换成不同的车票正面。
+        /// </summary>
+        public static void ApplyFace(
+            CardView view,
+            CardData card,
+            ArtCatalog art,
+            CardVisualProfile profile,
+            TMPro.TMP_FontAsset faceFont = null,
+            string currentSceneId = null)
+        {
+            if (view == null || card == null || profile == null)
+            {
+                return;
+            }
+
+            string faceKey = ResolveFaceKey(card, art, currentSceneId);
+            if (view.FrontFaceKey == faceKey)
+            {
+                return;
+            }
+
+            Texture2D backTexture = ResolveBackTexture(art, profile, card);
+            Texture2D faceTexture = ResolveFaceTexture(
+                card, art, profile, faceFont, currentSceneId, backTexture);
+            if (faceTexture == null || backTexture == null)
+            {
+                return;
+            }
+
+            EnsureReadable(faceTexture);
+            Vector2 cardSize = profile.ResolveCardSize(backTexture);
+
+            Mesh faceMesh = CardMeshBuilder.Build(
+                faceTexture, cardSize.x, cardSize.y, profile.Thickness, out var frontMask,
+                profile.GridWidth, profile.GridHeight, profile.AlphaCutoff, preserveAspect: true);
+            faceMesh.name = "CardFront_" + card.Id;
+
+            Material frontMaterial = MakeMaterial("M_CardFront_" + card.Id, faceTexture, profile.FaceMaterial);
+            view.ReplaceFrontFace(faceMesh, frontMaterial, frontMask, faceKey);
         }
 
         private static GameObject CreateQuad(
@@ -163,6 +243,61 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             return profile.ResolveCardSize(ResolveBackTexture(art, profile));
+        }
+
+        /// <summary>
+        /// 按卡牌类型取卡背尺寸。类型卡背没有配置时保持原来的全局卡背逻辑，
+        /// 这样没配分类卡背时网格和现有行为完全一致。
+        /// </summary>
+        public static Vector2 ResolveCardSize(
+            ArtCatalog art, CardVisualProfile profile, CardCategory category)
+        {
+            if (profile == null)
+            {
+                return new Vector2(0.26f, 0.30f);
+            }
+
+            return profile.ResolveCardSize(ResolveBackTexture(art, profile, category));
+        }
+
+        /// <summary>
+        /// 一张卡实际使用的卡背：单卡专属卡背 → 类型卡背 → 全局通用卡背。
+        /// </summary>
+        public static Texture2D ResolveBackTexture(
+            ArtCatalog art, CardVisualProfile profile, CardData card)
+        {
+            if (art != null && card != null)
+            {
+                ArtCatalog.CardArt entry = art.FindCard(card.Id);
+                if (entry != null && entry.Back != null)
+                {
+                    return entry.Back;
+                }
+
+                Texture2D categoryBack = art.CategoryBackOf(card.Category);
+                if (categoryBack != null)
+                {
+                    return categoryBack;
+                }
+            }
+
+            return ResolveBackTexture(art, profile);
+        }
+
+        /// <summary>按类型取卡背；类型卡背为空时回退全局卡背。</summary>
+        public static Texture2D ResolveBackTexture(
+            ArtCatalog art, CardVisualProfile profile, CardCategory category)
+        {
+            if (art != null)
+            {
+                Texture2D categoryBack = art.CategoryBackOf(category);
+                if (categoryBack != null)
+                {
+                    return categoryBack;
+                }
+            }
+
+            return ResolveBackTexture(art, profile);
         }
 
         public static Texture2D ResolveBackTexture(ArtCatalog art, CardVisualProfile profile)

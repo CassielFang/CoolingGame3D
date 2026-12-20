@@ -3,7 +3,9 @@
 这套配置是整个项目共用的，不按案件分开保存：
 
 - 卡牌正面：``ArtCatalog.asset`` 的 ``Cards`` 列表，按 CardId 映射贴图。
-- 卡牌背面：所有卡牌共用一张；写入 ``ArtCatalog.DefaultCardBack`` 和
+- 卡牌背面：物品 / 地点 / 人物可各设一张，写入 ``ArtCatalog`` 的
+  ``ItemCardBack`` / ``LocationCardBack`` / ``PersonCardBack``；未单独设置时沿用
+  通用卡背。通用卡背写入 ``ArtCatalog.DefaultCardBack`` 和
   ``CardVisualProfile.BackTexture``，两者保持同步。
 
 工具只直接改这两个 Unity 资源文件，不依赖 Unity 打开，也不改案件 JSON。
@@ -29,6 +31,22 @@ EMPTY_REF = "{fileID: 0}"
 _GUID_RE = re.compile(r"^guid:\s*([0-9a-fA-F]{32})\s*$", re.MULTILINE)
 _REF_GUID_RE = re.compile(r"guid:\s*([0-9a-fA-F]{32})")
 _READABLE_RE = re.compile(r"^\s*isReadable:\s*([01])\s*$", re.MULTILINE)
+CATEGORY_ORDER = ("Item", "Location", "Person")
+CATEGORY_LABELS = {"Item": "物品", "Location": "地点", "Person": "人物"}
+CATEGORY_FIELDS = {
+    "Item": "ItemCardBack",
+    "Location": "LocationCardBack",
+    "Person": "PersonCardBack",
+}
+_LABEL_TO_CATEGORY = {label: key for key, label in CATEGORY_LABELS.items()}
+
+
+def normalize_category(category: str) -> str:
+    """接受 Item/Location/Person 或 物品/地点/人物，返回内部用的英文键。"""
+    key = _LABEL_TO_CATEGORY.get(category, category)
+    if key not in CATEGORY_FIELDS:
+        raise ArtConfigError(f"未知的卡牌类型：{category}")
+    return key
 
 
 class ArtConfigError(RuntimeError):
@@ -222,6 +240,28 @@ def _replace_top_field(text: str, field: str, guid: str | None, source: str) -> 
     raise ArtConfigError(f"{source} 里找不到字段 {field}")
 
 
+def _replace_or_insert_top_field(
+    text: str, field: str, guid: str | None, source: str, after: str
+) -> str:
+    """替换顶层字段；旧资源里还没有该字段时，插到 ``after`` 后面。"""
+    lines = text.splitlines()
+    prefix = field + ":"
+    for index, line in enumerate(lines):
+        if line.startswith("  ") and not line.startswith("   ") and line.strip().startswith(prefix):
+            lines[index] = f"  {field}: {_format_ref(guid)}"
+            return _join_like(text, lines)
+
+    insert_at = None
+    for index, line in enumerate(lines):
+        if line.startswith("  ") and not line.startswith("   ") and line.strip().startswith(after + ":"):
+            insert_at = index + 1
+            break
+    if insert_at is None:
+        raise ArtConfigError(f"{source} 里找不到字段 {after}，无法补上 {field}")
+    lines.insert(insert_at, f"  {field}: {_format_ref(guid)}")
+    return _join_like(text, lines)
+
+
 def _atomic_write(path: Path, text: str) -> None:
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(text, encoding="utf-8", newline="\n")
@@ -245,6 +285,7 @@ class ArtConfig:
         profile_back_guid: str | None,
         frame_texture_guid: str | None,
         library: dict[str, TextureAsset],
+        category_back_guids: dict[str, str | None] | None = None,
     ) -> None:
         self.project_root = project_root
         self.catalog_path = catalog_path
@@ -264,6 +305,10 @@ class ArtConfig:
         )
         self.library = library
         self._back_changed = False
+        self.category_back_guids = {
+            key: (category_back_guids or {}).get(key) for key in CATEGORY_ORDER
+        }
+        self._category_backs_changed: set[str] = set()
 
     # -- 查询 -------------------------------------------------------------
 
@@ -275,6 +320,14 @@ class ArtConfig:
         if not guid:
             return None
         return self.library.get(guid.lower())
+
+    def category_back_guid(self, category: str) -> str | None:
+        """该类型单独设置的卡背；没设置返回 None。"""
+        return self.category_back_guids.get(normalize_category(category))
+
+    def effective_back_guid(self, category: str) -> str | None:
+        """该类型在游戏中实际用到的卡背：单独设置优先，否则用通用卡背。"""
+        return self.category_back_guid(category) or self.common_back_guid
 
     def texture_assets(self) -> list[TextureAsset]:
         """给选择器用：Assets/Art 和生成卡牌目录下的图片。"""
@@ -295,6 +348,10 @@ class ArtConfig:
                 messages.append(f"卡牌 {card_id} 的正面贴图引用丢失")
         if self.common_back_guid and self.common_back_guid not in self.library:
             messages.append("通用卡背贴图引用丢失")
+        for key in CATEGORY_ORDER:
+            guid = self.category_back_guids.get(key)
+            if guid and guid not in self.library:
+                messages.append(f"{CATEGORY_LABELS[key]}卡背贴图引用丢失")
         return messages
 
     def unreadable_refs(self) -> list[str]:
@@ -306,6 +363,10 @@ class ArtConfig:
                 guids.append(guid)
         if self.common_back_guid:
             guids.append(self.common_back_guid)
+        for key in CATEGORY_ORDER:
+            guid = self.category_back_guids.get(key)
+            if guid:
+                guids.append(guid)
         seen: set[str] = set()
         messages: list[str] = []
         for guid in guids:
@@ -347,6 +408,14 @@ class ArtConfig:
         self.common_back_guid = guid.lower()
         self._back_changed = True
 
+    def set_category_back(self, category: str, guid: str | None) -> None:
+        key = normalize_category(category)
+        new_guid = guid.lower() if guid else None
+        if self.category_back_guids.get(key) == new_guid:
+            return
+        self.category_back_guids[key] = new_guid
+        self._category_backs_changed.add(key)
+
     # -- 保存 -------------------------------------------------------------
 
     def _render_catalog(self) -> str:
@@ -370,6 +439,16 @@ class ArtConfig:
         if self._back_changed:
             result = _replace_top_field(
                 result, "DefaultCardBack", self.common_back_guid, "ArtCatalog.asset"
+            )
+        for key in CATEGORY_ORDER:
+            if key not in self._category_backs_changed:
+                continue
+            result = _replace_or_insert_top_field(
+                result,
+                CATEGORY_FIELDS[key],
+                self.category_back_guids.get(key),
+                "ArtCatalog.asset",
+                "DefaultCardBack",
             )
         return result
 
@@ -401,6 +480,7 @@ class ArtConfig:
             self.default_back_guid = self.common_back_guid
             self.profile_back_guid = self.common_back_guid
             self._back_changed = False
+        self._category_backs_changed.clear()
         return written
 
 
@@ -515,6 +595,15 @@ def load_art_config(case_dir: Path, case_card_ids: Sequence[str]) -> ArtConfig:
             default_back_guid = _parse_ref(line.split(":", 1)[1].strip())
             break
 
+    category_back_guids: dict[str, str | None] = {key: None for key in CATEGORY_ORDER}
+    for line in catalog_lines:
+        if not line.startswith("  ") or line.startswith("   "):
+            continue
+        stripped = line.strip()
+        for key, field in CATEGORY_FIELDS.items():
+            if stripped.startswith(field + ":"):
+                category_back_guids[key] = _parse_ref(stripped.split(":", 1)[1].strip())
+
     profile_fields: dict[str, str | None] = {}
     for line in profile_text.splitlines():
         stripped = line.strip()
@@ -535,4 +624,5 @@ def load_art_config(case_dir: Path, case_card_ids: Sequence[str]) -> ArtConfig:
         profile_back_guid=profile_fields.get("BackTexture"),
         frame_texture_guid=profile_fields.get("FrameTexture"),
         library=library,
+        category_back_guids=category_back_guids,
     )

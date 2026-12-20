@@ -523,10 +523,12 @@ namespace CoolingGame.Core
                 }
             }
 
-            // 12. 产卡（背面朝上）
+            // 12. 产卡（普通卡背面朝上；地点卡直接正面展示）
             foreach (string cardId in best.OutputCardIds ?? new List<string>())
             {
-                CardState arrived = AddCard(cardId, CardZone.Board, isFaceUp: false);
+                CardData cardDefinition = _bundle.FindCard(cardId);
+                bool faceUp = cardDefinition != null && cardDefinition.Category == CardCategory.Location;
+                CardState arrived = AddCard(cardId, CardZone.Board, isFaceUp: faceUp);
                 if (arrived == null)
                 {
                     continue;

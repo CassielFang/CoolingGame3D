@@ -666,6 +666,7 @@ namespace CoolingGame.Runtime.Presentation
             _session.CardsCleared += OnCardsCleared;
             _session.CardsRemoved += OnCardsRemoved;
             _session.DialogueRequested += OnDialogueRequested;
+            _session.QuestionPageCompleted += OnQuestionPageCompleted;
             _session.NewspaperTriggered += OnNewspaper;
             _session.SceneChanged += OnSceneChanged;
             _session.ActionResolved += OnActionResolved;
@@ -885,9 +886,16 @@ namespace CoolingGame.Runtime.Presentation
             bool dialoguePlaying = _dialogue != null && _dialogue.IsPlaying;
             bool notebookOpen = _notebook != null && _notebook.IsOpen;
             bool newspaperOpen = _newspaper != null && _newspaper.IsOpen;
-            bool modalOpen = dialoguePlaying || notebookOpen || newspaperOpen;
+            bool cgPlaying = IsCgBusy;
+            bool modalOpen = dialoguePlaying || notebookOpen || newspaperOpen || cgPlaying;
 
             SetCardsLocked(modalOpen);
+
+            if (cgPlaying)
+            {
+                // 简单 CG 演出期间由 SimpleCgOverlay 独占点击；不响应桌面、笔记本与剧情快捷键。
+                return;
+            }
 
             if (dialoguePlaying)
             {
@@ -1901,6 +1909,22 @@ namespace CoolingGame.Runtime.Presentation
             SpawnAt(card, new Vector3((index - 0.5f) * 0.34f, restHeight, 0f));
         }
 
+        private static Quaternion CardYawRotation(CardState card)
+        {
+            return card != null && card.Definition != null
+                   && card.Definition.Category == CoolingGame.Core.CardCategory.Location
+                ? Quaternion.Euler(0f, 20f, 0f)
+                : Quaternion.identity;
+        }
+
+        private static Quaternion FullCardRotation(CardState card)
+        {
+            Quaternion yaw = CardYawRotation(card);
+            return card != null && card.IsFaceUp
+                ? yaw
+                : yaw * Quaternion.Euler(180f, 0f, 0f);
+        }
+
         private CardView SpawnAt(CardState card, Vector3 position)
         {
             if (card == null)
@@ -1916,8 +1940,8 @@ namespace CoolingGame.Runtime.Presentation
             CardView view = CardFactory.Create(
                 card.Definition, artCatalog, visualProfile,
                 cardRoot != null ? cardRoot : transform,
-                position, Quaternion.identity, card.IsFaceUp,
-                uiFont);
+                position, CardYawRotation(card), card.IsFaceUp,
+                uiFont, _session != null ? _session.CurrentSceneId : null);
 
             _views[card.Id] = view;
 
@@ -2115,13 +2139,11 @@ namespace CoolingGame.Runtime.Presentation
                     view.gameObject.SetActive(true);
                 }
 
-                // 严格按逻辑状态定朝向：逻辑背面朝上，视觉就背面朝上
+                // 严格按逻辑状态定朝向：逻辑背面朝上，视觉就背面朝上；地点票保留斜放角度
                 CardState state = _session.GetCard(view.CardId);
                 if (state != null)
                 {
-                    view.transform.rotation = state.IsFaceUp
-                        ? Quaternion.identity
-                        : Quaternion.Euler(180f, 0f, 0f);
+                    view.transform.rotation = FullCardRotation(state);
                 }
 
                 Vector3 target = request.Target;
@@ -2419,6 +2441,69 @@ namespace CoolingGame.Runtime.Presentation
             QueueDialogues(new[] { dialogueId });
         }
 
+        private SimpleCgOverlay _cgOverlay;
+        private bool _q03CgPending;
+        private bool _q03CgShown;
+
+        private bool IsCgBusy => _q03CgPending || (_cgOverlay != null && _cgOverlay.IsPlaying);
+
+        /// <summary>
+        /// Q03 填完后先播单帧 CG，再让流程排队中的 VN01/VN27 继续。
+        /// 直接在 QuestionPageCompleted 事件内启动，确保它早于同一个流程里的 DialogueRequested。
+        /// </summary>
+        private void OnQuestionPageCompleted(string pageId, bool isCorrect)
+        {
+            if (_q03CgShown || !isCorrect || pageId != "Q03")
+            {
+                return;
+            }
+
+            _q03CgShown = true;
+            _q03CgPending = true;
+            StartCoroutine(PlayQ03CgRoutine());
+        }
+
+        private System.Collections.IEnumerator PlayQ03CgRoutine()
+        {
+            // 完成 Q03 时玩家还在笔记本里；收起它并隐藏行动面板，让 CG 独占画面。
+            _panel?.Hide();
+            if (_notebook != null && _notebook.IsOpen)
+            {
+                _notebook.Close();
+            }
+
+            // 等一帧，避免把完成 Q03 的那次点击/松键带进 CG 的判断。
+            yield return null;
+
+            _q03CgPending = false;
+            _cgOverlay = SimpleCgOverlay.Show("UI/CG/Q03_SuspectProfile");
+            if (_cgOverlay == null)
+            {
+                OnQ03CgFinished();
+                yield break;
+            }
+
+            _cgOverlay.Finished += OnQ03CgFinished;
+        }
+
+        private void OnQ03CgFinished()
+        {
+            if (_cgOverlay != null)
+            {
+                _cgOverlay.Finished -= OnQ03CgFinished;
+                _cgOverlay = null;
+            }
+
+            if (_dialogueQueue.Count > 0)
+            {
+                PlayNextDialogue();
+                return;
+            }
+
+            SetCardsInteractable(true);
+            RefreshCheckedStamps();
+        }
+
         private readonly Queue<string> _dialogueQueue = new Queue<string>();
 
         /// <summary>有视觉小说在播，或还有剧情段排队没播完。</summary>
@@ -2436,7 +2521,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
             }
 
-            if (_dialogue != null && !_dialogue.IsPlaying)
+            if (_dialogue != null && !_dialogue.IsPlaying && !IsCgBusy)
             {
                 PlayNextDialogue();
             }
@@ -2444,7 +2529,7 @@ namespace CoolingGame.Runtime.Presentation
 
         private void PlayNextDialogue()
         {
-            if (_dialogue == null)
+            if (_dialogue == null || IsCgBusy)
             {
                 return;
             }
@@ -2564,8 +2649,37 @@ namespace CoolingGame.Runtime.Presentation
             // 只换环境（桌面贴图、灯光、背景），卡牌位置不动
             _environment?.ApplyById(sceneId);
 
+            // 同一张地点牌在不同场景可能要用不同车票正面（例如回警局的牌）
+            RefreshLocationCardFaces();
+
             // 但"留在警局"的牌要跟着收起/放回
             RefreshCardVisibility();
+        }
+
+        private void RefreshLocationCardFaces()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            string sceneId = _session.CurrentSceneId;
+            foreach (KeyValuePair<string, CardView> pair in _views)
+            {
+                CardView view = pair.Value;
+                if (view == null)
+                {
+                    continue;
+                }
+
+                CardState card = _session.GetCard(pair.Key);
+                if (card == null || card.Definition.Category != CoolingGame.Core.CardCategory.Location)
+                {
+                    continue;
+                }
+
+                CardFactory.ApplyFace(view, card.Definition, artCatalog, visualProfile, uiFont, sceneId);
+            }
         }
 
         /// <summary>临时提示（切换办案人这类轻量反馈）。</summary>

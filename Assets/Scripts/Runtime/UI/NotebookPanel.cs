@@ -691,7 +691,7 @@ namespace CoolingGame.Runtime.UI
             photoRect.anchoredPosition = new Vector2(0f, -photoTop);
 
             Texture2D face = group.Card != null && cardArtCatalog != null
-                ? cardArtCatalog.FaceOf(group.Card.Id)
+                ? cardArtCatalog.FaceOf(group.Card.Id, _session != null ? _session.CurrentSceneId : null)
                 : null;
             var faceImage = photoGo.GetComponent<RawImage>();
             faceImage.texture = face;

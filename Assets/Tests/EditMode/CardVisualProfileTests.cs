@@ -154,6 +154,84 @@ namespace CoolingGame.Tests
         }
 
         [Test]
+        public void CategoryBack_OverridesDefaultAndFallsBackWhenEmpty()
+        {
+            var art = ScriptableObject.CreateInstance<ArtCatalog>();
+            var profile = ScriptableObject.CreateInstance<CardVisualProfile>();
+            var defaultBack = new Texture2D(4, 6);
+            var itemBack = new Texture2D(4, 4);
+            var locationBack = new Texture2D(6, 4);
+            try
+            {
+                art.DefaultCardBack = defaultBack;
+                art.ItemCardBack = itemBack;
+                art.LocationCardBack = locationBack;
+                profile.CardWidth = 0.26f;
+
+                var itemCard = new CoolingGame.Core.CardData
+                {
+                    Id = "I01", Category = CoolingGame.Core.CardCategory.Item
+                };
+                var personCard = new CoolingGame.Core.CardData
+                {
+                    Id = "P01", Category = CoolingGame.Core.CardCategory.Person
+                };
+
+                Assert.AreSame(itemBack, CardFactory.ResolveBackTexture(art, profile, itemCard));
+                Assert.AreSame(locationBack, CardFactory.ResolveBackTexture(
+                    art, profile, CoolingGame.Core.CardCategory.Location));
+                Assert.AreSame(defaultBack, CardFactory.ResolveBackTexture(art, profile, personCard));
+
+                Vector2 size = CardFactory.ResolveCardSize(
+                    art, profile, CoolingGame.Core.CardCategory.Item);
+                Assert.That(size.x, Is.EqualTo(0.26f).Within(0.0001f));
+                Assert.That(size.y, Is.EqualTo(0.26f).Within(0.0001f));
+
+                art.ItemCardBack = null;
+                Assert.AreSame(defaultBack, CardFactory.ResolveBackTexture(
+                    art, profile, CoolingGame.Core.CardCategory.Item));
+                size = CardFactory.ResolveCardSize(
+                    art, profile, CoolingGame.Core.CardCategory.Item);
+                Assert.That(size.y, Is.EqualTo(0.26f * 6f / 4f).Within(0.0001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(defaultBack);
+                Object.DestroyImmediate(itemBack);
+                Object.DestroyImmediate(locationBack);
+                Object.DestroyImmediate(profile);
+                Object.DestroyImmediate(art);
+            }
+        }
+
+        [Test]
+        public void FaceOf_SceneOverrideWinsThenFallsBackToBaseFace()
+        {
+            var art = ScriptableObject.CreateInstance<ArtCatalog>();
+            var baseFace = new Texture2D(2, 2);
+            var routeFace = new Texture2D(2, 2);
+            try
+            {
+                art.Cards.Add(new ArtCatalog.CardArt { CardId = "S00", Face = baseFace });
+                art.LocationFaces.Add(new ArtCatalog.LocationFaceArt
+                {
+                    CardId = "S00", FromSceneId = "S03", Face = routeFace,
+                });
+
+                Assert.AreSame(routeFace, art.FaceOf("S00", "S03"));
+                Assert.AreSame(baseFace, art.FaceOf("S00", "S02"));
+                Assert.AreSame(baseFace, art.FaceOf("S00", null));
+                Assert.AreSame(routeFace, art.FaceOf("S00", "S03"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(baseFace);
+                Object.DestroyImmediate(routeFace);
+                Object.DestroyImmediate(art);
+            }
+        }
+
+        [Test]
         public void CardMeshBuilder_PreservesAspectWhenRequested()
         {
             var texture = new Texture2D(2, 1);

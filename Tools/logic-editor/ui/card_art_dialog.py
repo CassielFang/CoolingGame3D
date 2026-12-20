@@ -1,4 +1,4 @@
-"""卡牌正面贴图 / 通用卡背贴图配置窗口。"""
+"""卡牌正面贴图 / 分类型卡背贴图配置窗口。"""
 
 from __future__ import annotations
 
@@ -20,12 +20,22 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSplitter,
+    QStackedWidget,
+    QTabBar,
     QVBoxLayout,
     QWidget,
 )
 
-from art_config import ArtConfig, ArtConfigError, TextureAsset, load_art_config
+from art_config import (
+    CATEGORY_LABELS,
+    CATEGORY_ORDER,
+    ArtConfig,
+    ArtConfigError,
+    TextureAsset,
+    load_art_config,
+)
 
+CATEGORY_KEY_BY_LABEL = {"物品": "Item", "地点": "Location", "人物": "Person"}
 CATEGORY_COLOR = {
     "地点": QColor("#315b4a"),
     "物品": QColor("#5c4a2a"),
@@ -63,7 +73,7 @@ def _aspect_warning(asset: TextureAsset, back_asset: TextureAsset | None) -> str
     if abs(ratio - back_ratio) / back_ratio <= 0.02:
         return ""
     return (
-        f"比例提示：这张图宽高比 {ratio:.2f}，通用卡背是 {back_ratio:.2f}。"
+        f"比例提示：这张图宽高比 {ratio:.2f}，该卡牌类型的卡背是 {back_ratio:.2f}。"
         "游戏里会等比缩放并居中留空，不会再被拉伸变形；"
         "若想翻面时大小完全一致，建议把图片裁成和卡背相同的比例。"
     )
@@ -302,7 +312,7 @@ class TexturePickerDialog(QDialog):
 
 
 class CardArtDialog(QDialog):
-    """卡牌正面（按卡牌）与卡背（全局通用）的贴图配置。"""
+    """卡牌正面（按卡牌）与卡背（按类型 / 通用兜底）的贴图配置。"""
 
     def __init__(
         self,
@@ -314,6 +324,13 @@ class CardArtDialog(QDialog):
         self.case_dir = case_dir
         self._cards = list(cards)
         self._card_by_id = {card[0]: card for card in self._cards}
+        self._cards_by_category: dict[str, list[tuple[str, str, str]]] = {
+            key: [] for key in CATEGORY_ORDER
+        }
+        for card in self._cards:
+            key = CATEGORY_KEY_BY_LABEL.get(card[2], CATEGORY_ORDER[0])
+            self._cards_by_category[key].append(card)
+        self._active_category = CATEGORY_ORDER[0]
         self.config: ArtConfig = load_art_config(case_dir, [card[0] for card in self._cards])
         self._assets = self.config.texture_assets()
         self._dirty = False
@@ -328,21 +345,42 @@ class CardArtDialog(QDialog):
         title.setStyleSheet("color:#f0d9a8; font-size:18px; font-weight:bold;")
         root.addWidget(title)
         intro = QLabel(
-            "正面按卡牌单独配置；卡背只有一张，所有卡牌共用。"
-            "这是整个项目的全局配置，不按案件分开保存；其他案件已有的卡牌贴图不会被删除。"
-            "保存后会直接写入 Unity 资源，切回 Unity 重新导入即可看到。"
+            "按类型分开配置：物品 / 地点 / 人物 可以各自设置卡背，没单独设置时沿用通用卡背；"
+            "正面仍按卡牌单独配置。这是整个项目的全局配置，不按案件分开保存；"
+            "其他案件已有的卡牌贴图不会被删除。保存后会直接写入 Unity 资源，切回 Unity 重新导入即可看到。"
         )
         intro.setWordWrap(True)
         intro.setStyleSheet("color:#c9bfa9;")
         root.addWidget(intro)
 
+        self.category_tabs = QTabBar()
+        for key in CATEGORY_ORDER:
+            self.category_tabs.addTab(CATEGORY_LABELS[key])
+        self.category_tabs.addTab("通用卡背")
+        self.category_tabs.setStyleSheet(
+            "QTabBar::tab { padding:8px 22px; margin-right:4px; color:#c9bfa9; "
+            "background:#2b2722; border:1px solid #4d463b; border-bottom:none; }"
+            "QTabBar::tab:selected { color:#f0d9a8; background:#3a3126; "
+            "border-color:#c79a55; font-weight:bold; }"
+        )
+        self.category_tabs.currentChanged.connect(self._on_tab_changed)
+        root.addWidget(self.category_tabs)
+
+        self.content_stack = QStackedWidget()
+        workspace = QWidget()
+        workspace_layout = QVBoxLayout(workspace)
+        workspace_layout.setContentsMargins(0, 0, 0, 0)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self._build_card_list_panel())
         splitter.addWidget(self._build_detail_panel())
         splitter.setSizes([320, 900])
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
-        root.addWidget(splitter, 1)
+        workspace_layout.addWidget(splitter, 1)
+        self.content_stack.addWidget(workspace)
+        self.common_panel = self._build_common_panel()
+        self.content_stack.addWidget(self.common_panel)
+        root.addWidget(self.content_stack, 1)
 
         footer_row = QHBoxLayout()
         self.footer = QLabel("修改先留在窗口中；点「保存并关闭」才会写入 Unity 资源。")
@@ -363,6 +401,7 @@ class CardArtDialog(QDialog):
 
         self._populate_cards()
         self._refresh_back()
+        self._refresh_common_back()
 
     # -- 左侧卡牌列表 ------------------------------------------------------
 
@@ -372,7 +411,7 @@ class CardArtDialog(QDialog):
         layout.setContentsMargins(0, 0, 8, 0)
         search_row = QHBoxLayout()
         self.card_search = QLineEdit()
-        self.card_search.setPlaceholderText("搜索卡牌 ID / 名称 / 类别…")
+        self.card_search.setPlaceholderText("搜索当前类型的卡牌 ID / 名称…")
         self.card_search.textChanged.connect(lambda _text: self._populate_cards())
         search_row.addWidget(self.card_search, 1)
         layout.addLayout(search_row)
@@ -386,6 +425,30 @@ class CardArtDialog(QDialog):
         self.card_list.currentItemChanged.connect(self._on_card_selected)
         layout.addWidget(self.card_list, 1)
         return panel
+
+    def _on_tab_changed(self, index: int) -> None:
+        if index < 0:
+            return
+        if index >= len(CATEGORY_ORDER):
+            self.content_stack.setCurrentWidget(self.common_panel)
+            self._current_card_id = None
+            self._refresh_common_back()
+            return
+
+        self._active_category = CATEGORY_ORDER[index]
+        self.content_stack.setCurrentIndex(0)
+        self.card_search.blockSignals(True)
+        self.card_search.clear()
+        self.card_search.blockSignals(False)
+        self._populate_cards()
+        self._refresh_back()
+        self._refresh_face()
+
+    def _current_card_key(self) -> str:
+        card = self._card_by_id.get(self._current_card_id or "")
+        if card is None:
+            return self._active_category
+        return CATEGORY_KEY_BY_LABEL.get(card[2], self._active_category)
 
     def _card_status(self, card_id: str) -> str:
         guid = self.config.face_guid(card_id)
@@ -405,9 +468,10 @@ class CardArtDialog(QDialog):
     def _populate_cards(self, select_id: str | None = None) -> None:
         target = select_id or self._current_card_id
         tokens = [token for token in self.card_search.text().lower().split() if token]
+        category_cards = self._cards_by_category.get(self._active_category, [])
         visible = [
             card
-            for card in self._cards
+            for card in category_cards
             if all(
                 token in f"{card[0]} {card[1]} {card[2]}".lower()
                 for token in tokens
@@ -432,7 +496,10 @@ class CardArtDialog(QDialog):
         if target_row >= 0:
             self.card_list.setCurrentRow(target_row)
         self.card_list.blockSignals(False)
-        self.card_count.setText(f"显示 {len(visible)} / {len(self._cards)} 张卡牌")
+        label = CATEGORY_LABELS.get(self._active_category, "")
+        self.card_count.setText(
+            f"显示 {len(visible)} / {len(category_cards)} 张{label}卡牌"
+        )
         current_item = self.card_list.currentItem()
         self._on_card_selected(current_item, None)
 
@@ -489,12 +556,12 @@ class CardArtDialog(QDialog):
         face_layout.addLayout(face_buttons)
         groups.addWidget(face_box, 1)
 
-        back_box = QGroupBox("卡牌背面 · 所有卡牌通用")
-        back_layout = QVBoxLayout(back_box)
-        back_hint = QLabel("背面只有这一张，换图后全项目所有卡牌一起生效。")
-        back_hint.setWordWrap(True)
-        back_hint.setStyleSheet("color:#9c9384;")
-        back_layout.addWidget(back_hint)
+        self.back_box = QGroupBox("物品卡背")
+        back_layout = QVBoxLayout(self.back_box)
+        self.back_hint = QLabel()
+        self.back_hint.setWordWrap(True)
+        self.back_hint.setStyleSheet("color:#9c9384;")
+        back_layout.addWidget(self.back_hint)
         self.back_preview = self._make_preview_label()
         back_layout.addWidget(self.back_preview, 0, Qt.AlignmentFlag.AlignHCenter)
         self.back_info = QLabel()
@@ -505,14 +572,48 @@ class CardArtDialog(QDialog):
         self.back_warning.setWordWrap(True)
         back_layout.addWidget(self.back_warning)
         back_buttons = QHBoxLayout()
-        self.back_choose_button = QPushButton("更换通用卡背…")
+        self.back_choose_button = QPushButton("选择物品卡背…")
         self.back_choose_button.clicked.connect(self._choose_back)
         back_buttons.addWidget(self.back_choose_button)
+        self.back_clear_button = QPushButton("改用通用卡背")
+        self.back_clear_button.setToolTip("清除该类型单独的卡背，改回继承通用卡背。")
+        self.back_clear_button.clicked.connect(self._clear_back)
+        back_buttons.addWidget(self.back_clear_button)
         back_buttons.addStretch(1)
         back_layout.addLayout(back_buttons)
-        groups.addWidget(back_box, 1)
+        groups.addWidget(self.back_box, 1)
         layout.addLayout(groups)
         layout.addStretch(1)
+        return panel
+
+    def _build_common_panel(self) -> QWidget:
+        panel = QWidget()
+        layout = QHBoxLayout(panel)
+        box = QGroupBox("通用卡背 · 所有类型未单独设置时使用")
+        box_layout = QVBoxLayout(box)
+        hint = QLabel(
+            "通用卡背是所有类型卡牌的共同兜底。某个类型如果单独设置了卡背，"
+            "该类型优先使用自己的卡背；没设置时使用这里这张。"
+        )
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#9c9384;")
+        box_layout.addWidget(hint)
+        self.common_back_preview = self._make_preview_label()
+        box_layout.addWidget(self.common_back_preview, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.common_back_info = QLabel()
+        self.common_back_info.setWordWrap(True)
+        self.common_back_info.setMinimumHeight(42)
+        box_layout.addWidget(self.common_back_info)
+        self.common_back_warning = QLabel()
+        self.common_back_warning.setWordWrap(True)
+        box_layout.addWidget(self.common_back_warning)
+        buttons = QHBoxLayout()
+        self.common_back_choose_button = QPushButton("更换通用卡背…")
+        self.common_back_choose_button.clicked.connect(self._choose_common_back)
+        buttons.addWidget(self.common_back_choose_button)
+        buttons.addStretch(1)
+        box_layout.addLayout(buttons)
+        layout.addWidget(box, 1)
         return panel
 
     @staticmethod
@@ -547,7 +648,7 @@ class CardArtDialog(QDialog):
         card_id = self._current_card_id
         if card_id is None or card_id not in self._card_by_id:
             self.card_title.setText("没有匹配的卡牌")
-            self.card_subtitle.setText("可以继续在右侧更换通用卡背；清空搜索后选择卡牌配置正面。")
+            self.card_subtitle.setText("可以在右侧配置本类型卡背；清空搜索后选择卡牌配置正面。")
             self.face_preview.clear()
             self.face_preview.setText("当前没有选中卡牌")
             self.face_info.setText("请先在左侧选择一张卡牌。")
@@ -583,7 +684,10 @@ class CardArtDialog(QDialog):
         warnings: list[str] = []
         if not asset.readable:
             warnings.append("这张图还没开启可读；保存后请让 Unity 重新导入。")
-        back_asset = self.config.texture_for_guid(self.config.common_back_guid)
+        category_key = CATEGORY_KEY_BY_LABEL.get(category, self._active_category)
+        back_asset = self.config.texture_for_guid(
+            self.config.effective_back_guid(category_key)
+        )
         aspect_note = _aspect_warning(asset, back_asset)
         if aspect_note:
             warnings.append(aspect_note)
@@ -592,30 +696,87 @@ class CardArtDialog(QDialog):
             self.face_warning.setStyleSheet("color:#f0c674;")
 
     def _refresh_back(self) -> None:
+        key = self._active_category
+        label = CATEGORY_LABELS.get(key, key)
+        self.back_box.setTitle(f"{label}卡背")
+        self.back_choose_button.setText(f"选择{label}卡背…")
         self.back_warning.clear()
+        self.back_warning.setStyleSheet("")
+
+        specific_guid = self.config.category_back_guid(key)
+        effective_guid = self.config.effective_back_guid(key)
+        specific_asset = self.config.texture_for_guid(specific_guid)
+        effective_asset = self.config.texture_for_guid(effective_guid)
+        self.back_clear_button.setEnabled(bool(specific_guid))
+
+        if effective_guid is None:
+            self.back_hint.setText(f"{label}卡牌背面没有单独设置，也还没有通用卡背。")
+            self.back_preview.clear()
+            self.back_preview.setText("还没有设置卡背\n\n游戏里这类卡牌背面会缺少贴图")
+            self.back_info.setText("当前：未设置")
+            self.back_warning.setText("请选择一张卡背贴图，或在「通用卡背」里设置兜底。")
+            self.back_warning.setStyleSheet("color:#ff9db8;")
+            return
+
+        if specific_guid and specific_asset is None:
+            self.back_hint.setText(f"{label}卡牌背面单独设置的贴图丢失了。")
+            self.back_preview.clear()
+            self.back_preview.setText("引用的卡背贴图在项目里找不到了")
+            self.back_info.setText(f"当前引用：{specific_guid}")
+            self.back_warning.setText("这张卡背贴图已丢失，请重新选择，或改用通用卡背。")
+            self.back_warning.setStyleSheet("color:#ff9db8;")
+            return
+
+        if effective_asset is None:
+            self.back_hint.setText(f"{label}卡牌背面沿用的通用卡背找不到贴图。")
+            self.back_preview.clear()
+            self.back_preview.setText("引用的卡背贴图在项目里找不到了")
+            self.back_info.setText(f"当前引用：{effective_guid}")
+            self.back_warning.setText("请到「通用卡背」里重新选择这张贴图。")
+            self.back_warning.setStyleSheet("color:#ff9db8;")
+            return
+
+        self._show_preview(self.back_preview, effective_asset)
+        ratio = _aspect_ratio(effective_asset)
+        ratio_text = f"（宽高比 {ratio:.2f}）" if ratio is not None else ""
+        if specific_guid:
+            self.back_hint.setText(f"这张卡背只用于{label}卡牌。")
+            self.back_info.setText(f"当前：{effective_asset.rel_path}{ratio_text}（仅{label}使用）")
+        else:
+            self.back_hint.setText(f"{label}卡牌没有单独设置卡背，当前沿用通用卡背。")
+            self.back_info.setText(
+                f"未单独设置，当前沿用通用卡背：{effective_asset.rel_path}{ratio_text}"
+            )
+        if not effective_asset.readable:
+            self.back_warning.setText("这张图还没开启可读；保存后请让 Unity 重新导入。")
+            self.back_warning.setStyleSheet("color:#f0c674;")
+
+    def _refresh_common_back(self) -> None:
+        self.common_back_warning.clear()
+        self.common_back_warning.setStyleSheet("")
         guid = self.config.common_back_guid
         asset = self.config.texture_for_guid(guid)
         if not guid:
-            self.back_preview.clear()
-            self.back_preview.setText("还没有设置通用卡背\n\n游戏里卡牌背面会缺少贴图")
-            self.back_info.setText("当前：未设置")
-            self.back_warning.setText("请选择一张卡背贴图。")
-            self.back_warning.setStyleSheet("color:#ff9db8;")
+            self.common_back_preview.clear()
+            self.common_back_preview.setText("还没有设置通用卡背\n\n未单独设置卡背的类型会缺少背面")
+            self.common_back_info.setText("当前：未设置")
+            self.common_back_warning.setText("请选择一张卡背贴图。")
+            self.common_back_warning.setStyleSheet("color:#ff9db8;")
             return
         if asset is None:
-            self.back_preview.clear()
-            self.back_preview.setText("引用的卡背贴图在项目里找不到了")
-            self.back_info.setText(f"当前引用：{guid}")
-            self.back_warning.setText("这张卡背贴图已丢失，请重新选择。")
-            self.back_warning.setStyleSheet("color:#ff9db8;")
+            self.common_back_preview.clear()
+            self.common_back_preview.setText("引用的卡背贴图在项目里找不到了")
+            self.common_back_info.setText(f"当前引用：{guid}")
+            self.common_back_warning.setText("这张卡背贴图已丢失，请重新选择。")
+            self.common_back_warning.setStyleSheet("color:#ff9db8;")
             return
-        self._show_preview(self.back_preview, asset)
+        self._show_preview(self.common_back_preview, asset)
         ratio = _aspect_ratio(asset)
         ratio_text = f"（宽高比 {ratio:.2f}）" if ratio is not None else ""
-        self.back_info.setText(f"当前：{asset.rel_path}{ratio_text}")
+        self.common_back_info.setText(f"当前：{asset.rel_path}{ratio_text}")
         if not asset.readable:
-            self.back_warning.setText("这张图还没开启可读；保存后请让 Unity 重新导入。")
-            self.back_warning.setStyleSheet("color:#f0c674;")
+            self.common_back_warning.setText("这张图还没开启可读；保存后请让 Unity 重新导入。")
+            self.common_back_warning.setStyleSheet("color:#f0c674;")
 
     # -- 贴图选择与编辑 ----------------------------------------------------
 
@@ -656,12 +817,35 @@ class CardArtDialog(QDialog):
         self._refresh_face()
 
     def _choose_back(self) -> None:
+        key = self._active_category
+        label = CATEGORY_LABELS.get(key, key)
+        current_guid = self.config.category_back_guid(key) or self.config.common_back_guid
+        asset = self._pick_texture(f"选择{label}卡背贴图", current_guid)
+        if asset is None:
+            return
+        self.config.set_category_back(key, asset.guid)
+        self._mark_dirty()
+        self._refresh_back()
+        self._refresh_face()
+
+    def _clear_back(self) -> None:
+        key = self._active_category
+        if not self.config.category_back_guid(key):
+            return
+        self.config.set_category_back(key, None)
+        self._mark_dirty()
+        self._refresh_back()
+        self._refresh_face()
+
+    def _choose_common_back(self) -> None:
         asset = self._pick_texture("选择通用卡背贴图", self.config.common_back_guid)
         if asset is None:
             return
         self.config.set_common_back(asset.guid)
         self._mark_dirty()
+        self._refresh_common_back()
         self._refresh_back()
+        self._refresh_face()
 
     # -- 保存 / 关闭 -------------------------------------------------------
 

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "P01",
+      "display_name": "画家塞德里克",
+      "portrait": "Assets/Art/Portraits/P01_画家_塞德里克_半身立绘_450x480.png",
+      "output": "Assets/Art/Cards/PersonCard_P01.png",
+      "scale": 1.9326,
+      "offset_x": 46.85,
+      "offset_y": -426.68
+    },
+    {
+      "card_id": "P02",
+      "display_name": "哈罗德神父",
+      "portrait": "Assets/Art/Portraits/P02_哈罗德神父_半身立绘_450x480.png",
+      "output": "Assets/Art/Cards/PersonCard_P02.png",
+      "scale": 1.8521,
+      "offset_x": 5.6,
+      "offset_y": -398.36
+    }
+  ]
+}

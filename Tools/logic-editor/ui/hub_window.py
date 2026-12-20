@@ -79,6 +79,7 @@ class HubWindow(QMainWindow):
         ("logic", "卡牌逻辑", "编辑卡牌、线索、问题页、配方、剧情、报纸和流程节点。"),
         ("recipes", "配方工坊", "用表格维护卡牌组合配方，支持筛选、插入和批量编辑。"),
         ("card_art", "卡牌贴图", "配置每张卡牌的正面贴图，以及全局共用的卡背贴图。"),
+        ("person_film", "人物牌胶片", "调整 P01/P02 人物牌头像在胶片中的位置和比例。"),
         ("visual_novel", "视觉小说", "按时间轴预览并调整每帧图片的位置、翻转、大小和对话框样式。"),
         ("cutout", "抠图工具", "选择一张图片，用画笔/橡皮圈选并按明度抠图，另存为 PNG。"),
     ]
@@ -123,6 +124,13 @@ class HubWindow(QMainWindow):
         art.triggered.connect(lambda _checked=False: self.open_card_art())
         config_menu.addAction(art)
 
+        person_film = QAction("人物牌胶片…", self)
+        person_film.setStatusTip("调整人物牌头像在胶片中的位置和比例")
+        person_film.triggered.connect(
+            lambda _checked=False: self.open_person_film()
+        )
+        config_menu.addAction(person_film)
+
         visual = QAction("视觉小说…", self)
         visual.setStatusTip("按时间轴预览并编辑每帧图片的位置、翻转和大小")
         visual.triggered.connect(lambda _checked=False: self.open_visual_novel())
@@ -138,6 +146,7 @@ class HubWindow(QMainWindow):
             "logic": logic,
             "recipes": recipes,
             "card_art": art,
+            "person_film": person_film,
             "visual_novel": visual,
             "cutout": cutout,
         }
@@ -175,6 +184,7 @@ class HubWindow(QMainWindow):
             "logic": self.open_logic,
             "recipes": self.open_recipes,
             "card_art": self.open_card_art,
+            "person_film": self.open_person_film,
             "visual_novel": self.open_visual_novel,
             "cutout": self.open_cutout,
         }
@@ -252,6 +262,16 @@ class HubWindow(QMainWindow):
         dialog = CardArtDialog(self.case_dir, cards, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.status.setText("卡牌贴图已保存，切回 Unity 后会自动重新导入。")
+            self._on_child_saved()
+            return True
+        return False
+
+    def open_person_film(self) -> bool:
+        from ui.person_card_film_dialog import PersonCardFilmDialog
+
+        dialog = PersonCardFilmDialog(self.case_dir, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.status.setText("人物牌胶片排版已保存，切回 Unity 后会自动重新导入。")
             self._on_child_saved()
             return True
         return False

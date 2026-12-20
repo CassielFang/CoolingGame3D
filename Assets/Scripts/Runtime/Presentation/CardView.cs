@@ -50,13 +50,43 @@ namespace CoolingGame.Runtime.Presentation
         // 只记录工厂为这张牌新建的实例，不回收贴图、材质模板或共用的印章网格。
         [System.NonSerialized] private Mesh _frontMesh, _backMesh;
         [System.NonSerialized] private Material _frontMaterial, _backMaterial;
+        [System.NonSerialized] private string _frontFaceKey;
 
-        internal void OwnFaceResources(Mesh frontMesh, Material frontMaterial, Mesh backMesh, Material backMaterial)
+        public string FrontFaceKey => _frontFaceKey;
+
+        internal void OwnFaceResources(
+            Mesh frontMesh, Material frontMaterial, Mesh backMesh, Material backMaterial, string frontFaceKey)
         {
             _frontMesh = frontMesh;
             _frontMaterial = frontMaterial;
             _backMesh = backMesh;
             _backMaterial = backMaterial;
+            _frontFaceKey = frontFaceKey;
+        }
+
+        /// <summary>
+        /// 场景切换后替换正面网格/材质（例如同一张警局牌在不同地点显示不同车票）。
+        /// 背面和卡牌尺寸不变，只换正面及用于点击穿透的轮廓掩码。
+        /// </summary>
+        internal void ReplaceFrontFace(
+            Mesh frontMesh, Material frontMaterial, CardMeshBuilder.FaceMask frontMask, string frontFaceKey)
+        {
+            Release(_frontMesh);
+            Release(_frontMaterial);
+            _frontMesh = frontMesh;
+            _frontMaterial = frontMaterial;
+            _frontMask = frontMask;
+            _frontFaceKey = frontFaceKey;
+
+            if (_front != null)
+            {
+                MeshFilter filter = _front.GetComponent<MeshFilter>();
+                if (filter != null) filter.sharedMesh = frontMesh;
+                MeshRenderer renderer = _front.GetComponent<MeshRenderer>();
+                if (renderer != null) renderer.sharedMaterial = frontMaterial;
+            }
+
+            RefreshFace();
         }
 
         private void OnDestroy()
@@ -262,7 +292,27 @@ namespace CoolingGame.Runtime.Presentation
 
         public string CardId => _card != null ? _card.Id : null;
 
-        public string DisplayName => _card != null ? _card.DisplayName : name;
+        public string DisplayName => _card != null ? _card.DisplayName : StripObjectPrefix(name);
+
+        /// <summary>
+        /// 未绑定时不能把调试用的物体名（Card_&lt;Id&gt;_&lt;显示名&gt;）直接露给玩家。
+        /// </summary>
+        private static string StripObjectPrefix(string objectName)
+        {
+            const string prefix = "Card_";
+            if (string.IsNullOrEmpty(objectName) || !objectName.StartsWith(prefix, System.StringComparison.Ordinal))
+            {
+                return objectName;
+            }
+
+            int separator = objectName.IndexOf('_', prefix.Length);
+            if (separator < 0)
+            {
+                return objectName.Substring(prefix.Length);
+            }
+
+            return separator + 1 < objectName.Length ? objectName.Substring(separator + 1) : string.Empty;
+        }
 
         public CardCategory Category => _card != null ? _card.Category : CardCategory.Item;
 

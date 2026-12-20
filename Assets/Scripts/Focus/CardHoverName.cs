@@ -537,6 +537,21 @@ namespace FocusTest
                 display = _fallbackName;
             }
 
+            // 数据或临时物体名可能带着 Card_<Id>_ 前缀，悬停名字不能再把它漏给玩家。
+            const string debugPrefix = "Card_";
+            if (display.StartsWith(debugPrefix, System.StringComparison.Ordinal))
+            {
+                int separator = display.IndexOf('_', debugPrefix.Length);
+                if (separator >= 0)
+                {
+                    display = separator + 1 < display.Length ? display.Substring(separator + 1) : _fallbackName;
+                }
+                else
+                {
+                    display = display.Substring(debugPrefix.Length);
+                }
+            }
+
             return display;
         }
 

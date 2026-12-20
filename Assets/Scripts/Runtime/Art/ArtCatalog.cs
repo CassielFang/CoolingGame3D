@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CoolingGame.Core;
 using UnityEngine;
 
 namespace CoolingGame.Runtime.Art
@@ -28,6 +29,19 @@ namespace CoolingGame.Runtime.Art
         }
 
         [Serializable]
+        public sealed class LocationFaceArt
+        {
+            [Tooltip("地点卡的 Id，例如 S00 / S02")]
+            public string CardId;
+
+            [Tooltip("玩家当前所在的场景 Id；在这个场景里查看这张地点卡时使用下面的正面")]
+            public string FromSceneId;
+
+            [Tooltip("该场景下的卡面贴图")]
+            public Texture2D Face;
+        }
+
+        [Serializable]
         public sealed class KeyedArt
         {
             [Tooltip("dialogues.json 里的 ArtKey，例如 char/mp01_default")]
@@ -37,8 +51,18 @@ namespace CoolingGame.Runtime.Art
         }
 
         [Header("兜底")]
-        [Tooltip("所有卡的默认卡背")]
+        [Tooltip("所有卡的默认卡背；某类型没单独设置卡背时也用它")]
         public Texture2D DefaultCardBack;
+
+        [Header("分类卡背（留空 = 用默认卡背）")]
+        [Tooltip("物品卡的背面")]
+        public Texture2D ItemCardBack;
+
+        [Tooltip("地点卡的背面")]
+        public Texture2D LocationCardBack;
+
+        [Tooltip("人物卡的背面")]
+        public Texture2D PersonCardBack;
 
         [Tooltip("没有卡面图时用的统一形状（按 alpha 挤出）")]
         public Texture2D FallbackCardShape;
@@ -49,6 +73,9 @@ namespace CoolingGame.Runtime.Art
 
         [Header("卡面")]
         public List<CardArt> Cards = new List<CardArt>();
+
+        [Header("地点卡按当前场景覆盖的正面")]
+        public List<LocationFaceArt> LocationFaces = new List<LocationFaceArt>();
 
         [Header("立绘 / 插图（dialogues.json 的 ArtKey）")]
         public List<KeyedArt> Portraits = new List<KeyedArt>();
@@ -100,10 +127,48 @@ namespace CoolingGame.Runtime.Art
             return art != null ? art.Face : null;
         }
 
+        /// <summary>
+        /// 按当前场景取卡面：地点卡可以先按 (卡Id, 当前场景Id) 找专属正面（例如同一张
+        /// 警察局返程牌，从沙龙出发和从俱乐部出发显示不同车票），找不到再回退普通卡面。
+        /// </summary>
+        public Texture2D FaceOf(string cardId, string currentSceneId)
+        {
+            if (!string.IsNullOrEmpty(cardId) && !string.IsNullOrEmpty(currentSceneId))
+            {
+                for (int i = 0; i < LocationFaces.Count; i++)
+                {
+                    LocationFaceArt entry = LocationFaces[i];
+                    if (entry != null && entry.CardId == cardId
+                        && entry.FromSceneId == currentSceneId && entry.Face != null)
+                    {
+                        return entry.Face;
+                    }
+                }
+            }
+
+            return FaceOf(cardId);
+        }
+
         public Texture2D BackOf(string cardId)
         {
             CardArt art = FindCard(cardId);
             return art != null && art.Back != null ? art.Back : DefaultCardBack;
+        }
+
+        /// <summary>按卡牌类型取单独设置的卡背；没设置返回 null（调用方回退默认卡背）。</summary>
+        public Texture2D CategoryBackOf(CardCategory category)
+        {
+            switch (category)
+            {
+                case CardCategory.Item:
+                    return ItemCardBack;
+                case CardCategory.Location:
+                    return LocationCardBack;
+                case CardCategory.Person:
+                    return PersonCardBack;
+                default:
+                    return null;
+            }
         }
 
         public Texture2D PortraitOf(string artKey)

@@ -13,6 +13,9 @@ MonoBehaviour:
   m_Name: ArtCatalog
   m_EditorClassIdentifier: CoolingGame.Runtime::CoolingGame.Runtime.Art.ArtCatalog
   DefaultCardBack: {fileID: 2800000, guid: 41cbc4bf278d98744994977bb9417108, type: 3}
+  ItemCardBack: {fileID: 0}
+  LocationCardBack: {fileID: 2800000, guid: c1098f36f1094e9b9721ff3325cf9346, type: 3}
+  PersonCardBack: {fileID: 0}
   FallbackCardShape: {fileID: 0}
   FallbackLocationShape: {fileID: 0}
   FallbackItemShape: {fileID: 0}
@@ -25,13 +28,13 @@ MonoBehaviour:
     Face: {fileID: 0}
     Back: {fileID: 0}
   - CardId: S02
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: fbb16c0673084b69810533984288ce37, type: 3}
     Back: {fileID: 0}
   - CardId: S03
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: 975d8d75db9141a7932824cc14a2ae9a, type: 3}
     Back: {fileID: 0}
   - CardId: S04
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: a83fe623a88749c8b2021fe11214eafb, type: 3}
     Back: {fileID: 0}
   - CardId: I00
     Face: {fileID: 2800000, guid: 15e4ad91758f2fc47a4b215b6980830a, type: 3}
@@ -102,7 +105,18 @@ MonoBehaviour:
   - CardId: I12
     Face: {fileID: 2800000, guid: 3bdb7bffe54111c45b4c85f40bae4b7a, type: 3}
     Back: {fileID: 0}
+  LocationFaces:
+  - CardId: S00
+    FromSceneId: S02
+    Face: {fileID: 2800000, guid: 86e31a50ec484c908a8f3a618ec27878, type: 3}
+  - CardId: S00
+    FromSceneId: S03
+    Face: {fileID: 2800000, guid: 4c6add1e933049278b6eaddf0de7b8bb, type: 3}
   Portraits:
+  - Key: char/p01_default
+    Texture: {fileID: 2800000, guid: 035ceda61dbc4158aab11bc67792db98, type: 3}
+  - Key: char/p02_default
+    Texture: {fileID: 2800000, guid: 42f745baeaa64ff781ade837513ed8da, type: 3}
   - Key: char/mp01_default
     Texture: {fileID: 2800000, guid: d5f02041e403adc499d271ead60b169c, type: 3}
   - Key: char/mp01_smile

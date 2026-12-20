@@ -61,14 +61,23 @@ def test_hub_tool_buttons_and_config_menu(app) -> None:
     hub = HubWindow(DEFAULT_CASE)
     try:
         bundle = hub.bundle
-        expected = {"logic", "recipes", "card_art", "visual_novel", "cutout"}
+        expected = {
+            "logic",
+            "recipes",
+            "card_art",
+            "person_film",
+            "visual_novel",
+            "cutout",
+        }
         assert not hasattr(hub, "stat_labels")
         assert set(hub.tool_buttons) == expected
         assert set(hub.config_actions) == expected
         assert hub.tool_buttons["logic"].accessibleName() == "卡牌逻辑"
         assert "卡牌" in hub.tool_buttons["card_art"].toolTip()
         assert "抠图" in hub.tool_buttons["cutout"].toolTip()
+        assert "胶片" in hub.tool_buttons["person_film"].toolTip()
         assert hub.config_actions["cutout"].text().startswith("抠图工具")
+        assert hub.config_actions["person_film"].text().startswith("人物牌胶片")
 
         hub.tool_buttons["logic"].click()
         logic = hub._logic_window

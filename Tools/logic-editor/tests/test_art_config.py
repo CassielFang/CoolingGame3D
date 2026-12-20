@@ -291,7 +291,51 @@ def test_unity_importer_treats_test_cards_as_card_surface() -> None:
     assert 'ArtRoot + "Photos/"' in text
 
 
-def test_card_art_dialog_lists_cards_and_back_config(tmp_path: Path) -> None:
+def test_category_back_writes_catalog_and_falls_back_to_common(tmp_path: Path) -> None:
+    project = _make_project(tmp_path)
+    config = _config(project)
+    profile_before = (project["art"] / "CardVisualProfile.asset").read_text(encoding="utf-8")
+
+    assert config.category_back_guid("Item") is None
+    assert config.category_back_guid("物品") is None
+    assert config.effective_back_guid("Item") == project["guids"]["back"]
+    assert config.effective_back_guid("Location") == project["guids"]["back"]
+
+    config.set_category_back("物品", project["guids"]["new_back"])
+    written = config.save()
+
+    assert written == [project["art"] / "ArtCatalog.asset"]
+    catalog_text = (project["art"] / "ArtCatalog.asset").read_text(encoding="utf-8")
+    assert f"ItemCardBack: {{fileID: 2800000, guid: {project['guids']['new_back']}, type: 3}}" in catalog_text
+    assert (project["art"] / "CardVisualProfile.asset").read_text(encoding="utf-8") == profile_before
+
+    reloaded = _config(project)
+    assert reloaded.category_back_guid("Item") == project["guids"]["new_back"]
+    assert reloaded.category_back_guid("Location") is None
+    assert reloaded.effective_back_guid("Item") == project["guids"]["new_back"]
+    assert reloaded.effective_back_guid("Location") == project["guids"]["back"]
+    assert reloaded.common_back_guid == project["guids"]["back"]
+
+    reloaded.set_category_back("Item", None)
+    reloaded.save()
+    catalog_text = (project["art"] / "ArtCatalog.asset").read_text(encoding="utf-8")
+    assert "ItemCardBack: {fileID: 0}" in catalog_text
+    assert _config(project).effective_back_guid("Item") == project["guids"]["back"]
+
+
+def test_category_back_reports_missing_and_unreadable_refs(tmp_path: Path) -> None:
+    project = _make_project(tmp_path)
+    config = _config(project)
+    config.set_category_back("Person", project["guids"]["test_card"])
+
+    assert config.unreadable_refs() == ["Assets/Art/Test/Cards/TestCard.png"]
+    config.set_category_back("Person", _guid(999))
+    assert "人物卡背贴图引用丢失" in config.missing_refs()
+    with pytest.raises(ArtConfigError):
+        config.save()
+
+
+def test_card_art_dialog_lists_cards_separated_by_category(tmp_path: Path) -> None:
     from PyQt6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])  # noqa: F841
@@ -304,20 +348,61 @@ def test_card_art_dialog_lists_cards_and_back_config(tmp_path: Path) -> None:
     )
     try:
         assert dialog.config.common_back_guid == project["guids"]["back"]
-        assert dialog.card_list.count() == 2
+        assert dialog.category_tabs.count() == 4
+        assert [dialog.category_tabs.tabText(i) for i in range(4)] == [
+            "物品", "地点", "人物", "通用卡背"
+        ]
+        # 默认显示物品类型，只列出物品卡
+        assert dialog._active_category == "Item"
+        assert dialog.card_list.count() == 1
+        assert dialog.card_title.text().startswith("I01")
         assert dialog.face_choose_button.isEnabled()
         assert dialog.back_choose_button.isEnabled()
+        assert dialog.back_box.title() == "物品卡背"
 
-        dialog.card_search.setText("I02")
+        dialog.category_tabs.setCurrentIndex(1)
+        assert dialog._active_category == "Location"
         assert dialog.card_list.count() == 1
         assert dialog.card_title.text().startswith("I02")
+        assert dialog.back_box.title() == "地点卡背"
 
-        dialog.card_search.setText("")
-        dialog.card_search.setText("不存在的卡")
+        dialog.card_search.setText("I01")
         assert dialog.card_list.count() == 0
         assert not dialog.face_choose_button.isEnabled()
-        assert dialog.back_choose_button.isEnabled(), "没选中卡时仍要能换通用卡背"
+        assert dialog.back_choose_button.isEnabled(), "没选中卡时仍要能换本类型卡背"
+
+        dialog.card_search.setText("")
+        dialog.category_tabs.setCurrentIndex(3)
+        assert dialog.content_stack.currentWidget() is dialog.common_panel
+        assert dialog.common_back_choose_button.isEnabled()
+        assert dialog.common_back_info.text().startswith("当前：")
     finally:
+        dialog.deleteLater()
+
+
+def test_card_art_dialog_choose_and_clear_category_back(tmp_path: Path) -> None:
+    from PyQt6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])  # noqa: F841
+    from ui.card_art_dialog import CardArtDialog
+
+    project = _make_project(tmp_path)
+    dialog = CardArtDialog(project["case_dir"], [("I01", "物品卡", "物品")])
+    try:
+        new_back = dialog.config.texture_for_guid(project["guids"]["new_back"])
+        dialog._pick_texture = lambda _title, _guid: new_back
+        dialog.back_choose_button.click()
+        assert dialog.config.category_back_guid("Item") == project["guids"]["new_back"]
+        assert dialog.back_clear_button.isEnabled()
+        assert "仅物品使用" in dialog.back_info.text()
+        assert dialog._dirty
+
+        dialog.back_clear_button.click()
+        assert dialog.config.category_back_guid("Item") is None
+        assert not dialog.back_clear_button.isEnabled()
+        assert "沿用通用卡背" in dialog.back_info.text()
+    finally:
+        dialog._dirty = False
         dialog.deleteLater()
 
 
@@ -374,5 +459,7 @@ def test_art_dialog_works_with_no_cards(tmp_path: Path) -> None:
         assert dialog.card_list.count() == 0
         assert not dialog.face_choose_button.isEnabled()
         assert dialog.back_choose_button.isEnabled()
+        dialog.category_tabs.setCurrentIndex(3)
+        assert dialog.common_back_choose_button.isEnabled()
     finally:
         dialog.deleteLater()

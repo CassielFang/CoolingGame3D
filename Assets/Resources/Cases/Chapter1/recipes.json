@@ -499,7 +499,7 @@
   },
   {
     "Id": "R019",
-    "Note": "[关卡一第二阶段] C23、C24、C25 ← 交谈 P01",
+    "Note": "[关卡一第二阶段] C23、C24、C25、I11 ← 交谈 P01",
     "Action": "Talk",
     "PrimaryCardId": "P01",
     "RequiredContextCardIds": [
@@ -514,7 +514,9 @@
       "C24",
       "C25"
     ],
-    "OutputCardIds": [],
+    "OutputCardIds": [
+      "I11"
+    ],
     "SetFlags": [],
     "OutputSceneId": null,
     "OutputQuestionPageIds": [],

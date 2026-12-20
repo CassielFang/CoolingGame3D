@@ -74,7 +74,7 @@ namespace CoolingGame.EditorTools
             importer.filterMode = FilterMode.Trilinear;
             importer.anisoLevel = 4;
             importer.sRGBTexture = true;
-            importer.maxTextureSize = isPortrait ? 1024 : 1024;
+            importer.maxTextureSize = isCardSurface ? 2048 : 1024;
 
             // 卡面 / 形状图要在运行时按 alpha 挤网格，必须保留 CPU 副本。
             // 立绘也会被当成人物卡面用（挤出人形卡），所以同样要可读；

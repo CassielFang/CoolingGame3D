@@ -229,8 +229,9 @@ namespace FocusTest
         /// </summary>
         public void RebuildGrid()
         {
+            // 网格统一按物品类型卡背的尺寸计算；物品卡背没单独配置时沿用原来的全局尺寸。
             Vector2 baseSize = cardProfile != null
-                ? CardFactory.ResolveCardSize(artCatalog, cardProfile)
+                ? CardFactory.ResolveCardSize(artCatalog, cardProfile, CoolingGame.Core.CardCategory.Item)
                 : new Vector2(0.26f, 0.30f);
             _cardWidth = baseSize.x;
             _cardHeight = baseSize.y;
