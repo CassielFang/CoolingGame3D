@@ -77,6 +77,13 @@ namespace CoolingGame.Core
         /// </summary>
         public bool RemoveNonPersonCards;
 
+        /// <summary>
+        /// 进入本节点时移除所有“已收起”的卡（即别的场景拿到的非跨场景卡），
+        /// 在 GrantCardIds 之前执行。用于剧情强制回到警局时把现场卡彻底清掉。
+        /// 跨场景卡与仍属于当前场景的卡不受影响。
+        /// </summary>
+        public bool RemoveParkedCards;
+
         public List<string> GrantCardIds = new List<string>();
 
         /// <summary>

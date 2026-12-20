@@ -513,6 +513,12 @@
           "Y": 1.45,
           "Scale": 1.0,
           "FlipX": false
+        },
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
         }
       },
       {
@@ -523,7 +529,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "是的，是的。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -533,7 +545,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "那怎么会这么干净呢？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -543,7 +561,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "神父一时语塞，雪莉便趁这个空挡示意了一下莫里森，一起将塞德里克带走了。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       }
     ]
   },
@@ -579,7 +603,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "您的动机是什么？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -589,7 +619,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "魔鬼上了我的身，每次到夜里，我都会出来杀人。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -779,7 +815,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "我们是不会诬陷一个好人的，如果你真的无辜，就一定有被放走的那一天，对吧。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -789,7 +831,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "塞德里克低垂着眼，没有任何反应，仿佛什么都没听见。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -799,7 +847,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "但我们放了你，没有新的凶手，媒体也会认为你是凶手吧。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -809,7 +863,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "那些记者，仿佛无孔不入，他们一定会不停的问你，无论你怎么拒绝，那些目光也不会从你的身上移开。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -819,7 +879,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "很快，他们就会发现，这个隐藏在深夜巷道里的杀人凶手，还是一个艺术家。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -829,7 +895,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "你在教堂中的画会被报道，你曾经画出的作品会被发现，那些艺术评论家将从你的画中解读出更多不一样的东西。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -839,7 +911,19 @@
         "RightDimmed": false,
         "Speaker": "莫里森",
         "Text": "你和他说这个干什么？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        },
+        "RightLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -849,7 +933,19 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "雪莉没有理会莫里森的问题。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        },
+        "RightLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -859,7 +955,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "卷进杀人案，然后名声鹊起，是不是？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -869,7 +971,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "我没有。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -879,7 +987,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "没有什么？没有杀人，还是没有想过这样的好事。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -889,7 +1003,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "我，我不会用这样的手段。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -899,7 +1019,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "没关系，现在也只能想想，这样的事已经不会发生了。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -909,7 +1035,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "雪莉有意停顿了一下，看着塞德里克的反应，但塞德里克在刚刚的反驳后，就又恢复了先前的沉默。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -919,7 +1051,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "刚刚有一个人来自首了。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -929,7 +1067,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "他拿出了杀死约翰·卡林顿时的衣物，现在所有的注意力都会集中到他的身上。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -939,7 +1083,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "来自首的人，就是收留你的哈罗德神父。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -949,7 +1099,13 @@
         "RightDimmed": false,
         "Speaker": "旁白",
         "Text": "塞德里克依然凝视着自己被铐住的双手，但听到这里，不自觉的轻轻的抽了一下鼻子。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -959,7 +1115,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "这个动作没有逃过雪莉的眼睛，莫里森也隐约意识到，雪莉的语言策略可能比自己的威胁更有用。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -969,7 +1131,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "你的画我们在教堂看过，不得不说，以你的年龄，你的技艺足称精深。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -979,7 +1147,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "如果有评论家给出高评价，或者有人用大价钱买下，便可以出人头地，甚至有机会名留艺术史。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -989,7 +1163,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "但是没有。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -999,7 +1179,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "没有人赏识你，没有人认可你的画，你一次次碰壁，一年年蹉跎岁月。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1009,7 +1195,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "在耗尽财富和耐心之后，你开始反思，也许开始时，你想的是自己的画技尚不成熟，自己的风格还不够有特色。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1019,7 +1211,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "时间长了，你开始憎恨那些富人，那些不识货的家伙，那些不明白你作品价值，高高在上的家伙，尤其是，他们还来教堂祈祷，还去做慈善，真是虚伪啊。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1029,7 +1227,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "……",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1039,7 +1243,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "塞德里克把头偏到了一边。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1049,7 +1259,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "可是你遇到了哈罗德神父。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1059,7 +1275,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "他认可了你的画，给了你能维持生计的工作。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1169,7 +1391,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "雪莉拿出了从祭坛上采集的颜料。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1179,7 +1407,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "你把祭坛上的白色颜料，沾到了受害者的身上，恐怕你自己都没有注意到。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -1189,7 +1423,13 @@
         "RightDimmed": false,
         "Speaker": "旁白",
         "Text": "塞德里克难以置信的看着雪莉，激动的呼吸逐渐平缓。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2065,7 +2305,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "你在这里工作？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2075,7 +2321,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "对，这里墙壁、祭坛上的彩绘，都是我画的。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2085,7 +2337,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "九月四日和九月十七日的夜晚，你在哪里？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2095,7 +2353,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "在教堂，白天教堂要举行各种仪式，我只能在晚上画。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2105,7 +2369,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "谁能证明？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2115,7 +2385,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "哈罗德神父。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2125,7 +2401,13 @@
         "RightDimmed": true,
         "Speaker": "旁白",
         "Text": "雪莉盯着塞德里克长期昼夜颠倒形成的黑眼圈和胡茬，然后将目光放在了他的衣服上。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2135,7 +2417,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "你……你只有这一套衣服吗？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2145,7 +2433,13 @@
         "RightDimmed": false,
         "Speaker": "塞德里克",
         "Text": "是的，我没有太多钱买其他衣服。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2155,7 +2449,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "那就怪了。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       }
     ]
   },
@@ -2297,7 +2597,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "神父，我是莫里森的副手，能问您一些问题吗？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2307,7 +2613,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "嗯，请您问吧。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2317,7 +2629,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "这位塞德里克先生是您招募的，还是教区主教指派的？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2327,7 +2645,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "嗯，是我见他需要帮助，教堂也需要一位绘制彩绘的画师，我便招募了他。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2337,7 +2661,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "原来如此。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2347,7 +2677,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "塞德里克之前的画我也看过，他画得很不错，也需要一份工作维生，他绝不会做杀人的事的。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2357,7 +2693,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "死者和凶手发生过搏斗，凶手的衣服恐怕会沾血，您有见过塞德里克穿过其他的衣物吗？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2367,7 +2709,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "这，没有，没有。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2377,7 +2725,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "您确定吗？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2387,7 +2741,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "确定。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       }
     ]
   },
@@ -2403,7 +2763,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "神父，这里也是塞德里克在画的吗？",
-        "ImageArtKey": "祭坛彩绘"
+        "ImageArtKey": "祭坛彩绘",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2413,7 +2779,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "嗯，是的，他这几天夜里，都在画这幅祭坛彩绘，这也是所有画中的重点，除了绘画，还要雕刻和镶嵌出圣像。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2433,7 +2805,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "这里这么多的画，用到的的颜料都是塞德里克自己买的吗？得花不少钱吧？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       },
       {
         "Kind": "Line",
@@ -2443,7 +2821,13 @@
         "RightDimmed": false,
         "Speaker": "哈罗德神父",
         "Text": "这倒不是，教堂画用到的颜料是教会专属的。",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "LeftLayout": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Scale": 1.0,
+          "FlipX": true
+        }
       }
     ]
   },

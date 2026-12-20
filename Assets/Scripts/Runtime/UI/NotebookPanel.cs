@@ -325,6 +325,17 @@ namespace CoolingGame.Runtime.UI
             _slideRoutine = StartCoroutine(SlideOut());
         }
 
+        /// <summary>立刻合上笔记本（不播滑出动画）。完成问题页后流程自动推进时用。</summary>
+        public void CloseImmediate()
+        {
+            if (root == null || !root.gameObject.activeSelf)
+            {
+                return;
+            }
+
+            HideImmediate();
+        }
+
         private IEnumerator SlideOut()
         {
             float duration = Mathf.Max(0.01f, slideDuration * 0.8f);

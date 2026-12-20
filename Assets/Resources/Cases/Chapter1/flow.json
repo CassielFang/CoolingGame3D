@@ -70,12 +70,12 @@
       "DisplayName": "第三阶段：警局结案",
       "EnterGates": [],
       "SwitchToSceneId": "S00",
-      "ClearCards": true,
-      "RemoveNonPersonCards": false,
+      "ClearCards": false,
+      "RemoveNonPersonCards": true,
+      "RemoveParkedCards": true,
       "GrantCardIds": [
-        "MP01",
-        "MP02",
-        "I00"
+        "P08",
+        "I12"
       ],
       "AddQuestionPageIds": [
         "Q05"
@@ -128,36 +128,6 @@
     },
     {
       "Id": "ST5",
-      "Kind": "Stage",
-      "CaseStage": "Stage2",
-      "DisplayName": "Q05 后揭示",
-      "EnterGates": [],
-      "SwitchToSceneId": "S00",
-      "ClearCards": false,
-      "RemoveNonPersonCards": true,
-      "GrantCardIds": [
-        "P08",
-        "I12",
-        "I13",
-        "P02"
-      ],
-      "AddQuestionPageIds": [],
-      "AddQuestionPagesToFront": false,
-      "RemoveQuestionPageIds": [],
-      "SetFlags": [],
-      "EnterDialogueId": null,
-      "EnterNewspaperId": null,
-      "CompletedGate": {
-        "Kind": "RecipePerformed",
-        "TargetId": "R030",
-        "Count": 1
-      },
-      "CompletedDialogueId": null,
-      "CompletedNewspaperId": null,
-      "NextNodeId": "ST6"
-    },
-    {
-      "Id": "ST6",
       "Kind": "Ending",
       "CaseStage": "None",
       "DisplayName": "结案",

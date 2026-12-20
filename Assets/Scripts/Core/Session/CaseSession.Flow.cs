@@ -187,6 +187,13 @@ namespace CoolingGame.Core
                     RemoveNonPersonCards();
                 }
 
+                // 4.6 剧情强制换场景时，把已经被收起（属于别的场景）的卡彻底移除。
+                //     跨场景卡和仍属于当前场景的卡不受影响。
+                if (node.RemoveParkedCards)
+                {
+                    RemoveParkedCards();
+                }
+
                 // 5. 发牌（正面朝上）。标了 GrantCardsAfterEnterDialogue 的节点先跳过，
                 //    等表现层把开场对白播完再调 ReleaseDeferredCardGrants()。
                 if (node.GrantCardsAfterEnterDialogue

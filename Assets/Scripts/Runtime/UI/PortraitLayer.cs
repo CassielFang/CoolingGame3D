@@ -112,6 +112,7 @@ namespace CoolingGame.Runtime.UI
 
         // 桌面常驻的办案人阴影底线：对白 HideAll / 换人后都回到这里，直到玩家主动清空桌面。
         private Texture2D _deskTexture;
+        private bool _deskFlipX;
 
         // 归位点。用 localPosition 记：换图改 sizeDelta 不会动它。
         private Vector3 _leftHome;
@@ -215,9 +216,10 @@ namespace CoolingGame.Runtime.UI
         /// 办案人选中后常驻在左侧阴影里。之后对白让同一张图亮起时，会自然呈现“从阴影里出来”的效果；
         /// 对白/黑屏结束后 HideAll 又把这张图收回阴影。
         /// </summary>
-        public void ShowDeskPortrait(Texture2D texture)
+        public void ShowDeskPortrait(Texture2D texture, bool flipX = false)
         {
             _deskTexture = texture;
+            _deskFlipX = flipX;
             _leftDesiredLayout = null;
             _rightDesiredLayout = null;
             _leftDesiredProfile = null;
@@ -236,6 +238,7 @@ namespace CoolingGame.Runtime.UI
         public void ClearDeskPortrait()
         {
             _deskTexture = null;
+            _deskFlipX = false;
             HideAll();
         }
 
@@ -807,7 +810,17 @@ namespace CoolingGame.Runtime.UI
             VisualNovelImageProfile profile = isLeft ? _leftDesiredProfile : _rightDesiredProfile;
             Vector3 baseScale = isLeft ? _leftBaseScale : _rightBaseScale;
             target.rectTransform.localScale = baseScale * layout.Scale * VisualNovelImageProfiles.Scale(profile);
-            target.uvRect = VisualNovelImageProfiles.UvRect(profile, layout.FlipX);
+            bool flipX = layout.FlipX;
+            if (isLeft
+                && _leftDesiredLayout == null
+                && _leftDesiredProfile == null
+                && _deskTexture != null
+                && target.texture == _deskTexture)
+            {
+                flipX = flipX || _deskFlipX;
+            }
+
+            target.uvRect = VisualNovelImageProfiles.UvRect(profile, flipX);
 
             if (isLeft)
             {

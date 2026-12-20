@@ -675,13 +675,21 @@ namespace CoolingGame.Runtime.Presentation
                 RefreshAreaFrame();
 
                 // 开局手牌直接摆到桌上（构造期没有订阅者，靠这里补生成）
-                foreach (CardState card in _session.Cards)
+                // 跳进度回放后会话里可能已经有较多牌，这里统一按桌面区域内的网格摆放。
+                IReadOnlyList<CardState> initialCards = _session.Cards;
+                for (int i = 0; i < initialCards.Count; i++)
                 {
-                    EnsureView(card);
+                    EnsureView(initialCards[i], i, initialCards.Count);
                 }
 
                 // 按当前地点摆好地点卡（警局里不该出现"前往警察局"）
                 RefreshCardVisibility();
+
+                // 跳进度回放时报纸事件发生在订阅之前，这里补上最近一份报纸的提示与阅读目标。
+                if (!string.IsNullOrEmpty(_session.LastNewspaperId))
+                {
+                    OnNewspaper(_session.LastNewspaperId);
+                }
 
                 // 开局第一张牌先闪一圈外描边，提示玩家从这里开始；
                 // 之后 MP01 出现时再接管为办案人教学。
@@ -1361,7 +1369,7 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             Texture2D portrait = artCatalog.PortraitOf(PortraitKeyOf(cardId));
-            _portraits.ShowDeskPortrait(portrait);
+            _portraits.ShowDeskPortrait(portrait, cardId == "MP02");
         }
 
         private void SelectPrimary(string cardId)
@@ -1625,10 +1633,14 @@ namespace CoolingGame.Runtime.Presentation
             Rigidbody body = view.GetComponent<Rigidbody>();
             if (body != null)
             {
+                // 先清零速度再切 kinematic，避免在 kinematic 刚体上赋值速度产生告警
+                if (!body.isKinematic)
+                {
+                    body.linearVelocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                }
                 body.isKinematic = true;
                 body.useGravity = false;
-                body.linearVelocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
             }
 
             Collider col = view.GetComponent<Collider>();
@@ -2104,11 +2116,18 @@ namespace CoolingGame.Runtime.Presentation
             RefreshCardVisibility();
         }
 
-        private void EnsureView(CardState card)
+        private void EnsureView(CardState card, int index, int total)
         {
-            // 开局手牌摆在桌面中间，不飞
-            int index = _views.Count;
-            SpawnAt(card, new Vector3((index - 0.5f) * 0.34f, restHeight, 0f));
+            // 开局手牌 / 跳进度落地：在桌面区域内排成网格，不飞
+            int columns = Mathf.Clamp(total, 1, 5);
+            int rows = Mathf.CeilToInt(total / (float)columns);
+            float spacingX = Mathf.Min(0.5f, (playAreaSize.x - 0.2f) / columns);
+            float spacingZ = Mathf.Min(0.55f, (playAreaSize.y - 0.2f) / rows);
+            int column = index % columns;
+            int row = index / columns;
+            float x = playAreaCenter.x + (column - (columns - 1) * 0.5f) * spacingX;
+            float z = playAreaCenter.y + (row - (rows - 1) * 0.5f) * spacingZ;
+            SpawnAt(card, new Vector3(x, restHeight, z));
         }
 
         private static Quaternion CardYawRotation(CardState card)
@@ -3021,14 +3040,16 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             // 问题页填完、流程其实已经在等推进（例如 Q05 填完等 ST4 发牌），
-            // 但玩家还停在笔记本里时自动把笔记本收回桌面，不用玩家再手动点关闭。
+            // 但玩家还停在笔记本里时直接合上笔记本回到桌面，不用玩家再手动点关闭。
+            // 注意用 CloseImmediate：滑出动画要等闭合并触发 Closed 才结束，每帧再调 Close 会把动画重启，
+            // 笔记本永远合不上，流程也就永远卡在 Notebook 状态。
             if (State == PlayerState.Notebook
                 && _notebook != null
                 && _notebook.IsOpen
                 && _session != null
                 && _session.HasPendingAdvance)
             {
-                _notebook.Close();
+                _notebook.CloseImmediate();
             }
 
             // 即使状态没有变化（例如一次同步行动刚结束，状态本来就叫 Normal），

@@ -32,6 +32,9 @@ namespace CoolingGame.Core
 
         private readonly HashSet<string> _shownNewspaperIds = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>最近一次触发过的报纸 ID；跳进度回放后用来恢复提示与阅读目标。</summary>
+        private string _lastNewspaperId;
+
         /// <summary>
         /// 当前流程节点进入之后成功执行过的配方 ID（RecipePerformed 门控用）。
         /// 每次进入新节点清空：阶段 2 提前做掉的 R030 不能把 ST4 直接带过去。
@@ -172,6 +175,9 @@ namespace CoolingGame.Core
         public bool IsStarted => _started;
 
         public bool IsEnded => _ended;
+
+        /// <summary>最近一次触发过的报纸 ID（没有则为 null）。</summary>
+        public string LastNewspaperId => _lastNewspaperId;
 
         /// <summary>结案页（先看最终的，再退到最后一个在册页）。</summary>
         public QuestionPageModel FinalPage
@@ -943,6 +949,8 @@ namespace CoolingGame.Core
                 return;
             }
 
+            _lastNewspaperId = newspaperId;
+
             if (_bundle.FindNewspaper(newspaperId) == null)
             {
                 // 数据里没有这张报纸：静默跳过
@@ -960,12 +968,15 @@ namespace CoolingGame.Core
                 foreach (string cardId in recipe.ConsumedCardIds)
                 {
                     CardState card = GetCard(cardId);
-                    if (card == null || card.Zone == CardZone.Consumed)
+                    // 被收起（停放）的牌 Zone 也是 Consumed，但它是可还原的寄存牌，不是已消耗的牌。
+                    if (card == null || (card.Zone == CardZone.Consumed && !card.IsParked))
                     {
                         continue;
                     }
 
+                    // 消耗掉的牌不能再被换场时的 ParkOrRestoreCards 当成「寄存在别处的牌」还原。
                     card.Zone = CardZone.Consumed;
+                    card.IsParked = false;
                     card.IsNew = false;
                     result.ConsumedCardIds.Add(card.Id);
                 }
@@ -976,12 +987,13 @@ namespace CoolingGame.Core
             {
                 foreach (CardState card in context)
                 {
-                    if (card.Zone == CardZone.Consumed)
+                    if (card.Zone == CardZone.Consumed && !card.IsParked)
                     {
                         continue;
                     }
 
                     card.Zone = CardZone.Consumed;
+                    card.IsParked = false;
                     card.IsNew = false;
                     result.ConsumedCardIds.Add(card.Id);
                 }
@@ -1028,6 +1040,37 @@ namespace CoolingGame.Core
             }
 
             removedIds.Reverse(); // 按原桌面顺序通知
+            CardsRemoved?.Invoke(removedIds);
+        }
+
+        /// <summary>
+        /// 移除当前会话里所有被收起的卡（别的场景拿到的非跨场景卡）。
+        /// 用于剧情换场景时把现场卡彻底清掉；跨场景卡不受影响。
+        /// </summary>
+        private void RemoveParkedCards()
+        {
+            var removedIds = new List<string>();
+            for (int i = _orderedCards.Count - 1; i >= 0; i--)
+            {
+                CardState card = _orderedCards[i];
+                if (card == null || !card.IsParked)
+                {
+                    continue;
+                }
+
+                _orderedCards.RemoveAt(i);
+                _cards.Remove(card.Id);
+                card.Zone = CardZone.Consumed;
+                card.IsParked = false;
+                removedIds.Add(card.Id);
+            }
+
+            if (removedIds.Count == 0)
+            {
+                return;
+            }
+
+            removedIds.Reverse();
             CardsRemoved?.Invoke(removedIds);
         }
 

@@ -526,12 +526,11 @@ DIALOGUE_BINDINGS: dict[str, list[str]] = {
 
 #: 阶段 → 主线剧情（「关卡流程对话」那张表）
 #: 新流程：ST1 完成 VN01；ST2 进入播「三天后」黑屏 + 完成播 VN02；
-#: ST4 是第四阶段收束（无对白）；ST5 是揭示节点（无对白）；ST6 结局播 VN26
-#: （VN26 首句配图「染血的衣服」）。
+#: ST4 是第四阶段收束（无对白）；ST5 结局播 VN26（VN26 首句配图「染血的衣服」）。
 FLOW_DIALOGUES: dict[str, dict[str, str]] = {
     "ST1": {"completed": "VN01"},  # 第一阶段结束：雪莉登场
     "ST2": {"enter": ST2_ENTER_DIALOGUE_ID, "completed": "VN02"},  # 三天后黑屏 → 带走塞德里克
-    "ST6": {"enter": UNTITLED_ID},  # 结局（原 ST5）
+    "ST5": {"enter": UNTITLED_ID},  # 结局
 }
 
 #: 报纸 → 哪里触发（配方完成时挂 OutputNewspaperId / 阶段完成时挂 CompletedNewspaperId）

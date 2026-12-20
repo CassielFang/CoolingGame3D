@@ -186,27 +186,26 @@ def test_real_case_has_no_drc_errors() -> None:
 
 
 def test_real_case_flow_is_configured() -> None:
-    """新流程：ST1 / ST2 / ST3 / ST4(Stage3) / ST5(揭示) / ST6(Ending)。"""
+    """新流程：ST1 / ST2 / ST3(P08,I12 揭示)/ST4(Stage3 收束)/ST5(Ending)。"""
     bundle = load_bundle(REAL_CASE)
     assert not flow_is_placeholder(bundle), "真实案件的流程不该还是占位骨架"
-    assert [n.id for n in bundle.flow.nodes] == ["ST1", "ST2", "ST3", "ST4", "ST5", "ST6"], (
-        "新流程应为 ST1/ST2/ST3/ST4(Stage3)/ST5(揭示)/ST6(Ending)"
+    assert [n.id for n in bundle.flow.nodes] == ["ST1", "ST2", "ST3", "ST4", "ST5"], (
+        "新流程应为 ST1/ST2/ST3(P08,I12)/ST4(Stage3)/ST5(Ending)"
     )
     nodes = {node.id: node for node in bundle.flow.nodes}
-    for stage_id in ("ST1", "ST2", "ST3", "ST4", "ST5"):
+    for stage_id in ("ST1", "ST2", "ST3", "ST4"):
         assert nodes[stage_id].kind is FlowNodeKind.Stage, f"{stage_id} 应为 Stage"
-    assert nodes["ST6"].kind is FlowNodeKind.Ending, "ST6 应为 Ending"
-    assert nodes["ST6"].next_node_id is None
+    assert nodes["ST5"].kind is FlowNodeKind.Ending, "ST5 应为 Ending"
+    assert nodes["ST5"].next_node_id is None
     assert nodes["ST1"].next_node_id == "ST2"
     assert nodes["ST2"].next_node_id == "ST3"
     assert nodes["ST3"].next_node_id == "ST4"
     assert nodes["ST4"].next_node_id == "ST5"
-    assert nodes["ST5"].next_node_id == "ST6"
 
 
 def test_real_case_new_flow_fields() -> None:
-    """新字段契约：ST2 插前/移除 Q03、ST3 清 Q01/Q02/Q04 并加 Q05、
-    ST4(Stage3) 移除非人物卡 + RecipePerformed(R033)、ST5 揭示 + RecipePerformed(R030)。"""
+    """新字段契约：ST2 插前/移除 Q03、ST3 换场到警局发 P08/I12 并清 Q01/Q02/Q04 加 Q05、
+    ST4(Stage3) 移除非人物卡 + RecipePerformed(R033)、ST5 结局清桌播 VN26。"""
     bundle = load_bundle(REAL_CASE)
     nodes = {node.id: node for node in bundle.flow.nodes}
 
@@ -217,15 +216,19 @@ def test_real_case_new_flow_fields() -> None:
     assert "Q03" in st2.remove_question_page_ids
     assert "Q04" not in st2.remove_question_page_ids
 
-    # ST3：Q04 完成后进入 ST3，移除 Q01/Q02/Q04 并追加 Q05
+    # ST3：Q04 完成后回到警局，不清桌（人物卡保留）；移除教堂相关非人物卡与已收起的现场人物卡；
+    # 移除 Q01/Q02/Q04 并追加 Q05；按设定集发 P08/I12（不再重发 I00）。
     st3 = nodes["ST3"]
     assert st3.case_stage is CaseStage.Stage2
+    assert st3.switch_to_scene_id == "S00"
+    assert not st3.clear_cards, "ST3 不应清桌"
+    assert st3.remove_non_person_cards, "ST3 应移除教堂相关的非人物卡（I10/I11 等）"
+    assert st3.remove_parked_cards, "ST3 应移除教堂现场卡（P01/P02 等）"
     assert set(st3.remove_question_page_ids) == {"Q01", "Q02", "Q04"}
     assert st3.add_question_page_ids == ["Q05"]
-    # ST3 清桌后重发 MP01/MP02/I00；I11 由 R025/R026（调查 I00）在新版设定集里产出。
-    assert st3.clear_cards, "ST3 应清桌"
-    assert st3.grant_card_ids == ["MP01", "MP02", "I00"], "ST3 重发两张人物卡与 I00"
-    assert "I11" not in st3.grant_card_ids
+    assert st3.grant_card_ids == ["P08", "I12"], "ST3 应发 P08 与 I12"
+    assert "I00" not in st3.grant_card_ids
+    assert st3.enter_newspaper_id == "N03"
 
     # ST4：第四阶段（Stage3）。不整桌清卡，只移除旧非人物卡；只补 I13 / P02；
     # 门控 = 本节点内执行 R033「调查 I13」
@@ -239,22 +242,15 @@ def test_real_case_new_flow_fields() -> None:
     assert gate.kind is GateKind.RecipePerformed
     assert gate.target_id == "R033"
 
-    # ST5（原 ST4）：旧揭示节点，移除旧非人物卡后发 P08/I12/I13/P02，门控 R030
+    # ST5：结局节点，清桌后播 VN26，不再有 gate / next
     st5 = nodes["ST5"]
-    assert st5.case_stage is CaseStage.Stage2
-    assert st5.remove_non_person_cards
-    assert st5.grant_card_ids == ["P08", "I12", "I13", "P02"]
-    gate = st5.completed_gate
-    assert gate is not None
-    assert gate.kind is GateKind.RecipePerformed
-    assert gate.target_id == "R030"
+    assert st5.kind is FlowNodeKind.Ending
+    assert st5.case_stage is CaseStage.NONE
+    assert st5.clear_cards is True
+    assert st5.enter_dialogue_id == "VN26"
+    assert st5.completed_gate is None and st5.next_node_id is None
 
-    # 空产出的 R030：阶段 2 可执行；R033：阶段 3 可执行，成功 Perform 过即算（产出为空也算）
-    r030 = next(r for r in bundle.recipes if r.id == "R030")
-    assert r030.required_case_stage is CaseStage.Stage2
-    assert not r030.output_card_ids and not r030.output_clue_ids
-    assert not r030.output_question_page_ids
-    assert not r030.consumed_card_ids
+    # R033：阶段 3 可执行，成功 Perform 过即算（产出为空也算）
     r033 = next(r for r in bundle.recipes if r.id == "R033")
     assert r033.required_case_stage is CaseStage.Stage3
     assert r033.primary_card_id == "I13"
@@ -265,57 +261,56 @@ def test_real_case_new_flow_fields() -> None:
 
 
 def test_real_case_new_flow_auto_play() -> None:
-    """自动回放要真的走到 Ending，R033 在 ST4、R030 在 ST5 各执行一次，
+    """自动回放要真的走到 Ending，R033 只在 ST4 执行一次，
     Q01/Q02 移除后不再要求完成。"""
     bundle = load_bundle(REAL_CASE)
     result = auto_play(bundle)
 
     assert result.solved, result.text()[-1500:]
-    assert result.ended, "必须真的进入 ST6 Ending 节点"
+    assert result.ended, "必须真的进入 ST5 Ending 节点"
     assert result.stuck_at == ""
-    assert result.nodes_entered == ["ST1", "ST2", "ST3", "ST4", "ST5", "ST6"]
+    assert result.nodes_entered == ["ST1", "ST2", "ST3", "ST4", "ST5"]
     assert result.clues == 34, f"应该拿到全部 34 条线索，实际 {result.clues}"
 
     # Q01/Q02 在 ST3 进入时被移除（此时还没填满，属于设定取舍），不要求完成；
     # 完成过的是 Q03、Q04、Q05。
     assert result.completed_pages == {"Q03", "Q04", "Q05"}
 
-    # 空产出的 R033 只在 ST4 执行一次，R030 只在 ST5 执行一次（阶段不匹配的节点不提前执行）
+    # 空产出的 R033 只在 ST4 执行一次；旧的 R030 揭示节点已删除，不应再被触发
     r033_nodes = [node for node, recipe in result.fired_recipes if recipe == "R033"]
     assert r033_nodes == ["ST4"], f"R033 应在 ST4 执行一次，实际 {r033_nodes}"
-    r030_nodes = [node for node, recipe in result.fired_recipes if recipe == "R030"]
-    assert r030_nodes == ["ST5"], f"R030 应在 ST5 执行一次，实际 {r030_nodes}"
+    assert all(recipe != "R030" for _, recipe in result.fired_recipes)
     # 空产出配方也要在回放记录里留下执行痕迹（否则只看到门控「已执行」却查不到执行过什么）
-    assert "R033 调查" in result.text() and "R030 调查" in result.text(), result.text()[-800:]
+    assert "R033 调查" in result.text(), result.text()[-800:]
     assert "空产出" in result.text()
 
-    # 问题本顺序：ST2 插前 Q04；ST3 移除三页后只剩 Q05；ST4/ST5/ST6 保持 Q05
+    # 问题本顺序：ST2 插前 Q04；ST3 移除三页后只剩 Q05；ST4/ST5 保持 Q05
     assert result.pages_by_node["ST2"][0] == "Q04"
     assert result.pages_by_node["ST3"] == ["Q05"]
     assert result.pages_by_node["ST4"] == ["Q05"]
     assert result.pages_by_node["ST5"] == ["Q05"]
-    assert result.pages_by_node["ST6"] == ["Q05"]
+
+    # ST3 回警局时移除教堂现场卡（P01/P02 等）与旧非人物卡 I10（旧 I11 也在此清掉）；
+    # 人物卡与补发的 P08/I12 保留；随后 ST3 内 P08 交谈得 I00、调查 I00 重新产出 I11
+    st3_board = result.board_by_node["ST3"]
+    for gone in ("P01", "P02", "I10"):
+        assert gone not in st3_board, f"{gone} 不应在 ST3 桌面上"
+    for kept in ("MP01", "MP02", "P08", "I12", "I00", "I11"):
+        assert kept in st3_board, f"{kept} 应在 ST3 桌面上"
 
     # ST4 进入时移除旧非人物卡（保留人物卡），只补 I13/P02；旧的 I10/S04/I00 不回来
     board = result.board_by_node["ST4"]
-    for gone in ("I10", "S04", "I00", "I11", "P01"):
+    for gone in ("I10", "S04", "I00", "I11"):
         assert gone not in board, f"{gone} 不应在 ST4 桌面上"
-    for kept in ("I13", "P02", "MP01", "MP02"):
+    for kept in ("I13", "P02", "MP01", "MP02", "P08"):
         assert kept in board, f"{kept} 应在 ST4 桌面上"
 
-    # ST5（原 ST4 揭示节点）在 R033 后进入：移除旧非人物卡后发 P08/I12/I13/P02
-    board5 = result.board_by_node["ST5"]
-    for gone in ("I10", "S04", "P01"):
-        assert gone not in board5, f"{gone} 不应在 ST5 桌面上"
-    for kept in ("I00", "I11", "I12", "I13", "P02", "MP01", "MP02", "P08"):
-        assert kept in board5, f"{kept} 应在 ST5 桌面上"
-
-    # ST6 清桌面
-    assert result.board_by_node["ST6"] == set()
+    # ST5 清桌面
+    assert result.board_by_node["ST5"] == set()
 
 
 def test_real_case_i11_rederived_in_st3() -> None:
-    """ST3 清桌后 I11 被清掉，由 R025/R026（调查 I00）重新产出，再被 R027 使用。"""
+    """ST3 不再清桌；I11 由 R025/R026（调查 P08 给回的 I00）重新产出，再被 R027/R031/R032 使用。"""
     bundle = load_bundle(REAL_CASE)
     result = auto_play(bundle)
     assert result.solved, result.text()[-1500:]
@@ -344,7 +339,7 @@ def test_real_case_dialogue_and_card_bindings() -> None:
     assert nodes["ST2"].completed_newspaper_id is None, "N03 已从 ST2 完成挪到 ST3 进入"
     assert nodes["ST3"].enter_newspaper_id == "N03"
     assert nodes["ST3"].completed_newspaper_id is None
-    assert nodes["ST6"].enter_dialogue_id == "VN26", "结局对白挂在 ST6 进入"
+    assert nodes["ST5"].enter_dialogue_id == "VN26", "结局对白挂在 ST5 进入"
 
     # VN04/VN05 从 R001 移到 R002/R003（分别调查 I01/I02）
     assert recipes["R001"].show_dialogue_ids == []

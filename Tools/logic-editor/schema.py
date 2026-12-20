@@ -428,6 +428,9 @@ class FlowNode(Contract):
     #: （Location/Item，已收起的旧卡与占位卡也算），保留人物卡；随后才发牌，
     #: 所以本节点新发的 I12/I13 不会被误删。C# 对应 FlowNodeData.RemoveNonPersonCards。
     remove_non_person_cards: bool = False
+    #: 进入节点时移除所有已收起的卡（别的场景拿到的非跨场景卡），在 GrantCardIds 之前执行。
+    #: C# 对应 FlowNodeData.RemoveParkedCards。ST3 回警局时用来清掉教堂现场卡（I11 等）。
+    remove_parked_cards: bool = False
     grant_card_ids: list[str] = Field(default_factory=list)
     #: 进入节点时先记下 GrantCardIds，等 EnterDialogueId 对白播完后再发（C# 用
     #: CaseSession.ReleaseDeferredCardGrants() 释放）。当前 ST2 使用；无界面的

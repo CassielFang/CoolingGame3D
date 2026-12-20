@@ -441,6 +441,23 @@ class Engine:
                     + "、".join(f"{card_id}「{self.card_name(card_id)}」" for card_id in removed)
                 )
 
+        # 4.6 剧情强制换场景后，彻底移除已收起的现场人物卡（C# 里是 IsParked 的非跨场景卡）。
+        #     play.py 没有记录卡牌的原场景，这里用“非跨场景”近似（ST3 回警局时即 P01/P02）。
+        #     与 C# 顺序一致：先 RemoveNonPersonCards，再 RemoveParkedCards，最后发牌。
+        if node.remove_parked_cards:
+            removed_parked = [
+                card_id
+                for card_id in sorted(state.desk)
+                if (card := self.cards.get(card_id)) is not None and not card.cross_scene
+            ]
+            for card_id in removed_parked:
+                state.desk.discard(card_id)
+            if removed_parked:
+                lines.append(
+                    "    移除现场卡："
+                    + "、".join(f"{card_id}「{self.card_name(card_id)}」" for card_id in removed_parked)
+                )
+
         # ST2 等节点的牌要等开场对白播完才发。play.py 没有表现层，进入节点即视为
         # 对白已经播完，所以状态上仍在这次 enter_node 结束前发牌，只是记录顺序放到对白之后。
         deferred_grants = bool(node.grant_cards_after_enter_dialogue and node.enter_dialogue_id)

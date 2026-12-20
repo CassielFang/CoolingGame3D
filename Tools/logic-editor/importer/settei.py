@@ -772,12 +772,12 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
 
 
 def build_flow(log: ReviewLog) -> Flow:
-    """阶段流程：ST1 两起命案 → ST2 警局出发前往教堂 → ST3 警局结案
-    → ST4 第四阶段收束（R033）→ ST5 Q05 后揭示（R030）→ ST6 结局。
+    """阶段流程：ST1 两起命案 → ST2 警局出发前往教堂 → ST3 回警局结案（发 P08/I12）
+    → ST4 第四阶段收束（R033，发 I13/P02）→ ST5 结局。
 
     机制部分（换场景 / 发牌 / 问题页增删 / 推进条件 / 清旧非人物卡）在这里落实；
     台词与报纸先留空，由 importer/wenan.py 的 ``bind_to_recipes`` 按绑定表挂上
-    （ST1 完成 VN01、ST2 进入 VN27 / 完成 VN02、ST3 进入报纸 N03、ST6 进入 VN26；
+    （ST1 完成 VN01、ST2 进入 VN27 / 完成 VN02、ST3 进入报纸 N03、ST5 进入 VN26；
     开场黑屏 VN00 挂在 case.json 的 OpeningDialogueId 上）。这样两边各维护一份
     数据、重新导入任意一边都不会把对方挂好的剧情清掉。
     """
@@ -820,23 +820,27 @@ def build_flow(log: ReviewLog) -> Flow:
                 completed_gate=Gate(kind=GateKind.QuestionPageCompleted, target_id="Q04"),
                 next_node_id="ST3",
             ),
-            # 第三阶段：回警局结案。清桌后重发两张人物卡与 I00（加页在发牌之前），
-            # 便于新配方 R025/R026/R027 用 I00 继续调查；N03 在进入本节点时弹出。
+            # 第三阶段：回警局结案。不清桌（人物卡保留）：清掉教堂相关的非人物卡（I10/I11 等），
+            # 并移除已收起的教堂现场人物卡（P01/P02）；
+            # 按设定集补发 P08「监牢中的塞德里克」与 I12「画师的短刀」，并弹出报纸 N03。
+            # Q05 插在问题本里；玩家通过 P08 交谈得 I00、I00 调查得 I11、再用 I11/I00
+            # 调查得 C34，填完 Q05 才能进入下一阶段。
             FlowNode(
                 id="ST3",
                 kind=FlowNodeKind.Stage,
                 case_stage=CaseStage.Stage2,
                 display_name="第三阶段：警局结案",
                 switch_to_scene_id="S00",
-                clear_cards=True,
-                grant_card_ids=["MP01", "MP02", "I00"],
+                remove_non_person_cards=True,
+                remove_parked_cards=True,
+                grant_card_ids=["P08", "I12"],
                 add_question_page_ids=["Q05"],
                 remove_question_page_ids=["Q01", "Q02", "Q04"],
                 completed_gate=Gate(kind=GateKind.QuestionPageCompleted, target_id="Q05"),
                 next_node_id="ST4",
             ),
             # 第四阶段（收束）：Q05 完成后进入。保留人物卡，清掉旧的非人物卡，
-            # 只补 I13 / P02；执行 R033「调查 I13」成功后才进入揭示节点。
+            # 补发 I13 / P02；执行 R033「调查 I13」成功后直接进入结局。
             FlowNode(
                 id="ST4",
                 kind=FlowNodeKind.Stage,
@@ -848,22 +852,9 @@ def build_flow(log: ReviewLog) -> Flow:
                 completed_gate=Gate(kind=GateKind.RecipePerformed, target_id="R033"),
                 next_node_id="ST5",
             ),
-            # 揭示节点：R033 完成后进入。先清掉旧的非人物卡（保留人物卡），再发
-            # P08 / I12 / I13 / P02；执行 R030「调查 I13」成功后才进入结局。
-            FlowNode(
-                id="ST5",
-                kind=FlowNodeKind.Stage,
-                case_stage=CaseStage.Stage2,
-                display_name="Q05 后揭示",
-                switch_to_scene_id="S00",
-                remove_non_person_cards=True,
-                grant_card_ids=["P08", "I12", "I13", "P02"],
-                completed_gate=Gate(kind=GateKind.RecipePerformed, target_id="R030"),
-                next_node_id="ST6",
-            ),
             # 结局：清卡并播放结局对白 VN26（首句配图「染血的衣服」）。
             FlowNode(
-                id="ST6",
+                id="ST5",
                 kind=FlowNodeKind.Ending,
                 case_stage=CaseStage.NONE,
                 display_name="结案",
@@ -1065,10 +1056,10 @@ def _merge_into_existing(
     # 延迟导入：wenan 顶层依赖本模块的 ReviewLog，不能在文件顶部 import。
     from importer import wenan
 
-    # 剧情绑定表按新流程的节点 Id 写（ST2/ST6）；现存流程还是旧结构时先别挂，
+    # 剧情绑定表按新流程的节点 Id 写（ST2/ST5）；现存流程还是旧结构时先别挂，
     # 等 --flow 重建后再挂，避免刷出「阶段节点不存在」。
     node_ids = {node.id for node in existing.flow.nodes}
-    bind_flow = regenerate_flow or "ST6" in node_ids
+    bind_flow = regenerate_flow or "ST5" in node_ids
     wenan.bind_to_recipes(existing, log, flow=bind_flow)
     return regenerate_flow
 
