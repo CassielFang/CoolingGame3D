@@ -23,6 +23,8 @@ namespace CoolingGame.Runtime.Presentation
         [SerializeField] private TMP_FontAsset uiFont;
         [Tooltip("结局滚动字幕顶部的游戏图标；留空则不显示图标")]
         [SerializeField] private Texture2D creditsIcon;
+        [Tooltip("结局滚动字幕两侧的素材：0 胶片卡背、1 车票、2 裁布刀、3 信、4 文件夹")]
+        [SerializeField] private Texture2D[] creditsDecorTextures;
         [SerializeField] private Transform cardRoot;
 
         [Header("摆放")]
@@ -2811,6 +2813,20 @@ namespace CoolingGame.Runtime.Presentation
             }
         }
 
+        /// <summary>
+        /// 结局字幕两侧装饰素材：优先用场景里挂的数组，没挂就回退到 ArtCatalog 资产里配的，
+        /// 这样即使场景没重新加载也能拿到素材。
+        /// </summary>
+        private Texture2D[] ResolveCreditsDecorTextures()
+        {
+            if (creditsDecorTextures != null && creditsDecorTextures.Length > 0)
+            {
+                return creditsDecorTextures;
+            }
+
+            return artCatalog != null ? artCatalog.CreditsDecorTextures : null;
+        }
+
         /// <summary>结局对白播完后：黑屏滚动字幕，期间隐藏退出按钮。</summary>
         private void BeginEndingCredits()
         {
@@ -2829,7 +2845,7 @@ namespace CoolingGame.Runtime.Presentation
             float filmStrength = config != null ? config.EndingCreditsFilmStrength : 1f;
             Sprite creditsBackground = _dialogue != null ? _dialogue.ChapterBackground : null;
             _endingCredits = EndingCreditsOverlay.Show(
-                uiFont, scrollSpeed, filmStrength, creditsIcon, creditsBackground);
+                uiFont, scrollSpeed, filmStrength, creditsIcon, creditsBackground, ResolveCreditsDecorTextures());
             if (_endingCredits != null)
             {
                 _endingCredits.Finished += OnEndingCreditsFinished;
@@ -2883,7 +2899,7 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             _endingCreditsPreview = EndingCreditsOverlay.Show(
-                uiFont, scrollSpeed, filmStrength, creditsIcon, creditsBackground);
+                uiFont, scrollSpeed, filmStrength, creditsIcon, creditsBackground, ResolveCreditsDecorTextures());
             if (_endingCreditsPreview != null)
             {
                 _endingCreditsPreview.Finished += OnEndingCreditsPreviewFinished;

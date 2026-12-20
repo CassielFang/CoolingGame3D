@@ -507,7 +507,13 @@
         "RightDimmed": true,
         "Speaker": "雪莉",
         "Text": "神父，他只有这一套衣服吗？",
-        "ImageArtKey": ""
+        "ImageArtKey": "",
+        "RightLayout": {
+          "X": 0.0,
+          "Y": 1.45,
+          "Scale": 1.0,
+          "FlipX": false
+        }
       },
       {
         "Kind": "Line",

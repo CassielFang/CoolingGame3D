@@ -102,6 +102,10 @@ namespace CoolingGame.Runtime.Art
         [Tooltip("报纸背景")]
         public Sprite NewspaperSprite;
 
+        [Header("结局滚动字幕装饰素材")]
+        [Tooltip("顺序：0 胶片卡背、1 车票、2 裁布刀、3 信、4 文件夹")]
+        public Texture2D[] CreditsDecorTextures;
+
         public CardArt FindCard(string cardId)
         {
             if (string.IsNullOrEmpty(cardId))

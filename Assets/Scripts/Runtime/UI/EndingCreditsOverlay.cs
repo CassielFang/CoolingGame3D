@@ -24,10 +24,12 @@ namespace CoolingGame.Runtime.UI
         private const float ScrollBottomGap = 70f;
         private const float ScrollTopGap = 90f;
         private static readonly Color BackdropColor = new Color(0.015f, 0.014f, 0.013f, 1f);
-        private static readonly Color TitleColor = new Color(0.95f, 0.90f, 0.78f, 1f);
-        private static readonly Color NameColor = new Color(0.94f, 0.90f, 0.80f, 1f);
-        private static readonly Color BodyColor = new Color(0.82f, 0.77f, 0.65f, 1f);
-        private static readonly Color RoleColor = new Color(0.68f, 0.58f, 0.40f, 1f);
+        // 黑白调（不再偏黄）；只有两处关键字用血红。
+        private static readonly Color TitleColor = new Color(0.93f, 0.93f, 0.91f, 1f);
+        private static readonly Color NameColor = new Color(0.88f, 0.88f, 0.86f, 1f);
+        private static readonly Color BodyColor = new Color(0.70f, 0.70f, 0.68f, 1f);
+        private static readonly Color RoleColor = new Color(0.52f, 0.52f, 0.50f, 1f);
+        private static readonly Color BloodRedColor = new Color(0.75f, 0.09f, 0.10f, 1f);
 
         private CanvasGroup _rootGroup;
         private RectTransform _content;
@@ -60,16 +62,22 @@ namespace CoolingGame.Runtime.UI
             float scrollSpeed,
             float filmStrength,
             Texture2D icon,
-            Sprite background)
+            Sprite background,
+            Texture2D[] decorTextures)
         {
             GameObject go = new GameObject("EndingCreditsOverlay");
             EndingCreditsOverlay overlay = go.AddComponent<EndingCreditsOverlay>();
-            overlay.Build(font, scrollSpeed, filmStrength, icon, background);
+            overlay.Build(font, scrollSpeed, filmStrength, icon, background, decorTextures);
             return overlay;
         }
 
         private void Build(
-            TMP_FontAsset font, float scrollSpeed, float filmStrength, Texture2D icon, Sprite background)
+            TMP_FontAsset font,
+            float scrollSpeed,
+            float filmStrength,
+            Texture2D icon,
+            Sprite background,
+            Texture2D[] decorTextures)
         {
             IsPlaying = true;
             _scrollSpeed = Mathf.Max(5f, scrollSpeed);
@@ -135,6 +143,7 @@ namespace CoolingGame.Runtime.UI
             _contentGroup = contentGo.AddComponent<CanvasGroup>();
 
             BuildCreditsContent(resolvedFont, icon);
+            AddSideDecorations(decorTextures);
 
             _content.sizeDelta = new Vector2(ContentWidth, _cursor);
             _scrollStartY = -ReferenceHeight * 0.5f - _cursor - ScrollBottomGap;
@@ -146,11 +155,13 @@ namespace CoolingGame.Runtime.UI
         private void BuildCreditsContent(TMP_FontAsset font, Texture2D icon)
         {
             _cursor = 0f;
+            string bloodRed = "<color=#" + ColorUtility.ToHtmlStringRGB(BloodRedColor) + ">";
 
             AddIcon(icon, 200f, 26f);
             AddText(font, "《迷城双探》", 56f, TitleColor, 10f, characterSpacing: 8f);
             AddText(font, "第一案", 30f, RoleColor, 8f, characterSpacing: 22f);
-            AddText(font, "暗夜下的杀人魔", 62f, TitleColor, 16f, characterSpacing: 4f);
+            AddText(font, "暗夜下的" + bloodRed + "杀人魔</color>", 62f, TitleColor, 16f,
+                characterSpacing: 4f, richText: true);
             AddText(font, "结  束", 34f, BodyColor, 24f, characterSpacing: 18f);
             AddDivider(360f, 6f, 34f);
             AddText(font, "—— 制作人员 / CREDITS ——", 32f, RoleColor, 44f, characterSpacing: 6f);
@@ -164,7 +175,107 @@ namespace CoolingGame.Runtime.UI
             AddText(font, "本作为试验性作品，目前仍在持续打磨与完善中，", 28f, BodyColor, 12f);
             AddText(font, "如您在游玩过程中发现任何问题或有任何建议，欢迎随时联系反馈：", 28f, BodyColor, 16f);
             AddText(font, "联系邮箱：1740720237@qq.com（穗岐）", 32f, NameColor, 44f);
-            AddText(font, "《迷城双探》开发组 敬上", 34f, BodyColor, 240f, characterSpacing: 6f);
+            // 落款和正文拉开距离，字号也放大一些，作为整张名单的收束。
+            AddSpacing(54f);
+            AddText(font, "正在" + bloodRed + "冷却</color>工作室 敬上", 48f, TitleColor, 240f,
+                characterSpacing: 8f, richText: true);
+        }
+
+        private void AddSpacing(float height)
+        {
+            if (height > 0f)
+            {
+                _cursor += height;
+            }
+        }
+
+        /// <summary>
+        /// 滚动字幕左右两侧散落的游戏元素：胶片卡背、车票、裁布刀、信、文件夹。
+        /// 每个元素的左右、纵向位置、离正文的距离、大小、角度都单独配置，
+        /// 不按等距/左右交替排布，随字幕一起滚动。
+        /// decorTextures 顺序：0 胶片卡背、1 车票、2 裁布刀、3 信、4 文件夹。
+        /// </summary>
+        private void AddSideDecorations(Texture2D[] decorTextures)
+        {
+            if (_content == null || decorTextures == null)
+            {
+                return;
+            }
+
+            Texture2D filmBack = decorTextures.Length > 0 ? decorTextures[0] : null;
+            Texture2D ticket = decorTextures.Length > 1 ? decorTextures[1] : null;
+            Texture2D cutter = decorTextures.Length > 2 ? decorTextures[2] : null;
+            Texture2D letter = decorTextures.Length > 3 ? decorTextures[3] : null;
+            Texture2D folder = decorTextures.Length > 4 ? decorTextures[4] : null;
+
+            // side：-1 左 / +1 右；YFraction：占字幕内容高度的比例；Gap：离正文条外缘的距离；
+            // Width：显示宽度（高度按贴图比例）；Alpha / Rotation：透明度与倾斜角度。
+            Decor[] items =
+            {
+                new Decor(filmBack, -1f, 0.05f, 104f, 150f, 0.50f, -7f),
+                new Decor(ticket, 1f, 0.20f, 138f, 252f, 0.52f, 5f),
+                new Decor(cutter, 1f, 0.43f, 92f, 108f, 0.46f, 12f),
+                new Decor(letter, -1f, 0.63f, 160f, 116f, 0.50f, -11f),
+                new Decor(folder, -1f, 0.91f, 70f, 150f, 0.44f, 6f),
+            };
+
+            float lastY = Mathf.Max(240f, _cursor - 160f);
+            for (int i = 0; i < items.Length; i++)
+            {
+                Decor item = items[i];
+                if (item.Texture == null || item.Texture.width <= 0)
+                {
+                    continue;
+                }
+
+                float centerY = Mathf.Lerp(140f, lastY, Mathf.Clamp01(item.YFraction));
+                AddSideDecoration(item, centerY);
+            }
+        }
+
+        private void AddSideDecoration(Decor item, float centerY)
+        {
+            GameObject go = new GameObject(
+                "SideElement", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            go.transform.SetParent(_content, false);
+            RectTransform rect = (RectTransform)go.transform;
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+
+            float height = item.Width * (float)item.Texture.height / item.Texture.width;
+            rect.sizeDelta = new Vector2(item.Width, height);
+            // 放在字幕正文条（ContentWidth）的左右外侧，避免压到文字，同时仍在 1920 视口内。
+            rect.anchoredPosition = new Vector2(item.Side * (ContentWidth * 0.5f + item.Gap), -centerY);
+            rect.localRotation = Quaternion.Euler(0f, 0f, item.Rotation);
+
+            RawImage image = go.GetComponent<RawImage>();
+            image.texture = item.Texture;
+            image.color = new Color(0.90f, 0.90f, 0.88f, item.Alpha);
+            image.raycastTarget = false;
+        }
+
+        private readonly struct Decor
+        {
+            public Decor(
+                Texture2D texture, float side, float yFraction, float gap, float width, float alpha, float rotation)
+            {
+                Texture = texture;
+                Side = side;
+                YFraction = yFraction;
+                Gap = gap;
+                Width = width;
+                Alpha = alpha;
+                Rotation = rotation;
+            }
+
+            public Texture2D Texture { get; }
+            public float Side { get; }
+            public float YFraction { get; }
+            public float Gap { get; }
+            public float Width { get; }
+            public float Alpha { get; }
+            public float Rotation { get; }
         }
 
         private void AddRole(TMP_FontAsset font, string role, string name, string description)
@@ -192,7 +303,7 @@ namespace CoolingGame.Runtime.UI
 
             RawImage image = go.GetComponent<RawImage>();
             image.texture = icon;
-            image.color = new Color(1f, 0.97f, 0.90f, 0.94f);
+            image.color = new Color(0.93f, 0.93f, 0.91f, 0.94f);
             image.raycastTarget = false;
             _cursor += size + gapAfter;
         }
@@ -204,7 +315,8 @@ namespace CoolingGame.Runtime.UI
             Color color,
             float gapAfter,
             float characterSpacing = 0f,
-            float lineSpacing = 0f)
+            float lineSpacing = 0f,
+            bool richText = false)
         {
             GameObject go = new GameObject("Line", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
             go.transform.SetParent(_content, false);
@@ -223,7 +335,7 @@ namespace CoolingGame.Runtime.UI
             text.color = color;
             text.alignment = TextAlignmentOptions.Top;
             text.raycastTarget = false;
-            text.richText = false;
+            text.richText = richText;
             text.characterSpacing = characterSpacing;
             text.lineSpacing = lineSpacing;
             text.overflowMode = TextOverflowModes.Overflow;
@@ -257,7 +369,7 @@ namespace CoolingGame.Runtime.UI
             rect.anchoredPosition = new Vector2(0f, -_cursor);
 
             Image image = go.GetComponent<Image>();
-            image.color = new Color(0.62f, 0.53f, 0.36f, 0.55f);
+            image.color = new Color(0.58f, 0.58f, 0.56f, 0.55f);
             image.raycastTarget = false;
             _cursor += 1.5f + gapAfter;
         }

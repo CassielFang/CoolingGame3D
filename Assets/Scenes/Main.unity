@@ -2399,6 +2399,12 @@ MonoBehaviour:
   visualProfile: {fileID: 11400000, guid: 62eff9d8131ad3e44912aee3f654dd46, type: 2}
   uiFont: {fileID: 11400000, guid: d135e2076e55e5542ad51a69dac48330, type: 2}
   creditsIcon: {fileID: 2800000, guid: e010836994540b544bfa22a720bddec7, type: 3}
+  creditsDecorTextures:
+  - {fileID: 2800000, guid: a12fa60228f26a143b9f56f343f4066f, type: 3}
+  - {fileID: 2800000, guid: a83fe623a88749c8b2021fe11214eafb, type: 3}
+  - {fileID: 2800000, guid: 7ea5a2ee034a0ad41a35c672404e8487, type: 3}
+  - {fileID: 2800000, guid: 7fc928f39258a124caf8828da0e8aa7f, type: 3}
+  - {fileID: 2800000, guid: 8ae173620a42cc64b94b222bf049af26, type: 3}
   cardRoot: {fileID: 124561664}
   restHeight: 0.012
   playAreaCenter: {x: 0, y: 0}

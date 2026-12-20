@@ -171,3 +171,9 @@ MonoBehaviour:
   DialogueBoxSprite: {fileID: 21300000, guid: 999f9a944a858a64fb8d06f1079d9e0e, type: 3}
   NotebookSprite: {fileID: 21300000, guid: 1fcb326cc3d42b84c8a0c011cf78e2d8, type: 3}
   NewspaperSprite: {fileID: 21300000, guid: ca42d6f5f577b7e4a9983ee306891f1a, type: 3}
+  CreditsDecorTextures:
+  - {fileID: 2800000, guid: a12fa60228f26a143b9f56f343f4066f, type: 3}
+  - {fileID: 2800000, guid: a83fe623a88749c8b2021fe11214eafb, type: 3}
+  - {fileID: 2800000, guid: 7ea5a2ee034a0ad41a35c672404e8487, type: 3}
+  - {fileID: 2800000, guid: 7fc928f39258a124caf8828da0e8aa7f, type: 3}
+  - {fileID: 2800000, guid: 8ae173620a42cc64b94b222bf049af26, type: 3}
