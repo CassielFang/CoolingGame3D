@@ -61,12 +61,14 @@ def test_hub_tool_buttons_and_config_menu(app) -> None:
     hub = HubWindow(DEFAULT_CASE)
     try:
         bundle = hub.bundle
-        expected = {"logic", "recipes", "card_art", "visual_novel"}
+        expected = {"logic", "recipes", "card_art", "visual_novel", "cutout"}
         assert not hasattr(hub, "stat_labels")
         assert set(hub.tool_buttons) == expected
         assert set(hub.config_actions) == expected
         assert hub.tool_buttons["logic"].accessibleName() == "卡牌逻辑"
         assert "卡牌" in hub.tool_buttons["card_art"].toolTip()
+        assert "抠图" in hub.tool_buttons["cutout"].toolTip()
+        assert hub.config_actions["cutout"].text().startswith("抠图工具")
 
         hub.tool_buttons["logic"].click()
         logic = hub._logic_window
@@ -482,6 +484,7 @@ def test_visual_novel_global_image_processing(app, tmp_path, monkeypatch) -> Non
                 profile,
                 slot,
                 desk_pixmap=None,
+                source_path=None,
             ) -> None:
                 captured.update(
                     parent=parent,
@@ -490,6 +493,7 @@ def test_visual_novel_global_image_processing(app, tmp_path, monkeypatch) -> Non
                     profile=profile,
                     slot=slot,
                     desk_pixmap=desk_pixmap,
+                    source_path=source_path,
                 )
 
             def exec(self):
@@ -507,6 +511,7 @@ def test_visual_novel_global_image_processing(app, tmp_path, monkeypatch) -> Non
         assert captured["slot"] == "left"
         assert captured["pixmap"] is not None
         assert captured["desk_pixmap"] is not None
+        assert captured["source_path"] is not None
 
         profile = window._profile_for(key)
         assert profile is not None

@@ -185,7 +185,7 @@ namespace FocusTest
             label.text = ButtonText;
             label.font = LoadFont();
             label.fontSize = 19f;
-            label.color = new Color(0.95f, 0.90f, 0.78f);
+            label.color = UiColors.Desaturate(new Color(0.95f, 0.90f, 0.78f));
             label.alignment = TextAlignmentOptions.Left;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.raycastTarget = false;

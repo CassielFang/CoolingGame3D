@@ -570,7 +570,7 @@ namespace FocusTest
                 return;
             }
 
-            Color color = _color;
+            Color color = UiColors.Desaturate(_color);
             color.a *= Mathf.Clamp01(_fadeAlpha);
             _label.color = color;
         }
@@ -973,7 +973,7 @@ namespace FocusTest
 
             float size = Mathf.Max(1f, _fontSize);
             float spacing = _characterSpacing;
-            Color color = _color;
+            Color color = UiColors.Desaturate(_color);
             float maxWidth = Mathf.Max(0f, _maxWidth);
             string fallback = _fallbackName ?? string.Empty;
 
@@ -1092,7 +1092,7 @@ namespace FocusTest
                 _glowMaterial.DisableKeyword("GLOW_ON");
             }
 
-            _glowMaterial.SetColor("_GlowColor", _glowColor);
+            _glowMaterial.SetColor("_GlowColor", UiColors.Desaturate(_glowColor));
             _glowMaterial.SetFloat("_GlowOffset", _glowOffset);
             _glowMaterial.SetFloat("_GlowInner", _glowInner);
             _glowMaterial.SetFloat("_GlowOuter", _glowOuter);

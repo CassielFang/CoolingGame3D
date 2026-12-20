@@ -398,9 +398,9 @@ namespace CoolingGame.Tests
             CollectionAssert.AreEqual(new[] { "VN22" }, res.ShowDialogueIds);
             Seq("R022 完成→ST3 事件", new[]
             {
-                "action:R022", "completed:Q04:False", "newspaper:N03", "dialogue:VN02", "scene:S00",
+                "action:R022", "completed:Q04:False", "newspaper:N03", "dialogue:VN02", "cleared", "scene:S00",
                 "pageRemoved:Q01", "pageRemoved:Q02", "pageRemoved:Q04",
-                "pageAdded:Q05", "arrived:I00ST3", "node:ST3",
+                "pageAdded:Q05", "arrived:MP01", "arrived:MP02", "arrived:I00", "node:ST3",
             }, r.Take());
 
             Assert.AreEqual("ST3", r.S.CurrentNodeId);
@@ -416,32 +416,22 @@ namespace CoolingGame.Tests
             Assert.IsNull(r.S.GetCard("P08"), "P08 在 ST4 才发放");
 
             CollectionAssert.AreEqual(
-                new[] { "MP01", "MP02", "I10", "S04", "P01", "P02", "S00", "I11", "I12", "I13", "I00ST3" },
+                new[] { "MP01", "MP02", "I00" },
                 r.Cards());
 
-            foreach (string id in new[] { "MP01", "MP02", "I10", "S04", "I11", "I00ST3" })
+            foreach (string id in new[] { "MP01", "MP02", "I00" })
             {
                 CardState c = r.S.GetCard(id);
-                Assert.IsNotNull(c, id + " 应仍在桌面");
+                Assert.IsNotNull(c, id + " 应重新发放");
                 Assert.AreEqual(CardZone.Board, c.Zone, id + " 应在桌面");
+                Assert.IsTrue(c.IsFaceUp, id + " 应正面朝上");
                 Assert.IsTrue(c.IsUsable, id + " 应可用");
             }
 
-            // S00 是 R016 新发的地点卡（背面、未翻开）：地点卡不参与收起，仍在桌面，但 IsUsable=false
-            CardState s00 = r.S.GetCard("S00");
-            Assert.IsNotNull(s00);
-            Assert.AreEqual(CardZone.Board, s00.Zone);
-            Assert.IsFalse(s00.IsParked, "地点卡不参与收起");
-            Assert.IsFalse(s00.IsUsable, "S00 未翻开，不可用");
-
-            // 在 ST2 场景（S04）获得、非跨场景的卡，切到 S00 后被收起
-            foreach (string id in new[] { "P01", "P02", "I12", "I13" })
+            // ST3 清桌后，ST2 遗留的卡全部消失
+            foreach (string id in new[] { "I10", "S04", "P01", "P02", "S00", "I11", "I12", "I13" })
             {
-                CardState c = r.S.GetCard(id);
-                Assert.IsNotNull(c, id + " 应仍注册在案");
-                Assert.AreEqual(CardZone.Consumed, c.Zone, id + " 应被收起");
-                Assert.IsTrue(c.IsParked, id + " 应标记为 IsParked");
-                Assert.IsFalse(c.IsUsable, id + " 收起后不可用");
+                Assert.IsNull(r.S.GetCard(id), "ST3 清桌后旧卡应被移除：" + id);
             }
 
             Assert.AreEqual(30, r.S.Notebook.Count);
@@ -457,12 +447,20 @@ namespace CoolingGame.Tests
             DriveST3(r);
             r.Take();
 
-            ActionResult res = r.Ok("I00ST3", ActionKind.Investigate, "I11");
+            ActionResult res = r.Ok("I00", ActionKind.Investigate);
+            Assert.AreEqual("R026", res.RecipeId);
+            CollectionAssert.AreEqual(new[] { "VN24" }, res.ShowDialogueIds);
+            CollectionAssert.AreEqual(new[] { "I11" }, res.ArrivedCards.Select(c => c.Id).ToList());
+            Assert.AreEqual(0, res.ConsumedCardIds.Count, "R026 不消耗 I00");
+            Seq("R026 事件", new[] { "arrived:I11", "action:R026" }, r.Take());
+
+            res = r.Ok("I00", ActionKind.Investigate, "I11");
             Assert.AreEqual("R027", res.RecipeId);
             CollectionAssert.AreEqual(new[] { "VN25" }, res.ShowDialogueIds);
-            CollectionAssert.AreEqual(new[] { "I00ST3" }, res.ConsumedCardIds);
+            Assert.AreEqual(0, res.ConsumedCardIds.Count, "R027 不消耗 I00");
             Seq("R027 事件", new[] { "action:R027" }, r.Take());
-            Assert.AreEqual(CardZone.Consumed, r.S.GetCard("I00ST3").Zone);
+            Assert.AreEqual(CardZone.Board, r.S.GetCard("I00").Zone);
+            Assert.IsTrue(r.S.Notebook.Contains("C32") && r.S.Notebook.Contains("C33"));
             Assert.IsTrue(r.S.Notebook.Contains("C34"));
 
             Assert.IsTrue(r.S.PlaceClueAnswer("Q05", "culprit", "C23"));
@@ -475,7 +473,7 @@ namespace CoolingGame.Tests
             Seq("Q05 完成→ST4 事件", new[]
             {
                 "completed:Q05:True", "caseFilled:True",
-                "removed:I10,S04,S00,I11,I12,I13,I00ST3",
+                "removed:I00,I11",
                 "arrived:P08", "arrived:I12", "arrived:I13", "arrived:P02",
                 "node:ST4",
             }, r.Take());
@@ -487,8 +485,8 @@ namespace CoolingGame.Tests
             Assert.AreEqual(CaseStage.Stage2, r.S.CurrentCaseStage);
             CollectionAssert.AreEqual(new[] { "Q05" }, r.Pages());
 
-            // 人物卡全部保留（MP01/MP02 可用、P01 仍收起、P02 重新发放为可用）；旧非人物卡被移除
-            CollectionAssert.AreEqual(new[] { "MP01", "MP02", "P01", "P02", "P08", "I12", "I13" }, r.Cards());
+            // 人物卡 MP01/MP02 保留；P01 已在 ST3 清桌时移除；P02 重新发放为可用
+            CollectionAssert.AreEqual(new[] { "MP01", "MP02", "P08", "I12", "I13", "P02" }, r.Cards());
 
             foreach (string id in new[] { "MP01", "MP02" })
             {
@@ -498,11 +496,7 @@ namespace CoolingGame.Tests
                 Assert.IsTrue(c.IsUsable, id + " 应可用");
             }
 
-            CardState p01 = r.S.GetCard("P01");
-            Assert.IsNotNull(p01, "P01 人物卡不能被 RemoveNonPersonCards 误删");
-            Assert.AreEqual(CardZone.Consumed, p01.Zone, "P01 仍保持收起状态");
-            Assert.IsTrue(p01.IsParked);
-            CollectionAssert.Contains(r.Cards(), "P01");
+            Assert.IsNull(r.S.GetCard("P01"), "P01 在 ST3 清桌时已被移除");
 
             CardState p02 = r.S.GetCard("P02");
             Assert.IsNotNull(p02);
@@ -529,12 +523,12 @@ namespace CoolingGame.Tests
             Assert.AreEqual(CardZone.Board, r.S.GetCard("I12").Zone);
             Assert.AreEqual(CardZone.Board, r.S.GetCard("I13").Zone);
 
-            foreach (string id in new[] { "I10", "S04", "S00", "I11", "I00ST3" })
+            foreach (string id in new[] { "I10", "S04", "S00", "I11", "I00" })
             {
                 Assert.IsNull(r.S.GetCard(id), "旧非人物卡应被移除：" + id);
             }
 
-            Assert.AreEqual(31, r.S.Notebook.Count);
+            Assert.AreEqual(33, r.S.Notebook.Count);
             Assert.AreEqual(0, r.S.DataWarnings.Count);
         }
 
@@ -586,13 +580,13 @@ namespace CoolingGame.Tests
             Assert.AreEqual("ST1,ST2,ST3,ST4,ST5", string.Join(",", Filter(r, "node:")));
             Assert.AreEqual("VN00,VN01,VN27,VN02,VN26", string.Join(",", Filter(r, "dialogue:")));
             Assert.AreEqual("N01,N02,N03", string.Join(",", Filter(r, "newspaper:")));
-            Assert.AreEqual(2, Filter(r, "cleared").Count, "只有 ST2 与 ST5 清桌");
+            Assert.AreEqual(3, Filter(r, "cleared").Count, "ST2、ST3 与 ST5 清桌");
             Assert.AreEqual(1, Filter(r, "removed:").Count, "只有 ST4 触发非人物卡移除事件");
             Assert.AreEqual("Q03:True,Q04:False,Q05:True", string.Join(",", Filter(r, "completed:")));
             Assert.AreEqual("True", string.Join(",", Filter(r, "caseFilled:")));
             Assert.AreEqual("Stage1,Stage2,None", string.Join(",", Filter(r, "stage:")));
             Assert.AreEqual(
-                "R001,R002,R003,R004,R005,R006,R007,R008,R009,R012,R010,R011,R013,R014,R015,R016,R018,R020,R028,R019,R021,R022,R027,R030",
+                "R001,R002,R003,R004,R005,R006,R007,R008,R009,R012,R010,R011,R013,R014,R015,R016,R018,R020,R028,R019,R021,R022,R026,R027,R030",
                 string.Join(",", Filter(r, "action:")));
             Assert.AreEqual("MP02", string.Join(",", Filter(r, "detective:")));
         }
@@ -638,7 +632,8 @@ namespace CoolingGame.Tests
             r.Take();
             Assert.AreEqual("ST3", r.S.CurrentNodeId);
 
-            r.Ok("I00ST3", ActionKind.Investigate, "I11");
+            r.Ok("I00", ActionKind.Investigate);
+            r.Ok("I00", ActionKind.Investigate, "I11");
             r.Take();
             r.PlaceClue("Q05", "culprit", "C23");
             r.PlaceClue("Q05", "weapon", "C28");
@@ -983,7 +978,8 @@ namespace CoolingGame.Tests
         private static void DriveST4(Rig r)
         {
             DriveST3(r);
-            r.Ok("I00ST3", ActionKind.Investigate, "I11");
+            r.Ok("I00", ActionKind.Investigate);
+            r.Ok("I00", ActionKind.Investigate, "I11");
             r.PlaceClue("Q05", "culprit", "C23");
             r.PlaceClue("Q05", "weapon", "C28");
             r.PlaceClue("Q05", "evidence", "C34");

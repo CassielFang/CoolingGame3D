@@ -5,6 +5,8 @@ using CoolingGame.Runtime.Art;
 using CoolingGame.Runtime.Data;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace CoolingGame.Runtime.UI
@@ -39,6 +41,12 @@ namespace CoolingGame.Runtime.UI
         [Tooltip("黑屏文字淡入/淡出的时长（秒）")]
         [SerializeField] private float blackScreenTextFade = 0.25f;
 
+        [Header("推进输入")]
+        [Tooltip("鼠标按住多久后开始自动快速推进（秒）")]
+        [SerializeField] private float holdToAdvanceDelay = 0.35f;
+        [Tooltip("长按快进时每次推进的间隔（秒）")]
+        [SerializeField] private float holdToAdvanceInterval = 0.07f;
+
         private DialogueScript _script;
         private int _index;
         private Coroutine _typing;
@@ -53,6 +61,9 @@ namespace CoolingGame.Runtime.UI
         private Vector3 _illustrationBaseScale = Vector3.one;
         private bool _dialogueBoxStyleApplied;
         private Sprite _dialogueBoxCustomSprite;
+        private bool _holdActive;
+        private float _holdElapsed;
+        private float _holdRepeatTimer;
 
         public bool IsPlaying { get; private set; }
 
@@ -86,6 +97,7 @@ namespace CoolingGame.Runtime.UI
                 _noiseRoot = noise.gameObject;
             }
 
+            DesaturateTextColors();
             CacheCenterTextColor();
 
             if (illustration != null)
@@ -119,8 +131,89 @@ namespace CoolingGame.Runtime.UI
             _index = 0;
             _canAdvance = false;
             IsPlaying = true;
+            ResetAdvanceHold();
+            ClearUISelection();
             if (root != null) root.gameObject.SetActive(true);
             ShowLine(_index);
+        }
+
+        private void Update()
+        {
+            if (!IsPlaying || _script == null)
+            {
+                ResetAdvanceHold();
+                return;
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null
+                && (keyboard.spaceKey.wasPressedThisFrame
+                    || keyboard.enterKey.wasPressedThisFrame
+                    || keyboard.numpadEnterKey.wasPressedThisFrame))
+            {
+                Advance();
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null)
+            {
+                ResetAdvanceHold();
+                return;
+            }
+
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                Advance();
+                _holdActive = true;
+                _holdElapsed = 0f;
+                _holdRepeatTimer = 0f;
+                return;
+            }
+
+            if (!_holdActive || !mouse.leftButton.isPressed)
+            {
+                ResetAdvanceHold();
+                return;
+            }
+
+            _holdElapsed += Time.unscaledDeltaTime;
+            if (_holdElapsed < Mathf.Max(0f, holdToAdvanceDelay))
+            {
+                return;
+            }
+
+            _holdRepeatTimer += Time.unscaledDeltaTime;
+            float interval = Mathf.Max(0.01f, holdToAdvanceInterval);
+            if (_holdRepeatTimer < interval)
+            {
+                return;
+            }
+
+            _holdRepeatTimer -= interval;
+            Advance();
+        }
+
+        private void ResetAdvanceHold()
+        {
+            _holdActive = false;
+            _holdElapsed = 0f;
+            _holdRepeatTimer = 0f;
+        }
+
+        private static void ClearUISelection()
+        {
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+        }
+
+        private void DesaturateTextColors()
+        {
+            if (centerText != null) centerText.color = UiColors.Desaturate(centerText.color);
+            if (speaker != null) speaker.color = UiColors.Desaturate(speaker.color);
+            if (text != null) text.color = UiColors.Desaturate(text.color);
+            if (hint != null) hint.color = UiColors.Desaturate(hint.color);
         }
 
         /// <summary>点击 / 空格：没打完就先打完，打完了就下一句。</summary>
@@ -171,6 +264,7 @@ namespace CoolingGame.Runtime.UI
             _typingNow = false;
             _canAdvance = false;
             IsPlaying = false;
+            ResetAdvanceHold();
             _script = null;
             HideAll();
             if (portraits != null) portraits.HideAll();

@@ -1806,6 +1806,11 @@ class VisualNovelWindow(QMainWindow):
         if layer is None:
             return
         self._stop_playback()
+        source_path = (
+            self._resolver.portrait_path(layer.art_key)
+            if layer.slot in ("left", "right")
+            else self._resolver.background_path(layer.art_key)
+        )
         dialog = ImageEditDialog(
             self,
             art_key=layer.art_key,
@@ -1813,6 +1818,7 @@ class VisualNovelWindow(QMainWindow):
             profile=self._profile_for(layer.art_key),
             slot=layer.slot,
             desk_pixmap=self._resolver.desk_background_pixmap(),
+            source_path=source_path,
         )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return

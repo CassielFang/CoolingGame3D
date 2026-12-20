@@ -115,7 +115,7 @@ namespace CoolingGame.Runtime.UI
             text.text = content;
             text.font = font;
             text.fontSize = size;
-            text.color = color;
+            text.color = UiColors.Desaturate(color);
             text.alignment = align;
             text.raycastTarget = false;
             text.textWrappingMode = TextWrappingModes.Normal;

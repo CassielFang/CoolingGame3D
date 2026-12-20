@@ -171,7 +171,7 @@ namespace CoolingGame.Runtime.UI
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = (int)size;
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = color;
+            text.color = UiColors.Desaturate(color);
             text.raycastTarget = false;
 
             var outline = go.AddComponent<Outline>();

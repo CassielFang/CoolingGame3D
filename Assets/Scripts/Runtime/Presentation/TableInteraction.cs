@@ -891,11 +891,7 @@ namespace CoolingGame.Runtime.Presentation
 
             if (dialoguePlaying)
             {
-                if (mouse.leftButton.wasPressedThisFrame)
-                {
-                    _dialogue.Advance();
-                }
-
+                // 推进输入（鼠标点击 / 长按快进 / 空格 / 回车）由 DialogueOverlay 统一处理。
                 return;
             }
 

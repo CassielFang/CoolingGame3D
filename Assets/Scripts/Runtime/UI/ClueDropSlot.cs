@@ -64,7 +64,7 @@ namespace CoolingGame.Runtime.UI
         private IEnumerator FlashRoutine()
         {
             Color original = _label.color;
-            _label.color = new Color(0.68f, 0.1f, 0.06f, 1f);
+            _label.color = new Color(0.55f, 0.55f, 0.55f, 1f);
             yield return new WaitForSecondsRealtime(0.35f);
             if (_label != null)
             {

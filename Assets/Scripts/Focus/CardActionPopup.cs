@@ -451,7 +451,7 @@ namespace FocusTest
                 ? slotFont
                 : (_title != null ? _title.font : null);
             _slotLabel.fontSize = slotFontSize;
-            _slotLabel.color = new Color(0.93f, 0.78f, 0.42f, 1f);
+            _slotLabel.color = UiColors.Desaturate(new Color(0.93f, 0.78f, 0.42f, 1f));
             _slotLabel.alignment = TextAlignmentOptions.Center;
             _slotLabel.raycastTarget = false;
             _slotLabel.text = string.Empty;

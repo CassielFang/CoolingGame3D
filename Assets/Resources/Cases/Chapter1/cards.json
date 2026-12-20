@@ -54,15 +54,6 @@
     "CrossScene": false
   },
   {
-    "Id": "I00ST3",
-    "DisplayName": "案件档案",
-    "Category": "Item",
-    "ArtKey": "",
-    "Description": "案件一的档案\n游戏的开端",
-    "ClueId": null,
-    "CrossScene": false
-  },
-  {
     "Id": "I01",
     "DisplayName": "死者文件一",
     "Category": "Item",
@@ -145,7 +136,7 @@
   },
   {
     "Id": "I10",
-    "DisplayName": "染血的衣服",
+    "DisplayName": "染血的衣服？",
     "Category": "Item",
     "ArtKey": "",
     "Description": "根据现场情况，凶手与死者打斗时，衣服一定染了很多血",
@@ -159,7 +150,7 @@
     "ArtKey": "",
     "Description": "斯威克东区教堂的祭坛彩绘\n为画师塞德里克所画，尚未完成",
     "ClueId": null,
-    "CrossScene": true
+    "CrossScene": false
   },
   {
     "Id": "I12",

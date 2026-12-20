@@ -69,10 +69,12 @@
       "DisplayName": "第三阶段：警局结案",
       "EnterGates": [],
       "SwitchToSceneId": "S00",
-      "ClearCards": false,
+      "ClearCards": true,
       "RemoveNonPersonCards": false,
       "GrantCardIds": [
-        "I00ST3"
+        "MP01",
+        "MP02",
+        "I00"
       ],
       "AddQuestionPageIds": [
         "Q05"

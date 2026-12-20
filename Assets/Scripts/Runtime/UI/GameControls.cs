@@ -153,7 +153,7 @@ namespace CoolingGame.Runtime.UI
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = 20;
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = new Color(0.86f, 0.82f, 0.74f, 1f);
+            text.color = UiColors.Desaturate(new Color(0.86f, 0.82f, 0.74f, 1f));
             text.raycastTarget = false;
         }
 

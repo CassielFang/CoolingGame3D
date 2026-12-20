@@ -597,7 +597,7 @@ namespace CoolingGame.Runtime.UI
             var text = go.GetComponent<TextMeshProUGUI>();
             text.font = textFont;
             text.fontSize = fontSize;
-            text.color = color;
+            text.color = UiColors.Desaturate(color);
             text.alignment = alignment;
             text.characterSpacing = characterSpacing;
             text.raycastTarget = false;

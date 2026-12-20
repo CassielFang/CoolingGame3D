@@ -1,4 +1,4 @@
-using CoolingGame.Runtime.Presentation;
+﻿using CoolingGame.Runtime.Presentation;
 using CoolingGame.Runtime.UI;
 using UnityEngine;
 
@@ -184,6 +184,9 @@ public class TableConfig : MonoBehaviour
     /// <summary>笔记本底图参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
     public const string NotebookBackgroundTabHeader = "笔记本底图（调试）";
 
+    /// <summary>笔记本提示文本参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string NotebookHintTabHeader = "提示文本（调试）";
+
     [Header(NotebookBackgroundTabHeader)]
     [Tooltip("替换右侧半本底图；留空 = 使用预制体默认底图")]
     [SerializeField] private Sprite notebookBackgroundSprite;
@@ -193,6 +196,16 @@ public class TableConfig : MonoBehaviour
 
     [Tooltip("底图缩放；默认 (1,1) 为原大小")]
     [SerializeField] private Vector2 notebookBackgroundScale = Vector2.one;
+
+    [Header(NotebookHintTabHeader)]
+    [Tooltip("笔记本左下角提示文本的字号")]
+    [SerializeField, Range(8f, 48f)] private float notebookHintFontSize = 14f;
+
+    [Tooltip("提示文本对齐方式；位置为对齐基准点相对屏幕左下角的偏移")]
+    [SerializeField] private NotebookHintAlignment notebookHintAlignment = NotebookHintAlignment.Left;
+
+    [Tooltip("对齐基准点距屏幕左下角的 AnchoredPosition（Canvas 单位）；左对齐取左边、居中取中心、右对齐取右边")]
+    [SerializeField] private Vector2 notebookHintPosition = new Vector2(58f, 22f);
 
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);
@@ -338,6 +351,11 @@ public class TableConfig : MonoBehaviour
         notebookBackgroundOffset = Vector2.zero;
         notebookBackgroundScale = Vector2.one;
 
+        // 笔记本提示文本
+        notebookHintFontSize = 14f;
+        notebookHintAlignment = NotebookHintAlignment.Left;
+        notebookHintPosition = new Vector2(58f, 22f);
+
         Apply();
     }
 
@@ -426,6 +444,7 @@ public class TableConfig : MonoBehaviour
         ApplyTutorGlow();
         ApplyGameControls();
         ApplyNotebookBackground();
+        ApplyNotebookHintTuning();
     }
 
     /// <summary>
@@ -710,6 +729,27 @@ public class TableConfig : MonoBehaviour
                 notebookBackgroundScale);
         }
     }
+
+    /// <summary>
+    /// 把笔记本提示文本的字号 / 对齐 / 位置推给场景里的 NotebookPanel。
+    /// 编辑模式下也会执行，保存到场景后不进 Play 也能在 Game 视图预览。
+    /// </summary>
+    private void ApplyNotebookHintTuning()
+    {
+        float fontSize = Mathf.Clamp(notebookHintFontSize, 6f, 96f);
+        foreach (NotebookPanel panel in FindObjectsByType<NotebookPanel>(FindObjectsInactive.Include))
+        {
+            panel.ApplyHintTuning(fontSize, notebookHintAlignment, notebookHintPosition);
+        }
+    }
+}
+
+/// <summary>笔记本左下角提示文本的对齐方式。</summary>
+public enum NotebookHintAlignment
+{
+    [InspectorName("左对齐")] Left = 0,
+    [InspectorName("居中")] Center = 1,
+    [InspectorName("右对齐")] Right = 2,
 }
 
 /// <summary>

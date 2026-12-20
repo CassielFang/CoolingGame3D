@@ -151,7 +151,7 @@ namespace CoolingGame.Runtime.UI
             {
                 text.font = _label.font;
                 text.fontSize = _label.fontSize;
-                text.color = _label.color;
+                text.color = UiColors.Desaturate(_label.color);
                 text.alignment = _label.alignment;
                 text.text = _label.text;
             }

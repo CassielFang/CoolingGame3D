@@ -110,12 +110,14 @@ namespace CoolingGame.Editor
             r.ExpectEq("ST3 场景", "S00", s.CurrentSceneId);
             r.ExpectEq("ST3 问题本顺序", "Q05", JoinPages(s));
             r.Expect(
-                "ST3 保留人物卡 MP01/MP02/P01/P02",
+                "ST3 清桌后重发人物卡 MP01/MP02 与 I00",
                 s.GetCard("MP01") != null && s.GetCard("MP02") != null
-                && s.GetCard("P01") != null && s.GetCard("P02") != null);
+                && s.GetCard("I00") != null
+                && s.GetCard("P01") == null && s.GetCard("P02") == null);
             r.Expect(
-                "ST3 P01/P02 已收起（Consumed+Parked）",
-                IsParked(s.GetCard("P01")) && IsParked(s.GetCard("P02")));
+                "ST3 重发的 I00 在桌面、正面、可用",
+                s.GetCard("I00").Zone == CardZone.Board && s.GetCard("I00").IsFaceUp
+                && s.GetCard("I00").IsUsable);
             DumpTable(s, r);
 
             DriveST3(r);
@@ -123,12 +125,12 @@ namespace CoolingGame.Editor
             r.Expect("ST4 尚未结局", !s.IsEnded);
             // I12/I13 先被 RemoveNonPersonCards 清掉、随即由 GrantCardIds 重新发放，所以这里只断言旧卡消失
             r.Expect(
-                "ST4 已移除旧非人物卡 I10/S04/S00/I11/I00ST3",
-                s.GetCard("I10") == null && s.GetCard("S04") == null && s.GetCard("S00") == null
-                && s.GetCard("I11") == null && s.GetCard("I00ST3") == null);
+                "ST4 已移除旧非人物卡 I00/I11（I10/S04/S00 已在 ST3 清桌时移除）",
+                s.GetCard("I00") == null && s.GetCard("I11") == null
+                && s.GetCard("I10") == null && s.GetCard("S04") == null && s.GetCard("S00") == null);
             r.Expect(
-                "ST4 保留人物卡 MP01/MP02/P01 并发放 P08/P02",
-                s.GetCard("MP01") != null && s.GetCard("MP02") != null && s.GetCard("P01") != null
+                "ST4 保留人物卡 MP01/MP02 并发放 P08/P02",
+                s.GetCard("MP01") != null && s.GetCard("MP02") != null && s.GetCard("P01") == null
                 && s.GetCard("P08") != null && s.GetCard("P02") != null);
             r.Expect(
                 "ST4 新发 I12 与 I13（桌面、正面、可用）",
@@ -181,13 +183,13 @@ namespace CoolingGame.Editor
                 "提前 R030 不会让 ST4 直接跳到结局（RecipePerformed 按当前节点进入后计数）",
                 !s.IsEnded && Count(r.Dialogues, "VN26") == 0);
             r.Expect(
-                "ST4 保留人物卡 MP01/MP02/P01/P08",
+                "ST4 保留人物卡 MP01/MP02 并保留 P08",
                 s.GetCard("MP01") != null && s.GetCard("MP02") != null
-                && s.GetCard("P01") != null && s.GetCard("P08") != null);
+                && s.GetCard("P01") == null && s.GetCard("P08") != null);
             r.Expect(
-                "ST4 已移除旧非人物卡 I10/S04/S00/I11/I00ST3",
-                s.GetCard("I10") == null && s.GetCard("S04") == null && s.GetCard("S00") == null
-                && s.GetCard("I11") == null && s.GetCard("I00ST3") == null);
+                "ST4 已移除旧非人物卡 I00/I11（I10/S04/S00 已在 ST3 清桌时移除）",
+                s.GetCard("I00") == null && s.GetCard("I11") == null
+                && s.GetCard("I10") == null && s.GetCard("S04") == null && s.GetCard("S00") == null);
             r.Expect(
                 "ST4 重发 I12/I13/P02",
                 s.GetCard("I12") != null && s.GetCard("I13") != null && s.GetCard("P02") != null);
@@ -243,7 +245,8 @@ namespace CoolingGame.Editor
 
         private static void DriveST3(Runner r)
         {
-            r.Step("I00ST3", ActionKind.Investigate, "I11"); // R027 -> VN25，消耗 I00ST3
+            r.Step("I00", ActionKind.Investigate); // R026 -> C32/C33/I11，不消耗 I00
+            r.Step("I00", ActionKind.Investigate, "I11"); // R027 -> C34，不消耗 I00
 
             // Q05：凶手 C23、凶器 C28、证据 C34
             r.PlaceClue("Q05", "culprit", "C23");

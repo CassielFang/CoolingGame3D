@@ -103,7 +103,7 @@ namespace CoolingGame.Runtime.UI
             var text = textGo.GetComponent<TextMeshProUGUI>();
             text.font = _font;
             text.fontSize = 16f;
-            text.color = _textColor;
+            text.color = UiColors.Desaturate(_textColor);
             text.alignment = TextAlignmentOptions.MidlineLeft;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;

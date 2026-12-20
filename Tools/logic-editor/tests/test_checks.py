@@ -220,8 +220,9 @@ def test_real_case_new_flow_fields() -> None:
     assert st3.case_stage is CaseStage.Stage2
     assert set(st3.remove_question_page_ids) == {"Q01", "Q02", "Q04"}
     assert st3.add_question_page_ids == ["Q05"]
-    # ST3 只发 I00ST3；I11 由 ST2 的 R018（与 P01 交谈）产出，靠 CrossScene 继续可用，不在这里补发。
-    assert st3.grant_card_ids == ["I00ST3"], "ST3 只发 I00ST3；P08/I12/I13 都挪到 ST4"
+    # ST3 清桌后重发 MP01/MP02/I00；I11 由 R025/R026（调查 I00）在新版设定集里产出。
+    assert st3.clear_cards, "ST3 应清桌"
+    assert st3.grant_card_ids == ["MP01", "MP02", "I00"], "ST3 重发两张人物卡与 I00"
     assert "I11" not in st3.grant_card_ids
 
     # ST4：在 GrantCardIds 之前移除旧非人物卡；门控 = RecipePerformed(R030)
@@ -269,30 +270,28 @@ def test_real_case_new_flow_auto_play() -> None:
     assert result.pages_by_node["ST4"] == ["Q05"]
     assert result.pages_by_node["ST5"] == ["Q05"]
 
-    # ST4 移除非人物卡（在发牌之前）：旧的 I10/S04/I00ST3 不在桌面；
-    # 人物卡与 ST4 新发的 P08/I12/I13 都在桌面（I12/I13 是物品卡，证明是「先移除、后发牌」）。
+    # ST4 进入时先移除旧非人物卡再发牌；但 P08 在桌面后，自动回放会重新执行 R023（换 I00），
+    # 再由 I00 执行 R025/R026 重新产出 I11，所以这两个卡在 ST4 节点结束时又会出现在桌面上。
+    # 旧的 I10/S04（ST3 清桌时移除）与已被移除的 P01 不应回来。
     board = result.board_by_node["ST4"]
-    for gone in ("I10", "S04", "I00ST3"):
-        assert gone not in board, f"{gone} 应在 ST4 进入时被 RemoveNonPersonCards 移除"
-    for kept in ("P01", "P02", "MP01", "MP02", "P08", "I12", "I13"):
+    for gone in ("I10", "S04", "P01"):
+        assert gone not in board, f"{gone} 不应在 ST4 桌面上"
+    for kept in ("I00", "I11", "I12", "I13", "P02", "MP01", "MP02", "P08"):
         assert kept in board, f"{kept} 应在 ST4 桌面上"
 
     # ST5 清桌面
     assert result.board_by_node["ST5"] == set()
 
 
-def test_real_case_i11_persists_after_st2() -> None:
-    """I11 只在 ST2 由 R018（与 P01 交谈）产出，ST3 不补发；它必须继续可用。
-
-    I11 是 ST3 的 R027（调查 I00ST3 + I11）的必需材料，而 ST3 的 GrantCardIds
-    只有 [I00ST3]。若 I11 在 ST2 后不可用，自动回放会缺 C34 而卡在 ST3。
-    """
+def test_real_case_i11_rederived_in_st3() -> None:
+    """ST3 清桌后 I11 被清掉，由 R025/R026（调查 I00）重新产出，再被 R027 使用。"""
     bundle = load_bundle(REAL_CASE)
     result = auto_play(bundle)
     assert result.solved, result.text()[-1500:]
     assert "I11" in result.board_by_node["ST2"], "ST2 的 R018 应把 I11 放上桌面"
-    assert "I11" in result.board_by_node["ST3"], "I11 在 ST3 应仍可用（不靠 ST3 补发）"
+    assert "I11" in result.board_by_node["ST3"], "ST3 的 R025/R026 应重新产出 I11"
     assert ("ST3", "R027") in result.fired_recipes, "ST3 的 R027 以 I11 为材料"
+    assert any(r in ("R025", "R026") for n, r in result.fired_recipes if n == "ST3")
 
 
 def test_real_case_dialogue_and_card_bindings() -> None:
@@ -319,13 +318,13 @@ def test_real_case_dialogue_and_card_bindings() -> None:
     assert recipes["R002"].show_dialogue_ids == ["VN04"]
     assert recipes["R003"].show_dialogue_ids == ["VN05"]
 
-    # R020 = MP01 与 P02 的 Talk，产出 I12 短刀；I11 必须跨场景（ST3 的 R027 还要用）
+    # R020 = MP01 与 P02 的 Talk，产出 I12 短刀；I11 在 ST3 由 R025/R026 重新产出，不需要跨场景
     assert recipes["R020"].primary_card_id == "P02"
     assert recipes["R020"].required_detective_id == "MP01"
     assert "I12" in recipes["R020"].output_card_ids
-    assert recipes["R027"].primary_card_id == "I00ST3"
+    assert recipes["R027"].primary_card_id == "I00"
     assert "I11" in recipes["R027"].required_context_card_ids
-    assert cards["I11"].cross_scene is True, "I11 不跨场景则 ST3 的 R027 在真实引擎里做不了"
+    assert cards["I11"].cross_scene is False, "I11 不跨场景：ST3 清桌后靠 R025/R026 重新产出"
     assert cards["I12"].display_name == "画师的短刀"
 
     # 回放轨迹里能看到这些绑定真的触发过

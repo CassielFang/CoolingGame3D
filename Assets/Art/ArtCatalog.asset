@@ -99,9 +99,6 @@ MonoBehaviour:
   - CardId: P08
     Face: {fileID: 0}
     Back: {fileID: 0}
-  - CardId: I00ST3
-    Face: {fileID: 2800000, guid: 15e4ad91758f2fc47a4b215b6980830a, type: 3}
-    Back: {fileID: 0}
   - CardId: I12
     Face: {fileID: 2800000, guid: 3bdb7bffe54111c45b4c85f40bae4b7a, type: 3}
     Back: {fileID: 0}

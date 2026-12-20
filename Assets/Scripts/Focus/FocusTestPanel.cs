@@ -242,7 +242,7 @@ namespace FocusTest
             string error = FocusTestJump.Error;
             if (!string.IsNullOrEmpty(error))
             {
-                _status.text = "<color=#F07A66>失败：" + error + "</color>";
+                _status.text = "失败：" + error;
                 return;
             }
 
@@ -546,8 +546,8 @@ namespace FocusTest
             TextMeshProUGUI label = _vnButton.GetComponentInChildren<TextMeshProUGUI>();
             if (label != null)
             {
-                label.text = "<color=#9AA3B0>自动补播落点前错过的阶段对白</color>　"
-                    + (_autoPlayReplayed ? "<color=#D9A85A><b>开</b></color>" : "<color=#79818F>关</color>");
+                label.text = "自动补播落点前错过的阶段对白　"
+                    + (_autoPlayReplayed ? "<b>开</b>" : "关");
             }
         }
 
@@ -627,7 +627,7 @@ namespace FocusTest
             var label = labelObject.GetComponent<TextMeshProUGUI>();
             label.font = LoadFont();
             label.fontSize = twoLines ? 20f : 15f;
-            label.color = ButtonTextColor;
+            label.color = UiColors.Desaturate(ButtonTextColor);
             label.alignment = TextAlignmentOptions.MidlineLeft;
             label.textWrappingMode = TextWrappingModes.Normal;
             label.lineSpacing = 6f;
@@ -635,8 +635,8 @@ namespace FocusTest
 
             if (twoLines)
             {
-                label.text = "<color=#D9A85A><b>" + number + "</b></color>　<b>" + title + "</b>"
-                    + "\n<size=13><color=#9AA3B0>" + subtitle + "</color></size>";
+                label.text = "<b>" + number + "</b>　<b>" + title + "</b>"
+                    + "\n<size=13>" + subtitle + "</size>";
             }
             else
             {
@@ -661,7 +661,7 @@ namespace FocusTest
             label.text = text;
             label.fontSize = fontSize;
             label.fontStyle = style;
-            label.color = color;
+            label.color = UiColors.Desaturate(color);
             label.alignment = TextAlignmentOptions.TopLeft;
             label.textWrappingMode = TextWrappingModes.Normal;
             label.raycastTarget = false;

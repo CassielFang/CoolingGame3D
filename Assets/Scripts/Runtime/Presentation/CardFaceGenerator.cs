@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CoolingGame.Core;
+using CoolingGame.Runtime.UI;
 using TMPro;
 using UnityEngine;
 
@@ -122,7 +123,7 @@ namespace CoolingGame.Runtime.Presentation
             var text = go.GetComponent<TextMeshProUGUI>();
             text.text = value;
             text.fontSize = size;
-            text.color = color;
+            text.color = UiColors.Desaturate(color);
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.Normal;
             text.raycastTarget = false;

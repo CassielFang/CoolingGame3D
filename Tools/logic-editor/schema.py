@@ -751,7 +751,7 @@ class Report:
 #: ID 格式（数据契约 §3.5）
 ID_RULES: dict[str, str] = {
     # 卡牌覆盖地点卡(S)、物品卡(I)、人物卡(MP/SP/P)：设定集里这三类共用「人物/物品/地点」前缀。
-    # 手工阶段卡（ST3 的档案占位卡 I00ST3）用 \d{2}ST\d+ 后缀与基础卡区分，见 importer/settei.py。
+    # 允许 \d{2}ST\d+ 后缀，用于需要按阶段拆分卡牌 ID 的场合。
     "card": r"^(?:I|S|MP|SP|P)\d{2}(?:ST\d+)?$",
     "clue": r"^C\d{2}$",
     "question_page": r"^Q\d{2}$",

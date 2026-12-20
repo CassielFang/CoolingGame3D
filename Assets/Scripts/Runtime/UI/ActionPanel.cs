@@ -454,7 +454,7 @@ namespace CoolingGame.Runtime.UI
                 TMP_Text label = _actionButtons[i].GetComponentInChildren<TMP_Text>();
                 if (label != null)
                 {
-                    label.color = selected ? actionNormal : actionDim;
+                    label.color = UiColors.Desaturate(selected ? actionNormal : actionDim);
                     label.fontSize = selected ? 30f : 28f;
                 }
             }
@@ -502,7 +502,7 @@ namespace CoolingGame.Runtime.UI
             TMP_Text label = confirm.GetComponentInChildren<TMP_Text>();
             if (label != null)
             {
-                label.color = enabled ? confirmReady : confirmDim;
+                label.color = UiColors.Desaturate(enabled ? confirmReady : confirmDim);
             }
         }
 

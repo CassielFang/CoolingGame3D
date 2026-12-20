@@ -1,6 +1,6 @@
 """辅助工具主界面。
 
-打开后先看到四个配置工具的入口按钮；顶部「配置工具」菜单保留同样的入口。
+打开后先看到各配置工具的入口按钮；顶部「配置工具」菜单保留同样的入口。
 主窗口和各编辑窗口共享同一个内存案件数据，保存后不再显示统计卡片。
 """
 
@@ -10,13 +10,15 @@ from pathlib import Path
 from typing import Any
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QAction
+from PyQt6.QtGui import QAction, QPixmap
 from PyQt6.QtWidgets import (
     QDialog,
+    QFileDialog,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -71,13 +73,14 @@ class ToolButton(QPushButton):
 
 
 class HubWindow(QMainWindow):
-    """辅助工具主界面：四个配置工具的按钮入口。"""
+    """辅助工具主界面：各配置工具的按钮入口。"""
 
     TOOLS: list[tuple[str, str, str]] = [
         ("logic", "卡牌逻辑", "编辑卡牌、线索、问题页、配方、剧情、报纸和流程节点。"),
         ("recipes", "配方工坊", "用表格维护卡牌组合配方，支持筛选、插入和批量编辑。"),
         ("card_art", "卡牌贴图", "配置每张卡牌的正面贴图，以及全局共用的卡背贴图。"),
         ("visual_novel", "视觉小说", "按时间轴预览并调整每帧图片的位置、翻转、大小和对话框样式。"),
+        ("cutout", "抠图工具", "选择一张图片，用画笔/橡皮圈选并按明度抠图，另存为 PNG。"),
     ]
 
     def __init__(self, case_dir: Path | str, *, bundle: CaseBundle | None = None) -> None:
@@ -125,12 +128,18 @@ class HubWindow(QMainWindow):
         visual.triggered.connect(lambda _checked=False: self.open_visual_novel())
         config_menu.addAction(visual)
 
+        cutout = QAction("抠图工具…", self)
+        cutout.setStatusTip("选择图片，用画笔/橡皮圈选并按明度抠图，另存为 PNG")
+        cutout.triggered.connect(lambda _checked=False: self.open_cutout())
+        config_menu.addAction(cutout)
+
         # 对外暴露动作，方便测试/自动化直接触发
         self.config_actions: dict[str, QAction] = {
             "logic": logic,
             "recipes": recipes,
             "card_art": art,
             "visual_novel": visual,
+            "cutout": cutout,
         }
 
     # -- 界面 ---------------------------------------------------------------
@@ -167,6 +176,7 @@ class HubWindow(QMainWindow):
             "recipes": self.open_recipes,
             "card_art": self.open_card_art,
             "visual_novel": self.open_visual_novel,
+            "cutout": self.open_cutout,
         }
         for index, (key, title_text, description) in enumerate(self.TOOLS):
             button = ToolButton(title_text, description)
@@ -264,6 +274,34 @@ class HubWindow(QMainWindow):
         window.show()
         self.status.setText("已打开：视觉小说")
         return window
+
+    def open_cutout(self) -> bool:
+        from ui.cutout_dialog import CutoutDialog
+
+        art_root = self.case_dir.parents[2] / "Art"
+        start_dir = art_root if art_root.exists() else self.case_dir
+        path, _selected = QFileDialog.getOpenFileName(
+            self,
+            "选择要抠图的图片",
+            str(start_dir),
+            "图片 (*.png *.jpg *.jpeg *.webp *.bmp);;所有文件 (*)",
+        )
+        if not path:
+            return False
+        image_path = Path(path)
+        pixmap = QPixmap(str(image_path))
+        if pixmap.isNull():
+            QMessageBox.warning(self, "无法打开图片", f"读取图片失败：\n{image_path}")
+            return False
+        dialog = CutoutDialog(
+            self,
+            source_pixmap=pixmap,
+            source_path=image_path,
+            display_name=image_path.name,
+        )
+        dialog.exec()
+        self.status.setText("抠图工具已关闭。")
+        return True
 
     # -- 子窗口回调 ---------------------------------------------------------
 

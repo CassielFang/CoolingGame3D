@@ -142,7 +142,7 @@ def _copy_case(tmp_path: Path) -> Path:
 
 
 def _fresh_bundle() -> CaseBundle:
-    """按真实设定集 + 文案表现算一遍「从头导入」的完整结果（未合并手工卡 I00ST3）。"""
+    """按真实设定集 + 文案表现算一遍「从头导入」的完整结果。"""
     log = settei.ReviewLog()
     bundle = settei.build_bundle(log)
     workbook = wenan.read_workbook(wenan.SOURCE_XLSX)
@@ -172,19 +172,22 @@ def test_import_parts_from_real_xlsx() -> None:
     assert cards["I12"].display_name == "画师的短刀"
     assert cards["I12"].category is CardCategory.Item
     assert "P03" not in cards, "老警长亨利只在 VN01 信件里出现，不做桌面卡"
-    assert "I00ST3" not in cards, "I00ST3 是手工卡，只存在于数据里，不归设定集导入"
-    assert cards["I11"].cross_scene is True, "I11 必须是跨场景卡，否则 ST3 切到警局后 R027 用不了它"
-    assert cards["I10"].display_name == "染血的衣服", "卡名以数据定稿为准，不带设定集里的问号"
+    assert "I00ST3" not in cards, "没有导入占位卡 I00ST3"
+    assert cards["I11"].cross_scene is False, "工作区设定集里 I11 未勾跨场景"
+    assert cards["I10"].display_name == "染血的衣服？", "卡名在导入时保持设定集写法"
 
     recipes = {recipe.id: recipe for recipe in parts.recipes}
-    for rid, consumed in (("R001", ["I00"]), ("R002", ["I01"]), ("R003", ["I02"])):
+    assert recipes["R001"].required_detective_id is None, "R001 开场调查不指定办案人"
+    assert recipes["R001"].consumed_card_ids == ["I00"]
+    for rid, consumed in (("R002", ["I01"]), ("R003", ["I02"])):
         assert recipes[rid].required_detective_id == "MP01", f"{rid} 第一阶段只能由莫里森执行"
         assert recipes[rid].consumed_card_ids == consumed, f"{rid} 调查/打开后应消耗主卡"
-    assert recipes["R025"].consumed_card_ids == ["I00"]
-    assert recipes["R026"].consumed_card_ids == ["I00"]
-    assert recipes["R027"].primary_card_id == "I00ST3"
-    assert recipes["R027"].consumed_card_ids == ["I00ST3"]
+    assert recipes["R025"].consumed_card_ids == []
+    assert recipes["R026"].consumed_card_ids == []
+    assert recipes["R027"].primary_card_id == "I00"
+    assert recipes["R027"].consumed_card_ids == []
     assert recipes["R027"].required_detective_id == "MP02"
+    assert recipes["R027"].required_context_card_ids == ["I11"]
     assert recipes["R020"].output_card_ids == ["I12"], "R020 漏写的 I12 由导入器补进产出"
     assert recipes["R023"].output_card_ids == ["I00"], "R023 审问后要重新发 I00 给 R025/R026 翻档案"
     assert recipes["R024"].output_card_ids == ["I00"]
@@ -217,9 +220,10 @@ def test_build_bundle_matches_target_flow_and_bindings() -> None:
     assert st2.completed_gate is not None and st2.completed_gate.target_id == "Q04"
     assert st2.next_node_id == "ST3"
 
-    # ST3：换到警察局；清掉 Q01/Q02/Q04，加 Q05；只发 I00ST3（P08 挪到 ST4）
+    # ST3：换到警察局并清桌；清掉 Q01/Q02/Q04，加 Q05；重发 MP01/MP02/I00（P08 挪到 ST4）
     assert st3.case_stage.value == "Stage2"
-    assert st3.grant_card_ids == ["I00ST3"]
+    assert st3.clear_cards is True
+    assert st3.grant_card_ids == ["MP01", "MP02", "I00"]
     assert "P08" not in st3.grant_card_ids
     assert st3.remove_question_page_ids == ["Q01", "Q02", "Q04"]
     assert st3.add_question_page_ids == ["Q05"]
@@ -275,21 +279,22 @@ def test_reimport_keeps_manual_cards_and_target_data(tmp_path: Path, monkeypatch
     monkeypatch.setattr(settei, "CASE_OUT", target)
     monkeypatch.setattr(settei, "REVIEW_OUT", tmp_path / "校对清单.md")
 
-    assert settei.main(["--write"]) == 0, "合并后的数据应通过契约校验（含手工卡 I00ST3）"
+    assert settei.main(["--write"]) == 0, "合并后的数据应通过契约校验"
     after = load_bundle(target)
-    assert after.model_dump(mode="json", by_alias=True) == before.model_dump(
+    # 无 --flow 时流程保留现有数据；「关卡流程」表里新增的剧情/报纸绑定不归设定集导入管。
+    assert after.flow.model_dump(mode="json", by_alias=True) == before.flow.model_dump(
         mode="json", by_alias=True
-    ), "无 --flow 的合并重导入应完全保留现有数据（卡/配方/流程/台词/报纸）"
+    ), "无 --flow 的合并重导入应保留现有流程"
 
     ids = [card.id for card in after.cards]
-    assert "I00ST3" in ids, "手工卡 I00ST3 不能被设定集导入删掉"
     assert "I12" in ids and ids.index("I12") == ids.index("I11") + 1, "I12 补在 I11 后面"
-    assert next(card for card in after.cards if card.id == "I11").cross_scene is True
-    assert next(card for card in after.cards if card.id == "I10").display_name == "染血的衣服"
+    assert next(card for card in after.cards if card.id == "I11").cross_scene is False
+    assert next(card for card in after.cards if card.id == "I10").display_name == "染血的衣服？"
 
     nodes = {node.id: node for node in after.flow.nodes}
     assert list(nodes) == ["ST1", "ST2", "ST3", "ST4", "ST5"]
-    assert nodes["ST3"].grant_card_ids == ["I00ST3"]
+    assert nodes["ST3"].clear_cards is True
+    assert nodes["ST3"].grant_card_ids == ["MP01", "MP02", "I00"]
     assert nodes["ST4"].remove_non_person_cards is True
     assert nodes["ST4"].grant_card_ids == ["P08", "I12", "I13", "P02"]
     assert nodes["ST4"].completed_gate is not None and nodes["ST4"].completed_gate.target_id == "R030"
@@ -299,7 +304,8 @@ def test_reimport_keeps_manual_cards_and_target_data(tmp_path: Path, monkeypatch
     assert recipes["R002"].show_dialogue_ids == ["VN04"]
     assert recipes["R003"].show_dialogue_ids == ["VN05"]
     assert recipes["R020"].output_card_ids == ["I12"]
-    assert recipes["R027"].primary_card_id == "I00ST3"
+    assert recipes["R027"].primary_card_id == "I00"
+    assert recipes["R001"].required_detective_id is None
     assert validate_bundle(after).errors == []
 
 
@@ -343,4 +349,4 @@ def test_wenan_reimport_is_idempotent(tmp_path: Path, monkeypatch) -> None:
     assert all(paper.sections for paper in after.newspapers), "报纸的线索解锁段落不能被重导入清空"
     nodes = {node.id: node for node in after.flow.nodes}
     assert list(nodes) == ["ST1", "ST2", "ST3", "ST4", "ST5"]
-    assert nodes["ST3"].grant_card_ids == ["I00ST3"]
+    assert nodes["ST3"].grant_card_ids == ["MP01", "MP02", "I00"]

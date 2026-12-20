@@ -32,8 +32,8 @@ namespace FocusTest.EditorTools
 
         // 纸面/标签文字：黑色，保证在浅色书页底图上清晰；填框/线索条内的文字仍用浅色。
         private static readonly Color Ink = new Color(0f, 0f, 0f, 1f);
-        private static readonly Color Cream = new Color(0.94f, 0.92f, 0.86f, 1f);
-        private static readonly Color CreamDim = new Color(0.94f, 0.92f, 0.86f, 1f);
+        private static readonly Color Cream = new Color(0.92f, 0.92f, 0.92f, 1f);
+        private static readonly Color CreamDim = new Color(0.92f, 0.92f, 0.92f, 1f);
 
         [MenuItem("Tools/UI/重建笔记本预制体（半本滑入版）", false, 21)]
         public static void BuildAndApply()
@@ -161,7 +161,7 @@ namespace FocusTest.EditorTools
                 new Vector2(930f, 26f), new Vector2(58f, 22f), false);
             hint.textWrappingMode = TextWrappingModes.NoWrap;
             hint.overflowMode = TextOverflowModes.Ellipsis;
-            hint.enableAutoSizing = true;
+            hint.enableAutoSizing = false;
             hint.fontSizeMin = 10f;
             hint.fontSizeMax = 14f;
             AddTextShadow(hint, 0.8f, 1.2f);
@@ -255,6 +255,13 @@ namespace FocusTest.EditorTools
             SetFloat(so, "clueSlipMaxHeight", 156f);
             SetFloat(so, "clueFontSize", 19.5f);
             SetFloat(so, "captionFontSize", 19.5f);
+            SetFloat(so, "hintFontSize", 14f);
+            SetVector2(so, "hintPosition", new Vector2(58f, 22f));
+            SerializedProperty hintAlignment = so.FindProperty("hintAlignment");
+            if (hintAlignment != null)
+            {
+                hintAlignment.enumValueIndex = (int)NotebookHintAlignment.Left;
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(canvasGo, PrefabPath);
@@ -427,8 +434,8 @@ namespace FocusTest.EditorTools
             button.targetGraphic = image;
             var colors = button.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.2f, 1.16f, 1.05f, 1f);
-            colors.pressedColor = new Color(0.8f, 0.76f, 0.68f, 1f);
+            colors.highlightedColor = new Color(1.2f, 1.2f, 1.2f, 1f);
+            colors.pressedColor = new Color(0.78f, 0.78f, 0.78f, 1f);
             colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.45f);
             colors.fadeDuration = 0.08f;
             button.colors = colors;
@@ -446,8 +453,8 @@ namespace FocusTest.EditorTools
             button.targetGraphic = image;
             var colors = button.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.2f, 1.15f, 1.05f, 1f);
-            colors.pressedColor = new Color(0.8f, 0.78f, 0.74f, 1f);
+            colors.highlightedColor = new Color(1.2f, 1.2f, 1.2f, 1f);
+            colors.pressedColor = new Color(0.79f, 0.79f, 0.79f, 1f);
             colors.fadeDuration = 0.08f;
             button.colors = colors;
 
@@ -502,6 +509,19 @@ namespace FocusTest.EditorTools
             if (prop != null)
             {
                 prop.floatValue = value;
+            }
+            else
+            {
+                Debug.LogWarning("[NotebookUI] NotebookPanel 缺少字段：" + property);
+            }
+        }
+
+        private static void SetVector2(SerializedObject so, string property, Vector2 value)
+        {
+            SerializedProperty prop = so.FindProperty(property);
+            if (prop != null)
+            {
+                prop.vector2Value = value;
             }
             else
             {

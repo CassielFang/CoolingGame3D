@@ -194,11 +194,11 @@ namespace CoolingGame.Tests
             Assert.AreEqual("N03", st2.CompletedNewspaperId);
             Assert.AreEqual("ST3", st2.NextNodeId);
 
-            // ST3：切回 S00、不清桌、发 I00ST3、Q05 追加到末尾、移除 Q01/Q02/Q04
+            // ST3：切回 S00、清桌并重发 MP01/MP02/I00、Q05 追加到末尾、移除 Q01/Q02/Q04
             Assert.AreEqual("S00", st3.SwitchToSceneId);
-            Assert.IsFalse(st3.ClearCards, "ST3 不清桌（人物卡与跨场景卡要保留）");
+            Assert.IsTrue(st3.ClearCards, "ST3 清桌");
             Assert.IsFalse(st3.AddQuestionPagesToFront, "ST3 的 Q05 追加在末尾");
-            CollectionAssert.AreEqual(new[] { "I00ST3" }, st3.GrantCardIds);
+            CollectionAssert.AreEqual(new[] { "MP01", "MP02", "I00" }, st3.GrantCardIds);
             CollectionAssert.AreEqual(new[] { "Q05" }, st3.AddQuestionPageIds);
             CollectionAssert.AreEqual(new[] { "Q01", "Q02", "Q04" }, st3.RemoveQuestionPageIds);
             Assert.AreEqual(GateKind.QuestionPageCompleted, st3.CompletedGate.Kind);

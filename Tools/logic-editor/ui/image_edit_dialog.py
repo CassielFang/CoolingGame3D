@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import (
     QColor,
@@ -31,6 +33,7 @@ from PyQt6.QtWidgets import (
 )
 
 from schema import VisualNovelImageProfile
+from ui.cutout_dialog import CutoutDialog
 
 CANVAS_WIDTH = 1920.0
 CANVAS_HEIGHT = 1080.0
@@ -613,10 +616,12 @@ class ImageEditDialog(QDialog):
         profile: VisualNovelImageProfile | None,
         slot: str,
         desk_pixmap: QPixmap | None = None,
+        source_path: Path | None = None,
     ) -> None:
         super().__init__(parent)
         self.art_key = art_key
         self.pixmap = pixmap if pixmap is not None else QPixmap()
+        self.source_path = source_path
         self._missing = self.pixmap.isNull()
         self._updating = False
 
@@ -651,6 +656,12 @@ class ImageEditDialog(QDialog):
             "拖动裁剪框的边缘、角或框内；拖出原图可增加透明空位"
         )
         self.place_mode_button.setToolTip("查看图片在游戏画面中的效果，拖动移动、滚轮缩放")
+
+        self.cutout_button = QPushButton("抠图...")
+        self.cutout_button.setObjectName("imageToolButton")
+        self.cutout_button.setToolTip(
+            "打开抠图工具：用画笔/橡皮圈选，按明度生成透明区域，另存为 PNG，不修改原图"
+        )
 
         self.canvas = ImageEditCanvas(
             self.pixmap,
@@ -753,6 +764,7 @@ class ImageEditDialog(QDialog):
         tools_row.addWidget(self.crop_mode_button)
         tools_row.addWidget(self.place_mode_button)
         tools_row.addSpacing(10)
+        tools_row.addWidget(self.cutout_button)
         tools_row.addStretch(1)
 
         content = QHBoxLayout()
@@ -799,10 +811,12 @@ class ImageEditDialog(QDialog):
 
         self._set_mode("crop")
         self._update_summary()
+        self.cutout_button.clicked.connect(self._on_cutout_clicked)
         if self._missing:
             for widget in (
                 self.crop_mode_button,
                 self.place_mode_button,
+                self.cutout_button,
                 self.crop_left_spin,
                 self.crop_top_spin,
                 self.crop_right_spin,
@@ -963,6 +977,17 @@ class ImageEditDialog(QDialog):
     def _on_reset(self) -> None:
         self._load_profile(None)
         self._update_summary()
+
+    def _on_cutout_clicked(self) -> None:
+        if self._missing:
+            return
+        dialog = CutoutDialog(
+            self,
+            source_pixmap=self.pixmap,
+            source_path=self.source_path,
+            display_name=self.art_key,
+        )
+        dialog.exec()
 
     def result_profile(self) -> VisualNovelImageProfile | None:
         left, top, right, bottom, anchor_x, anchor_y, scale = self._read_spins()

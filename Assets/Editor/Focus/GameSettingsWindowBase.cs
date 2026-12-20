@@ -49,6 +49,7 @@ namespace FocusTest.EditorTools
             ("界面调试", new[]
             {
                 TableConfig.NotebookBackgroundTabHeader,
+                TableConfig.NotebookHintTabHeader,
             }),
         };
 
@@ -147,6 +148,10 @@ namespace FocusTest.EditorTools
             {
                 DrawNotebookBackgroundExtras();
             }
+            else if (group.Name == TableConfig.NotebookHintTabHeader)
+            {
+                DrawNotebookHintExtras();
+            }
 
             EditorGUILayout.HelpBox(
                 "窗口里的改动在点「保存到场景」之前不会写入场景。\n" +
@@ -242,6 +247,40 @@ namespace FocusTest.EditorTools
                 if (scale != null)
                 {
                     scale.vector2Value = Vector2.one;
+                }
+
+                SaveToScene();
+            }
+        }
+
+        /// <summary>笔记本提示文本分组底部的说明与「恢复默认」按钮。</summary>
+        private void DrawNotebookHintExtras()
+        {
+            EditorGUILayout.Space(6f);
+            EditorGUILayout.HelpBox(
+                "字号与对齐作用于左下角提示文本；位置是对齐基准点相对屏幕左下角的偏移：\n" +
+                "左对齐取文本左边缘，居中取文本中心，右对齐取文本右边缘。\n" +
+                "编辑模式下点「保存到场景」即可在 Game 视图预览，不必进入 Play。",
+                MessageType.Info);
+
+            if (GUILayout.Button("恢复默认提示文本（字号 / 对齐 / 位置）", GUILayout.Height(26f)))
+            {
+                SerializedProperty fontSize = _serializedObject.FindProperty("notebookHintFontSize");
+                if (fontSize != null)
+                {
+                    fontSize.floatValue = 14f;
+                }
+
+                SerializedProperty alignment = _serializedObject.FindProperty("notebookHintAlignment");
+                if (alignment != null)
+                {
+                    alignment.enumValueIndex = (int)NotebookHintAlignment.Left;
+                }
+
+                SerializedProperty position = _serializedObject.FindProperty("notebookHintPosition");
+                if (position != null)
+                {
+                    position.vector2Value = new Vector2(58f, 22f);
                 }
 
                 SaveToScene();

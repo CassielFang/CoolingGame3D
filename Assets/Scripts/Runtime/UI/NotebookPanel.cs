@@ -48,8 +48,11 @@ namespace CoolingGame.Runtime.UI
         // 纸面/标签文字：黑色，保证在浅色书页底图上清晰；填框/线索条内的文字仍用浅色。
         [SerializeField] private Color ink = new Color(0f, 0f, 0f, 1f);
         [SerializeField] private Color selectedInk = new Color(0f, 0f, 0f, 1f);
-        [SerializeField] private Color hintColor = new Color(0.94f, 0.92f, 0.86f, 1f);
-        [SerializeField] private Color captionColor = new Color(0.94f, 0.92f, 0.86f, 1f);
+        [SerializeField] private Color hintColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+        [SerializeField] private Color captionColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+        [SerializeField] private float hintFontSize = 14f;
+        [SerializeField] private NotebookHintAlignment hintAlignment = NotebookHintAlignment.Left;
+        [SerializeField] private Vector2 hintPosition = new Vector2(58f, 22f);
         [SerializeField] private float clueFontSize = 19.5f;
         [SerializeField] private float captionFontSize = 19.5f;
         [SerializeField] private float slotLabelFontSize = 24f;
@@ -80,17 +83,17 @@ namespace CoolingGame.Runtime.UI
         [SerializeField] private float clueHoverLift = 2f;
         [SerializeField] private float clueSelectedLift = 4f;
         [SerializeField] private Color ropeTint = Color.white;
-        [SerializeField] private Color clueEntryColor = Color.white;
-        [SerializeField] private Color clueEntrySelectedColor = new Color(1f, 0.78f, 0.55f, 1f);
-        [SerializeField] private Color clueEntryTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
-        [SerializeField] private Color clueEntrySelectedTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
-        [SerializeField] private Color clueCardPlaceholderColor = new Color(0.18f, 0.16f, 0.14f, 1f);
+        [SerializeField] private Color clueEntryColor = new Color(0.78f, 0.78f, 0.78f, 1f);
+        [SerializeField] private Color clueEntrySelectedColor = Color.white;
+        [SerializeField] private Color clueEntryTextColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+        [SerializeField] private Color clueEntrySelectedTextColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+        [SerializeField] private Color clueCardPlaceholderColor = new Color(0.16f, 0.16f, 0.16f, 1f);
 
         [Header("问题页（右侧）")]
         [SerializeField] private Sprite slotFillSprite;
         [SerializeField] private Color slotFillColor = Color.white;
-        [SerializeField] private Color slotFilledTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
-        [SerializeField] private Color slotEmptyTextColor = new Color(0.94f, 0.92f, 0.86f, 1f);
+        [SerializeField] private Color slotFilledTextColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+        [SerializeField] private Color slotEmptyTextColor = new Color(0.92f, 0.92f, 0.92f, 1f);
         [SerializeField] private Color slotLabelColor = new Color(0f, 0f, 0f, 1f);
         [SerializeField] private Vector2 slotEntrySize = new Vector2(590f, 74f);
         [SerializeField] private float slotRowGap = 12f;
@@ -154,9 +157,56 @@ namespace CoolingGame.Runtime.UI
             }
         }
 
+        /// <summary>
+        /// TableConfig 调试入口：调整提示文本的字号 / 对齐 / 位置。
+        /// position 是提示文本对齐基准点相对屏幕左下角的偏移。
+        /// </summary>
+        public void ApplyHintTuning(float fontSize, NotebookHintAlignment alignment, Vector2 position)
+        {
+            hintFontSize = Mathf.Clamp(fontSize, 6f, 96f);
+            hintAlignment = alignment;
+            hintPosition = position;
+            ApplyHintLayout();
+        }
+
+        private void ApplyHintLayout()
+        {
+            if (hint == null)
+            {
+                return;
+            }
+
+            hint.color = UiColors.Desaturate(hintColor);
+            hint.enableAutoSizing = false;
+            hint.fontSize = Mathf.Max(6f, hintFontSize);
+            hint.alignment = hintAlignment switch
+            {
+                NotebookHintAlignment.Center => TextAlignmentOptions.Center,
+                NotebookHintAlignment.Right => TextAlignmentOptions.Right,
+                _ => TextAlignmentOptions.Left,
+            };
+
+            RectTransform rect = hint.rectTransform;
+            if (rect == null)
+            {
+                return;
+            }
+
+            float pivotX = hintAlignment switch
+            {
+                NotebookHintAlignment.Center => 0.5f,
+                NotebookHintAlignment.Right => 1f,
+                _ => 0f,
+            };
+            rect.pivot = new Vector2(pivotX, 0f);
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, Mathf.Max(26f, hintFontSize + 12f));
+            rect.anchoredPosition = hintPosition;
+        }
+
         private void Awake()
         {
             if (dock != null) _dockHome = dock.anchoredPosition;
+            ApplyHintLayout();
             if (closeButton != null) closeButton.onClick.AddListener(Close);
             if (prevPageButton != null) prevPageButton.onClick.AddListener(() => ChangePage(-1));
             if (nextPageButton != null) nextPageButton.onClick.AddListener(() => ChangePage(1));
@@ -667,7 +717,7 @@ namespace CoolingGame.Runtime.UI
             pegRect.anchoredPosition = new Vector2((width - cluePegWidth) * 0.5f, 0f);
             var pegImage = pegGo.GetComponent<Image>();
             pegImage.sprite = pegSprite;
-            pegImage.color = pegSprite != null ? Color.white : new Color(0.75f, 0.62f, 0.42f, 1f);
+            pegImage.color = pegSprite != null ? Color.white : new Color(0.63f, 0.63f, 0.63f, 1f);
             pegImage.raycastTarget = false;
 
             float y = photoTop + photoH + 10.4f;
@@ -771,8 +821,8 @@ namespace CoolingGame.Runtime.UI
             button.transition = Selectable.Transition.ColorTint;
             var colors = button.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1f, 0.98f, 0.92f, 1f);
-            colors.pressedColor = new Color(0.88f, 0.84f, 0.76f, 1f);
+            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+            colors.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
             colors.selectedColor = Color.white;
             colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f);
             colors.fadeDuration = 0.08f;
@@ -810,7 +860,7 @@ namespace CoolingGame.Runtime.UI
                 return;
             }
 
-            hint.color = hintColor;
+            hint.color = UiColors.Desaturate(hintColor);
             hint.text = _hasCompletedFirstClueDrag ? message : FirstClueDragHint;
         }
 
@@ -824,7 +874,7 @@ namespace CoolingGame.Runtime.UI
             {
                 if (pageTitle != null)
                 {
-                    pageTitle.color = ink;
+                    pageTitle.color = UiColors.Desaturate(ink);
                     pageTitle.text = "还没有问题页";
                 }
                 ShowEmptySlot(true, "还没有问题页。");
@@ -834,7 +884,7 @@ namespace CoolingGame.Runtime.UI
             QuestionPageModel page = _session.QuestionBook.Pages[_pageIndex];
             if (pageTitle != null)
             {
-                pageTitle.color = ink;
+                pageTitle.color = UiColors.Desaturate(ink);
                 pageTitle.text = page.Title + "（" + (_pageIndex + 1) + "/" + _session.QuestionBook.Count + "）";
             }
 
@@ -881,20 +931,20 @@ namespace CoolingGame.Runtime.UI
                     ? Image.Type.Sliced
                     : Image.Type.Simple;
                 barImage.preserveAspect = false;
-                barImage.color = slotFillSprite != null ? slotFillColor : new Color(0.11f, 0.10f, 0.09f, 0.95f);
+                barImage.color = slotFillSprite != null ? slotFillColor : new Color(0.11f, 0.11f, 0.11f, 0.95f);
                 barImage.raycastTarget = true;
                 if (slotFillSprite == null)
                 {
                     // 没有底图时用颜色凑一个黑条
-                    barImage.color = new Color(0.11f, 0.10f, 0.09f, 0.95f);
+                    barImage.color = new Color(0.11f, 0.11f, 0.11f, 0.95f);
                 }
 
                 var button = barGo.AddComponent<Button>();
                 button.targetGraphic = barImage;
                 var colors = button.colors;
                 colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(1.1f, 1.06f, 0.98f, 1f);
-                colors.pressedColor = new Color(0.82f, 0.78f, 0.72f, 1f);
+                colors.highlightedColor = new Color(1.1f, 1.1f, 1.1f, 1f);
+                colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
                 colors.selectedColor = Color.white;
                 colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f);
                 colors.fadeDuration = 0.08f;
@@ -956,7 +1006,7 @@ namespace CoolingGame.Runtime.UI
             emptySlotHint.gameObject.SetActive(visible);
             if (visible)
             {
-                emptySlotHint.color = ink;
+                emptySlotHint.color = UiColors.Desaturate(ink);
                 emptySlotHint.text = text;
             }
         }
@@ -1076,7 +1126,7 @@ namespace CoolingGame.Runtime.UI
             var text = go.GetComponent<TextMeshProUGUI>();
             text.font = font;
             text.fontSize = size;
-            text.color = color;
+            text.color = UiColors.Desaturate(color);
             text.alignment = align;
             text.text = content ?? "";
             text.raycastTarget = false;
