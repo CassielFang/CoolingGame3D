@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using CoolingGame.Runtime.Presentation;
 using UnityEngine;
@@ -14,7 +16,7 @@ namespace FocusTest
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("FocusTest/Scene Projection Director")]
-    public sealed class SceneProjectionDirector : MonoBehaviour
+    public sealed class SceneProjectionDirector : MonoBehaviour, ISceneProjectionTransition
     {
         private const int BoardLayer = 2; // 内置 Ignore Raycast，不参与卡牌射线检测
         private const string ProjectionLightName = "Projection Light";
@@ -27,6 +29,17 @@ namespace FocusTest
         [Header("调试")]
         [Tooltip("非空时无视 TableEnvironment，只显示这个地点的投影（供试玩/截图用）")]
         [SerializeField] private string forcedSceneId = "";
+
+        [Header("切换地点动画")]
+        [Tooltip("旧场景投影光移动到远处的时长（秒）")]
+        [SerializeField] private float lightMoveAwayDuration = 0.35f;
+        [Tooltip("新场景投影光从远处回到光位的时长（秒）")]
+        [SerializeField] private float lightMoveInDuration = 0.45f;
+        [Tooltip("投影光移开时沿光轴远离场景的距离")]
+        [SerializeField] private float lightMoveAwayDistance = 80f;
+
+        private bool _transitioning;
+        private Coroutine _transitionRoutine;
 
         private readonly List<GameObject> _boards = new List<GameObject>();
         private readonly List<MeshRenderer> _boardRenderers = new List<MeshRenderer>();
@@ -44,6 +57,7 @@ namespace FocusTest
         public Light ProjectionLight => projectionLight;
         public TableEnvironment EnvironmentReference => environment;
         public int BoardCount => _boards.Count;
+        public bool IsTransitioning => _transitioning;
 
         /// <summary>
         /// 默认 false：剪影板只进入 Shadow Map，不对任何相机可见（游戏内只保留投影）。
@@ -82,6 +96,11 @@ namespace FocusTest
 
         private void Update()
         {
+            if (_transitioning)
+            {
+                return;
+            }
+
             if (profile == null)
             {
                 return;
@@ -208,7 +227,11 @@ namespace FocusTest
             }
 
             ApplyLightConfig(config);
+            CreateProjectionRoot(sceneId, config, config.LightPosition);
+        }
 
+        private void CreateProjectionRoot(string sceneId, SceneProjectionProfile.SceneConfig config, Vector3 lightPosition)
+        {
             _root = new GameObject("Projection_" + sceneId);
             _root.transform.SetParent(transform, false);
             _root.transform.localPosition = Vector3.zero;
@@ -220,6 +243,11 @@ namespace FocusTest
                 return;
             }
 
+            // 板子的朝向按「投影光最终所在的灯位」来算，而不是按当前动画中的实际位置：
+            // 切场景时新遮罩先搭好，投影光还在远处，不能把板子朝到错误方向。
+            Vector3 forward = config.LightTarget - lightPosition;
+            forward = forward.sqrMagnitude < 0.000001f ? Vector3.down : forward.normalized;
+
             for (int i = 0; i < config.Layers.Count; i++)
             {
                 SceneProjectionProfile.Layer layer = config.Layers[i];
@@ -228,11 +256,18 @@ namespace FocusTest
                     continue;
                 }
 
-                TryCreateBoard(sceneId, i, layer);
+                TryCreateBoard(sceneId, i, layer, lightPosition, forward);
             }
         }
 
         private void ApplyLightConfig(SceneProjectionProfile.SceneConfig config)
+        {
+            ApplyLightSettings(config);
+            SetLightPose(config.LightPosition, config.LightTarget);
+        }
+
+        /// <summary>只改灯光参数（颜色/强度/范围/遮罩层），不改投影光位置与朝向。</summary>
+        private void ApplyLightSettings(SceneProjectionProfile.SceneConfig config)
         {
             _activeLightKind = config.LightKind;
             projectionLight.type = ToUnityLightType(config.LightKind);
@@ -255,20 +290,144 @@ namespace FocusTest
                     key.cullingMask &= ~(1 << BoardLayer);
                 }
             }
+        }
 
-            Vector3 lightPosition = config.LightPosition;
-            Vector3 direction = config.LightTarget - lightPosition;
+        private void SetLightPose(Vector3 lightPosition, Vector3 lightTarget)
+        {
+            Vector3 direction = lightTarget - lightPosition;
             Vector3 forward = direction.sqrMagnitude < 0.000001f ? Vector3.down : direction.normalized;
-
             projectionLight.transform.position = lightPosition;
-            if (Mathf.Abs(forward.y) > 0.9995f)
+            projectionLight.transform.rotation = LookRotationFor(forward);
+        }
+
+        private static Quaternion LookRotationFor(Vector3 forward)
+        {
+            return Mathf.Abs(forward.y) > 0.9995f
+                ? Quaternion.LookRotation(forward, Vector3.forward)
+                : Quaternion.LookRotation(forward, Vector3.up);
+        }
+
+        // ────────────────────────────────────────────────────────────────
+        // 切换地点动画（ISceneProjectionTransition）
+        // ────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 切场景投影动画：旧投影光移到远处 → 移去旧投影 → onMidpoint（切换环境）→
+        /// 搭好新地点遮罩 → 新投影光从远处回到光位 → onCompleted。
+        /// 动画期间不允许玩家操作，由 TableInteraction 的 PlayerState.SceneTransition 负责锁输入和延迟发牌。
+        /// </summary>
+        public void PlaySceneTransition(string toSceneId, Action onMidpoint, Action onCompleted)
+        {
+            ResolveReferences();
+
+            if (_transitionRoutine != null)
             {
-                projectionLight.transform.rotation = Quaternion.LookRotation(forward, Vector3.forward);
+                StopCoroutine(_transitionRoutine);
+                _transitionRoutine = null;
             }
-            else
+
+            _transitioning = true;
+            _transitionRoutine = StartCoroutine(TransitionRoutine(toSceneId, onMidpoint, onCompleted));
+        }
+
+        private IEnumerator TransitionRoutine(string toSceneId, Action onMidpoint, Action onCompleted)
+        {
+            string targetSceneId = string.IsNullOrEmpty(forcedSceneId) ? (toSceneId ?? "") : forcedSceneId;
+            SceneProjectionProfile.SceneConfig oldConfig = null;
+            if (profile != null && !string.IsNullOrEmpty(_activeSceneId))
             {
-                projectionLight.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+                oldConfig = profile.FindScene(_activeSceneId);
             }
+
+            bool hasLight = projectionLight != null;
+
+            // 动画参数以场景里的 TableConfig（游戏设置 → 场景与光照 → 场景切换动画）为准
+            TableConfig tableConfig = FindAnyObjectByType<TableConfig>();
+            float moveAwayDistance = tableConfig != null ? tableConfig.SceneLightMoveAwayDistance : lightMoveAwayDistance;
+            float moveAwayDuration = tableConfig != null ? tableConfig.SceneLightMoveAwayDuration : lightMoveAwayDuration;
+            float moveInDuration = tableConfig != null ? tableConfig.SceneLightMoveInDuration : lightMoveInDuration;
+
+            // 1. 当前场景的投影光平移到远处（朝向保持不变）
+            if (hasLight)
+            {
+                Vector3 startPos = projectionLight.transform.position;
+                Vector3 awayDir = oldConfig != null ? startPos - oldConfig.LightTarget : -projectionLight.transform.forward;
+                if (awayDir.sqrMagnitude < 0.000001f)
+                {
+                    awayDir = Vector3.up;
+                }
+
+                Vector3 farPos = startPos + awayDir.normalized * Mathf.Max(0f, moveAwayDistance);
+                if (moveAwayDuration > 0f)
+                {
+                    float elapsed = 0f;
+                    while (elapsed < moveAwayDuration)
+                    {
+                        elapsed += Time.deltaTime;
+                        float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / moveAwayDuration));
+                        projectionLight.transform.position = Vector3.Lerp(startPos, farPos, k);
+                        yield return null;
+                    }
+                }
+
+                projectionLight.transform.position = farPos;
+            }
+
+            // 2. 移去旧场景的投影剪影板
+            Clear();
+            _activeSceneId = targetSceneId;
+
+            // 3. 切换场景环境（背景/桌面/主光），由 TableInteraction 在回调里执行
+            onMidpoint?.Invoke();
+
+            SceneProjectionProfile.SceneConfig config = profile != null && !string.IsNullOrEmpty(targetSceneId)
+                ? profile.FindScene(targetSceneId)
+                : null;
+
+            if (!hasLight || profile == null || profile.CutoutMaterial == null || config == null)
+            {
+                _transitioning = false;
+                _transitionRoutine = null;
+                onCompleted?.Invoke();
+                yield break;
+            }
+
+            // 4. 按新地点的灯位搭好新遮罩（此时光还在远处）
+            ApplyLightSettings(config);
+            Vector3 farStart = projectionLight.transform.position;
+            Vector3 destination = config.LightPosition;
+            Quaternion farRotation = LookRotationFor(
+                (config.LightTarget - farStart).sqrMagnitude < 0.000001f
+                    ? Vector3.down
+                    : (config.LightTarget - farStart).normalized);
+            Quaternion destinationRotation = LookRotationFor(
+                (config.LightTarget - destination).sqrMagnitude < 0.000001f
+                    ? Vector3.down
+                    : (config.LightTarget - destination).normalized);
+
+            projectionLight.transform.rotation = farRotation;
+            CreateProjectionRoot(targetSceneId, config, destination);
+
+            // 5. 新场景投影光从远处移到它的光位，同时把朝向慢慢转到目标点
+            if (moveInDuration > 0f)
+            {
+                float elapsed = 0f;
+                while (elapsed < moveInDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / moveInDuration));
+                    projectionLight.transform.position = Vector3.Lerp(farStart, destination, k);
+                    projectionLight.transform.rotation = Quaternion.Slerp(farRotation, destinationRotation, k);
+                    yield return null;
+                }
+            }
+
+            projectionLight.transform.position = destination;
+            projectionLight.transform.rotation = destinationRotation;
+
+            _transitioning = false;
+            _transitionRoutine = null;
+            onCompleted?.Invoke();
         }
 
         private static LightType ToUnityLightType(SceneProjectionProfile.ProjectionLightKind kind)
@@ -284,7 +443,7 @@ namespace FocusTest
             }
         }
 
-        private void TryCreateBoard(string sceneId, int index, SceneProjectionProfile.Layer layer)
+        private void TryCreateBoard(string sceneId, int index, SceneProjectionProfile.Layer layer, Vector3 lightPosition, Vector3 lightForward)
         {
             EnsureQuadMesh();
 
@@ -296,8 +455,8 @@ namespace FocusTest
             // 板子保持竖直并正对来光方向；遮罩在光路中的投影形状最接近原图。
             // 平行光的射线互相平行，所有板子都朝同一个来光方向；点/聚光灯则各自朝向光源位置。
             Vector3 toLight = _activeLightKind == SceneProjectionProfile.ProjectionLightKind.Directional
-                ? -projectionLight.transform.forward
-                : projectionLight.transform.position - layer.BoardPosition;
+                ? -lightForward
+                : lightPosition - layer.BoardPosition;
             toLight.y = 0f;
             if (toLight.sqrMagnitude < 0.0001f)
             {

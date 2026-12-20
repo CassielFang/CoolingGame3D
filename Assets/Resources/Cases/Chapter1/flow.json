@@ -60,7 +60,7 @@
         "Count": 1
       },
       "CompletedDialogueId": "VN02",
-      "CompletedNewspaperId": "N03",
+      "CompletedNewspaperId": null,
       "NextNodeId": "ST3"
     },
     {
@@ -88,7 +88,7 @@
       ],
       "SetFlags": [],
       "EnterDialogueId": null,
-      "EnterNewspaperId": null,
+      "EnterNewspaperId": "N03",
       "CompletedGate": {
         "Kind": "QuestionPageCompleted",
         "TargetId": "Q05",
@@ -100,6 +100,34 @@
     },
     {
       "Id": "ST4",
+      "Kind": "Stage",
+      "CaseStage": "Stage3",
+      "DisplayName": "第四阶段：血染的证词",
+      "EnterGates": [],
+      "SwitchToSceneId": "S00",
+      "ClearCards": false,
+      "RemoveNonPersonCards": true,
+      "GrantCardIds": [
+        "I13",
+        "P02"
+      ],
+      "AddQuestionPageIds": [],
+      "AddQuestionPagesToFront": false,
+      "RemoveQuestionPageIds": [],
+      "SetFlags": [],
+      "EnterDialogueId": null,
+      "EnterNewspaperId": null,
+      "CompletedGate": {
+        "Kind": "RecipePerformed",
+        "TargetId": "R033",
+        "Count": 1
+      },
+      "CompletedDialogueId": null,
+      "CompletedNewspaperId": null,
+      "NextNodeId": "ST5"
+    },
+    {
+      "Id": "ST5",
       "Kind": "Stage",
       "CaseStage": "Stage2",
       "DisplayName": "Q05 后揭示",
@@ -126,10 +154,10 @@
       },
       "CompletedDialogueId": null,
       "CompletedNewspaperId": null,
-      "NextNodeId": "ST5"
+      "NextNodeId": "ST6"
     },
     {
-      "Id": "ST5",
+      "Id": "ST6",
       "Kind": "Ending",
       "CaseStage": "None",
       "DisplayName": "结案",

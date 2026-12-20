@@ -428,8 +428,7 @@
     "OutputClueIds": [],
     "OutputCardIds": [
       "P01",
-      "P02",
-      "S00"
+      "P02"
     ],
     "SetFlags": [],
     "OutputSceneId": "S04",
@@ -438,7 +437,9 @@
     "ShowDialogueIds": [
       "VN17"
     ],
-    "ConsumedCardIds": [],
+    "ConsumedCardIds": [
+      "S04"
+    ],
     "ConsumeContextCards": false,
     "TimeCost": 1
   },
@@ -455,8 +456,7 @@
     "OutputClueIds": [],
     "OutputCardIds": [
       "P01",
-      "P02",
-      "S00"
+      "P02"
     ],
     "SetFlags": [],
     "OutputSceneId": "S04",
@@ -465,7 +465,9 @@
     "ShowDialogueIds": [
       "VN17"
     ],
-    "ConsumedCardIds": [],
+    "ConsumedCardIds": [
+      "S04"
+    ],
     "ConsumeContextCards": false,
     "TimeCost": 1
   },
@@ -808,6 +810,81 @@
     "RequiredDetectiveId": null,
     "RequiredSceneId": null,
     "RequiredCaseStage": "Stage2",
+    "OutputClueIds": [],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R031",
+    "Note": "[关卡一第二阶段] C34 ← 调查 I11 + I00",
+    "Action": "Investigate",
+    "PrimaryCardId": "I11",
+    "RequiredContextCardIds": [
+      "I00"
+    ],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP01",
+    "RequiredSceneId": null,
+    "RequiredCaseStage": "Stage2",
+    "OutputClueIds": [
+      "C34"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN25"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R032",
+    "Note": "[关卡一第二阶段] C34 ← 调查 I11 + I00",
+    "Action": "Investigate",
+    "PrimaryCardId": "I11",
+    "RequiredContextCardIds": [
+      "I00"
+    ],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": "MP02",
+    "RequiredSceneId": null,
+    "RequiredCaseStage": "Stage2",
+    "OutputClueIds": [
+      "C34"
+    ],
+    "OutputCardIds": [],
+    "SetFlags": [],
+    "OutputSceneId": null,
+    "OutputQuestionPageIds": [],
+    "OutputNewspaperId": null,
+    "ShowDialogueIds": [
+      "VN25"
+    ],
+    "ConsumedCardIds": [],
+    "ConsumeContextCards": false,
+    "TimeCost": 1
+  },
+  {
+    "Id": "R033",
+    "Note": "[关卡一第三阶段] ← 调查 I13（进入收束阶段）",
+    "Action": "Investigate",
+    "PrimaryCardId": "I13",
+    "RequiredContextCardIds": [],
+    "RequiredFlags": [],
+    "RequiredDetectiveId": null,
+    "RequiredSceneId": null,
+    "RequiredCaseStage": "Stage3",
     "OutputClueIds": [],
     "OutputCardIds": [],
     "SetFlags": [],

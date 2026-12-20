@@ -144,8 +144,8 @@ namespace FocusTest.EditorTools
             AddTextShadow(clueTitle, 0.85f, 1.6f);
 
             TextMeshProUGUI dragTip = CreateTmp("DragTip", clueStage, "按住左右拖动查看", font, 14f, CreamDim,
-                TextAlignmentOptions.Right, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(300f, 24f), new Vector2(1920f - DockWidth - 34f, -38f), false);
+                TextAlignmentOptions.Left, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(300f, 24f), new Vector2(38f, -68f), false);
             dragTip.textWrappingMode = TextWrappingModes.NoWrap;
             AddTextShadow(dragTip, 0.8f, 1.3f);
 

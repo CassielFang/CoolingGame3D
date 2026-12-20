@@ -15,7 +15,8 @@ namespace FocusTest
     /// 位置由卡牌的屏幕包围盒算出，卡牌悬停抬起 / 翻面时会跟着走。
     ///
     /// 另外它负责卡牌另一侧的"卡槽"：当前行动需要附加卡时露出来，
-    /// 卡牌在左半屏就摆在卡右侧、在右半屏就摆在卡左侧，拖进来的牌原地消失（收进槽里）。
+    /// 卡槽是桌面上的 3D 贴图（高度与主卡未被选中时一致），
+    /// 卡牌在左半屏就摆在卡右侧、在右半屏就摆在卡左侧；放进槽的牌由表现层缩小、斜放在槽上方。
     ///
     /// 挂在 ActionPanelUI 预制体的根节点上（和 ActionPanel 同一个物体）。
     /// TableInteraction 通过 ICardPopup 接口调用它，不需要在场景里连线。
@@ -52,26 +53,26 @@ namespace FocusTest
         [SerializeField] private bool iconIsTheButton = true;
 
         [Header("卡槽")]
-        [Tooltip("卡槽底图，留空 = 只有一块半透明色块")]
+        [Tooltip("卡槽底图（桌面上的槽位贴图）")]
         [SerializeField] private Sprite slotSprite;
 
-        [Tooltip("卡槽里那张卡的名字用的字体，留空 = 跟面板标题同一个字体")]
-        [SerializeField] private TMP_FontAsset slotFont;
+        [Tooltip("卡槽与主卡牌之间的间距（米）")]
+        [SerializeField] private float slotWorldGap = 0.02f;
 
-        [Tooltip("卡槽与卡牌之间的间距（画布单位）")]
-        [SerializeField] private float slotGap = 10f;
+        [Tooltip("卡槽高度相对主卡牌高度的比例")]
+        [SerializeField, Range(0.4f, 1.3f)] private float slotHeightFactor = 0.95f;
 
-        [Tooltip("空着的时候卡槽的底色")]
-        [SerializeField] private Color slotIdleColor = new Color(0.55f, 0.55f, 0.58f, 0.75f);
+        [Tooltip("空着的时候卡槽的底色（场景里没找到 TableConfig 时用这个）")]
+        [SerializeField] private Color slotIdleColor = new Color(0.55f, 0.55f, 0.58f, 1f);
 
-        [Tooltip("有卡牌拖到卡槽上方时的底色")]
-        [SerializeField] private Color slotHoverColor = new Color(1f, 0.87f, 0.55f, 1f);
+        [Tooltip("可放入的牌拖到卡槽上方时的底色（红）")]
+        [SerializeField] private Color slotHoverColor = new Color(0.9f, 0.2f, 0.16f, 1f);
+
+        [Tooltip("不可放入的牌拖到卡槽上方时的底色（暗）")]
+        [SerializeField] private Color slotRejectColor = new Color(0.22f, 0.22f, 0.24f, 1f);
 
         [Tooltip("卡槽里已经有卡时的底色")]
         [SerializeField] private Color slotFilledColor = new Color(0.88f, 0.76f, 0.5f, 1f);
-
-        [Tooltip("卡槽里卡名文字的大小")]
-        [SerializeField] private float slotFontSize = 22f;
 
         private ActionPanel _panel;
         private Transform _card;
@@ -84,22 +85,39 @@ namespace FocusTest
         private TMP_Text[] _labels = System.Array.Empty<TMP_Text>();
         private Image[] _buttonGraphics = System.Array.Empty<Image>();
 
-        private RectTransform _slotRoot;
-        private Image _slotImage;
-        private Button _slotButton;
-        private TMP_Text _slotLabel;
-
+        private Transform _slotTransform;
+        private Material _slotMaterial;
+        private Mesh _slotMesh;
+        private Vector2 _slotSize;
         private bool _slotVisible;
         private bool _slotFilled;
         private bool _slotHover;
-        private string _slotCardName;
+        private bool _slotHoverAccept;
+        private TableConfig _slotConfig;
 
         public event System.Action SlotRemoveRequested;
 
         private void OnEnable()
         {
             EnsureRefs();
-            EnsureSlot();
+        }
+
+        private void OnDestroy()
+        {
+            if (_slotTransform != null)
+            {
+                Destroy(_slotTransform.gameObject);
+            }
+
+            if (_slotMaterial != null)
+            {
+                Destroy(_slotMaterial);
+            }
+
+            if (_slotMesh != null)
+            {
+                Destroy(_slotMesh);
+            }
         }
 
         // ── ICardPopup ──────────────────────────────────────────────────
@@ -119,6 +137,10 @@ namespace FocusTest
             ApplyTextVisibility();
             ApplyHitArea();
             Reposition();
+            if (_slotVisible)
+            {
+                UpdateSlotPose();
+            }
         }
 
         /// <summary>取消选中：卡槽收起（面板的显隐由 ActionPanel 自己管）。</summary>
@@ -144,65 +166,88 @@ namespace FocusTest
 
         public void SetSlot(bool visible, bool filled, string cardName)
         {
-            EnsureSlot();
+            if (visible && _card != null)
+            {
+                EnsureSlot();
+            }
 
             _slotFilled = filled;
-            _slotCardName = cardName;
-
-            if (_slotRoot == null)
-            {
-                return;
-            }
-
             _slotVisible = visible;
-
-            if (_slotRoot.gameObject.activeSelf != visible)
-            {
-                _slotRoot.gameObject.SetActive(visible);
-            }
 
             if (!visible)
             {
                 _slotHover = false;
-                return;
+                _slotHoverAccept = false;
             }
 
-            if (_slotLabel != null)
+            if (_slotTransform != null)
             {
-                string text = filled && !string.IsNullOrEmpty(cardName) ? cardName : string.Empty;
-                if (_slotLabel.text != text)
+                if (_slotTransform.gameObject.activeSelf != visible)
                 {
-                    _slotLabel.text = text;
+                    _slotTransform.gameObject.SetActive(visible);
+                }
+
+                if (visible)
+                {
+                    UpdateSlotPose();
                 }
             }
 
             RefreshSlotTint();
         }
 
-        public void SetSlotHover(bool hover)
+        public void SetSlotHover(bool hover, bool acceptable)
         {
-            if (_slotHover == hover)
+            acceptable = hover && acceptable;
+            if (_slotHover == hover && _slotHoverAccept == acceptable)
             {
                 return;
             }
 
             _slotHover = hover;
+            _slotHoverAccept = acceptable;
             RefreshSlotTint();
         }
 
         public bool SlotContainsScreenPoint(Vector2 screenPoint)
         {
-            if (_slotRoot == null || !_slotRoot.gameObject.activeInHierarchy)
+            if (_slotTransform == null || !_slotTransform.gameObject.activeInHierarchy)
             {
                 return false;
             }
 
-            Canvas canvas = _slotRoot.GetComponentInParent<Canvas>();
-            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
-                ? canvas.worldCamera
-                : null;
+            Camera cam = viewCamera != null ? viewCamera : Camera.main;
+            if (cam == null)
+            {
+                return false;
+            }
 
-            return RectTransformUtility.RectangleContainsScreenPoint(_slotRoot, screenPoint, camera);
+            var plane = new Plane(Vector3.up, _slotTransform.position);
+            Ray ray = cam.ScreenPointToRay(screenPoint);
+            if (!plane.Raycast(ray, out float enter))
+            {
+                return false;
+            }
+
+            Vector3 local = _slotTransform.InverseTransformPoint(ray.GetPoint(enter));
+            return Mathf.Abs(local.x) <= 0.5f && Mathf.Abs(local.z) <= 0.5f;
+        }
+
+        public bool TryGetSlotPose(out Vector3 position, out Quaternion rotation, out Vector2 size)
+        {
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+            size = Vector2.zero;
+
+            if (_slotTransform == null || !_slotTransform.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            position = _slotTransform.position;
+            rotation = _slotTransform.rotation;
+            size = _slotSize;
+            return true;
         }
 
         // ── 每帧 ────────────────────────────────────────────────────────
@@ -220,6 +265,12 @@ namespace FocusTest
             ApplyTextVisibility();
             ApplyHitArea();
             Reposition();
+
+            if (_slotTransform != null && _slotTransform.gameObject.activeInHierarchy)
+            {
+                UpdateSlotPose();
+                RefreshSlotTint();
+            }
         }
 
         // ── 位置 ────────────────────────────────────────────────────────
@@ -259,9 +310,6 @@ namespace FocusTest
 
             // 面板：卡牌矩形之外的下方（放不下就翻到正上方），右边与卡牌右边对齐
             PlacePanel(area, cardMin, cardMax);
-
-            // 卡槽：卡牌的另一侧，纵向与卡牌居中对齐
-            PlaceSlot(area, cardMin, cardMax);
         }
 
         private void PlacePanel(Rect area, Vector2 cardMin, Vector2 cardMax)
@@ -294,48 +342,6 @@ namespace FocusTest
             if ((panelRoot.anchoredPosition - target).sqrMagnitude > 0.01f)
             {
                 panelRoot.anchoredPosition = target;
-            }
-        }
-
-        /// <summary>
-        /// 卡槽摆在卡牌的另一侧：卡牌中心在左半屏 → 槽在卡右侧，反之在左侧。
-        /// 槽的大小跟卡牌在屏幕上占的矩形一样，看起来就是"一张卡的位置"。
-        /// </summary>
-        private void PlaceSlot(Rect area, Vector2 cardMin, Vector2 cardMax)
-        {
-            if (_slotRoot == null || !_slotRoot.gameObject.activeSelf)
-            {
-                return;
-            }
-
-            float height = Mathf.Max(60f, cardMax.y - cardMin.y);
-            float width = Mathf.Max(40f, cardMax.x - cardMin.x);
-
-            // 有底图就按底图比例，免得卡框被拉扁
-            if (slotSprite != null && slotSprite.rect.height > 0f)
-            {
-                width = height * (slotSprite.rect.width / slotSprite.rect.height);
-            }
-
-            float centerX = (cardMin.x + cardMax.x) * 0.5f;
-            float left = centerX < area.center.x
-                ? cardMax.x + slotGap
-                : cardMin.x - slotGap - width;
-
-            left = Mathf.Min(left, area.xMax - screenMargin - width);
-            left = Mathf.Max(left, area.xMin + screenMargin);
-
-            float bottom = (cardMin.y + cardMax.y) * 0.5f - (height * 0.5f);
-            bottom = Mathf.Clamp(bottom, area.yMin + screenMargin, area.yMax - screenMargin - height);
-
-            _slotRoot.sizeDelta = new Vector2(width, height);
-
-            NormalizeAnchors(_slotRoot);
-
-            var target = new Vector2(left - area.xMin, bottom - area.yMin);
-            if ((_slotRoot.anchoredPosition - target).sqrMagnitude > 0.01f)
-            {
-                _slotRoot.anchoredPosition = target;
             }
         }
 
@@ -405,86 +411,270 @@ namespace FocusTest
             return found;
         }
 
-        // ── 卡槽 ────────────────────────────────────────────────────────
+        // ── 卡槽（桌面 3D 贴图） ─────────────────────────────────────────
 
         private void EnsureSlot()
         {
-            if (_slotRoot != null || panelRoot == null)
+            if (_slotTransform != null || _card == null)
             {
                 return;
             }
 
-            var parent = panelRoot.parent as RectTransform;
-            if (parent == null)
+            Material template = FindTemplateMaterial(_card);
+            Shader shader = template != null
+                ? template.shader
+                : Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
             {
                 return;
             }
 
-            var go = new GameObject("CardSlot", typeof(RectTransform));
-            _slotRoot = go.GetComponent<RectTransform>();
-            _slotRoot.SetParent(parent, false);
-            NormalizeAnchors(_slotRoot);
+            _slotMaterial = template != null ? new Material(template) : new Material(shader);
+            _slotMaterial.name = "M_ActionCardSlot";
 
-            _slotImage = go.AddComponent<Image>();
-            _slotImage.sprite = slotSprite;
-            _slotImage.type = Image.Type.Simple;
-            _slotImage.preserveAspect = false;
-            _slotImage.raycastTarget = true;
-            _slotImage.color = slotIdleColor;
+            Texture texture = slotSprite != null ? slotSprite.texture : Texture2D.whiteTexture;
+            if (_slotMaterial.HasProperty("_BaseMap"))
+            {
+                _slotMaterial.SetTexture("_BaseMap", texture);
+            }
+            else
+            {
+                _slotMaterial.mainTexture = texture;
+            }
 
-            // 点一下已填的卡槽 = 把那张卡退回去
-            _slotButton = go.AddComponent<Button>();
-            _slotButton.transition = Selectable.Transition.None;
-            _slotButton.targetGraphic = null;
-            _slotButton.onClick.AddListener(OnSlotClicked);
+            if (_slotMaterial.HasProperty("_AlphaClip"))
+            {
+                _slotMaterial.SetFloat("_AlphaClip", 1f);
+            }
 
-            var labelGo = new GameObject("Label", typeof(RectTransform));
-            var labelRect = labelGo.GetComponent<RectTransform>();
-            labelRect.SetParent(_slotRoot, false);
-            labelRect.anchorMin = Vector2.zero;
-            labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = new Vector2(10f, 10f);
-            labelRect.offsetMax = new Vector2(-10f, -10f);
+            if (_slotMaterial.HasProperty("_Cutoff"))
+            {
+                _slotMaterial.SetFloat("_Cutoff", 0.08f);
+            }
 
-            _slotLabel = labelGo.AddComponent<TextMeshProUGUI>();
-            _slotLabel.font = slotFont != null
-                ? slotFont
-                : (_title != null ? _title.font : null);
-            _slotLabel.fontSize = slotFontSize;
-            _slotLabel.color = UiColors.Desaturate(new Color(0.93f, 0.78f, 0.42f, 1f));
-            _slotLabel.alignment = TextAlignmentOptions.Center;
-            _slotLabel.raycastTarget = false;
-            _slotLabel.text = string.Empty;
+            if (_slotMaterial.HasProperty("_Surface"))
+            {
+                _slotMaterial.SetFloat("_Surface", 0f);
+            }
 
+            _slotMaterial.EnableKeyword("_ALPHATEST_ON");
+            _slotMaterial.renderQueue = 2450;
+
+            _slotMesh = BuildSlotMesh();
+            var go = new GameObject("CardActionSlot");
+            _slotTransform = go.transform;
+            go.AddComponent<MeshFilter>().sharedMesh = _slotMesh;
+            MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _slotMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             go.SetActive(false);
+
+            RefreshSlotTint();
         }
 
-        private void OnSlotClicked()
+        private static Material FindTemplateMaterial(Transform card)
         {
-            if (!_slotFilled)
+            if (card == null)
+            {
+                return null;
+            }
+
+            Renderer[] renderers = card.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+                if (renderer == null || renderer.sharedMaterial == null)
+                {
+                    continue;
+                }
+
+                Material material = renderer.sharedMaterial;
+                if (material.HasProperty("_BaseMap") || material.shader.name.Contains("Lit"))
+                {
+                    return material;
+                }
+            }
+
+            return renderers.Length > 0 ? renderers[0].sharedMaterial : null;
+        }
+
+        private static Mesh BuildSlotMesh()
+        {
+            var mesh = new Mesh { name = "CardActionSlotMesh" };
+            mesh.vertices = new[]
+            {
+                new Vector3(-0.5f, 0f, -0.5f),
+                new Vector3(-0.5f, 0f, 0.5f),
+                new Vector3(0.5f, 0f, 0.5f),
+                new Vector3(0.5f, 0f, -0.5f),
+            };
+            mesh.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 0f),
+            };
+            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// 把槽摆在主卡的另一侧：卡牌中心在左半屏 → 槽在卡右侧，反之在左侧。
+        /// 槽的高度 = 主卡未被选中时的高度；槽的朝向跟随主卡的水平朝向。
+        /// </summary>
+        private void UpdateSlotPose()
+        {
+            if (_slotTransform == null || _card == null)
             {
                 return;
             }
 
-            SlotRemoveRequested?.Invoke();
+            Camera cam = viewCamera != null ? viewCamera : Camera.main;
+            if (cam == null)
+            {
+                return;
+            }
+
+            BoxCollider box = _card.GetComponent<BoxCollider>();
+            Vector3 scale = _card.lossyScale;
+            float cardWidth = box != null
+                ? Mathf.Abs(box.size.x * scale.x)
+                : Mathf.Abs(scale.x) * 0.88f;
+            float cardHeight = box != null
+                ? Mathf.Abs(box.size.z * scale.z)
+                : Mathf.Abs(scale.z);
+
+            if (cardWidth <= 0.0001f || cardHeight <= 0.0001f)
+            {
+                return;
+            }
+
+            float aspect = 0.65f;
+            if (slotSprite != null && slotSprite.rect.height > 0f)
+            {
+                aspect = slotSprite.rect.width / slotSprite.rect.height;
+            }
+
+            if (_slotConfig == null)
+            {
+                _slotConfig = FindAnyObjectByType<TableConfig>();
+            }
+
+            float currentSlotHeightFactor = _slotConfig != null ? _slotConfig.SlotHeightFactor : slotHeightFactor;
+            float currentSlotWorldGap = _slotConfig != null ? _slotConfig.SlotWorldGap : slotWorldGap;
+
+            float slotHeight = cardHeight * currentSlotHeightFactor;
+            float slotWidth = slotHeight * aspect;
+            _slotSize = new Vector2(slotWidth, slotHeight);
+
+            // 槽的偏航角 = 主卡的水平朝向（忽略翻面带来的 X 轴 180°）
+            Vector3 cardRight = _card.right;
+            cardRight.y = 0f;
+            float yaw = cardRight.sqrMagnitude > 1e-6f
+                ? Mathf.Atan2(-cardRight.z, cardRight.x) * Mathf.Rad2Deg
+                : 0f;
+            Quaternion slotRotation = Quaternion.Euler(0f, yaw, 0f);
+
+            // 高度与主卡未被选中时一致
+            CardInteract interact = _card.GetComponent<CardInteract>();
+            float restHeight = interact != null ? interact.RestHeight : _card.position.y;
+
+            Vector3 rightDir = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up);
+            if (rightDir.sqrMagnitude < 1e-6f)
+            {
+                rightDir = Vector3.right;
+            }
+
+            rightDir.Normalize();
+
+            float cardHalf = HalfExtentAlong(rightDir, _card.rotation, cardWidth, cardHeight);
+            float slotHalf = HalfExtentAlong(rightDir, slotRotation, slotWidth, slotHeight);
+
+            float screenX = cam.WorldToScreenPoint(_card.position).x;
+            float side = screenX < Screen.width * 0.5f ? 1f : -1f;
+
+            Vector3 position = _card.position + rightDir * (side * (cardHalf + slotHalf + currentSlotWorldGap));
+            position.y = restHeight;
+
+            // 卡槽别被摆出桌面可用区域
+            Bounds area = CardInteract.PlayArea;
+            float halfX = HalfExtentAlong(Vector3.right, slotRotation, slotWidth, slotHeight);
+            float halfZ = HalfExtentAlong(Vector3.forward, slotRotation, slotWidth, slotHeight);
+            if (area.size.x < 90f)
+            {
+                float minX = area.min.x + halfX;
+                float maxX = area.max.x - halfX;
+                if (minX <= maxX)
+                {
+                    position.x = Mathf.Clamp(position.x, minX, maxX);
+                }
+
+                float minZ = area.min.z + halfZ;
+                float maxZ = area.max.z - halfZ;
+                if (minZ <= maxZ)
+                {
+                    position.z = Mathf.Clamp(position.z, minZ, maxZ);
+                }
+            }
+
+            _slotTransform.SetPositionAndRotation(position, slotRotation);
+            _slotTransform.localScale = new Vector3(slotWidth, 1f, slotHeight);
+        }
+
+        private static float HalfExtentAlong(Vector3 direction, Quaternion rotation, float width, float height)
+        {
+            Vector3 right = rotation * Vector3.right;
+            Vector3 forward = rotation * Vector3.forward;
+            float alongRight = Mathf.Abs(Vector3.Dot(direction, right));
+            float alongForward = Mathf.Abs(Vector3.Dot(direction, forward));
+            return (alongRight * width + alongForward * height) * 0.5f;
         }
 
         private void RefreshSlotTint()
         {
-            if (_slotImage == null)
+            if (_slotMaterial == null)
             {
                 return;
             }
 
-            Color color = _slotHover
-                ? slotHoverColor
-                : _slotFilled
-                    ? slotFilledColor
-                    : slotIdleColor;
+            Color idle = slotIdleColor;
+            Color hover = slotHoverColor;
+            Color reject = slotRejectColor;
+            Color filled = slotFilledColor;
 
-            if (_slotImage.color != color)
+            if (_slotConfig == null)
             {
-                _slotImage.color = color;
+                _slotConfig = FindAnyObjectByType<TableConfig>();
+            }
+
+            if (_slotConfig != null)
+            {
+                idle = _slotConfig.SlotIdleColor;
+                hover = _slotConfig.SlotHoverColor;
+                reject = _slotConfig.SlotRejectColor;
+                filled = _slotConfig.SlotFilledColor;
+            }
+
+            Color tint = _slotHover
+                ? (_slotHoverAccept ? hover : reject)
+                : (_slotFilled ? filled : idle);
+            tint.a = 1f;
+
+            if (_slotMaterial.HasProperty("_BaseColor"))
+            {
+                _slotMaterial.SetColor("_BaseColor", tint);
+            }
+
+            if (_slotMaterial.HasProperty("_EmissionColor"))
+            {
+                _slotMaterial.EnableKeyword("_EMISSION");
+                Color emission = _slotHoverAccept ? tint * 0.35f : Color.black;
+                emission.a = 1f;
+                _slotMaterial.SetColor("_EmissionColor", emission);
             }
         }
 

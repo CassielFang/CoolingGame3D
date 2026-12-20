@@ -627,12 +627,16 @@ namespace CoolingGame.Runtime.UI
             float y = -(clueRopeY - height * 0.5f);
             float u = ropeTexture != null && ropeTexture.width > 0 ? stageWidth / ropeTexture.width : 1f;
 
-            CreateRopeLayer("RopeShadow", stageWidth, height, y - 4f,
+            RectTransform shadow = CreateRopeLayer("RopeShadow", stageWidth, height, y - 4f,
                 new Color(0f, 0f, 0f, 0.5f), u, false);
-            CreateRopeLayer("Rope", stageWidth, height, y, ropeTint, u, false);
+            RectTransform rope = CreateRopeLayer("Rope", stageWidth, height, y, ropeTint, u, false);
+
+            // 绳子压在滚动内容后面：照片和木夹都画在绳子之上，木夹才能视觉上夹住绳子。
+            shadow.SetAsFirstSibling();
+            rope.SetSiblingIndex(shadow.GetSiblingIndex() + 1);
         }
 
-        private void CreateRopeLayer(
+        private RectTransform CreateRopeLayer(
             string name, float width, float height, float y, Color color, float u, bool raycast)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
@@ -650,6 +654,7 @@ namespace CoolingGame.Runtime.UI
             image.color = ropeTexture != null ? color : new Color(color.r, color.g, color.b, color.a * 0.35f);
             image.raycastTarget = raycast;
             _clueSpawned.Add(go);
+            return rect;
         }
 
         private void CreateClueGroup(

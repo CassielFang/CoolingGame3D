@@ -81,7 +81,8 @@ namespace CoolingGame.EditorTools
             // 桌面木纹这类纯材质贴图保持不可读，省内存。
             importer.isReadable = isCardSurface || isPortrait;
 
-            importer.textureCompression = isCardSurface
+            // 卡面与立绘都不压缩：立绘在放大展示/挤出人形卡面时要保持原图精度。
+            importer.textureCompression = isCardSurface || isPortrait
                 ? TextureImporterCompression.Uncompressed
                 : TextureImporterCompression.CompressedHQ;
         }

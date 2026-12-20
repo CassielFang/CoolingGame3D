@@ -911,11 +911,8 @@ namespace CoolingGame.Core
                     continue;
                 }
 
-                // 地点卡不参与收起：它本身就是"去哪儿"的按钮，得跟着玩家走
-                if (card.Definition.Category == CardCategory.Location)
-                {
-                    continue;
-                }
+                // 地点牌和别的牌一样遵守「不跨场景」：在哪个场景拿到就属于哪个场景。
+                // （车票在用掉后由配方的被消耗卡牌 ID 收走，不靠地点牌特判隐藏。）
 
                 // 这张卡属于当前场景吗（在警局拿的属于警局，在现场拿的属于那个现场）
                 bool belongsHere = card.AcquiredSceneId == sceneId

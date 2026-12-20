@@ -168,7 +168,7 @@ def test_import_parts_from_real_xlsx() -> None:
     assert len(parts.detectives) == 2
 
     cards = {card.id: card for card in parts.cards}
-    assert "I12" in cards, "I12 不再被排除，随 ST4 揭示节点发放"
+    assert "I12" in cards, "I12 不再被排除，随 ST5 揭示节点发放"
     assert cards["I12"].display_name == "画师的短刀"
     assert cards["I12"].category is CardCategory.Item
     assert "P03" not in cards, "老警长亨利只在 VN01 信件里出现，不做桌面卡"
@@ -194,11 +194,13 @@ def test_import_parts_from_real_xlsx() -> None:
 
 
 def test_build_bundle_matches_target_flow_and_bindings() -> None:
-    """新流程契约：ST1/ST2/ST3/ST4(揭示)/ST5(Ending) + 剧情/报纸挂载。"""
+    """新流程契约：ST1/ST2/ST3/ST4(Stage3)/ST5(揭示)/ST6(Ending) + 剧情/报纸挂载。"""
     bundle = _fresh_bundle()
-    assert [node.id for node in bundle.flow.nodes] == ["ST1", "ST2", "ST3", "ST4", "ST5"]
+    assert [node.id for node in bundle.flow.nodes] == ["ST1", "ST2", "ST3", "ST4", "ST5", "ST6"]
     nodes = {node.id: node for node in bundle.flow.nodes}
-    st1, st2, st3, st4, st5 = (nodes[name] for name in ("ST1", "ST2", "ST3", "ST4", "ST5"))
+    st1, st2, st3, st4, st5, st6 = (
+        nodes[name] for name in ("ST1", "ST2", "ST3", "ST4", "ST5", "ST6")
+    )
 
     # ST1：第一阶段，Q03 完成进入 ST2
     assert st1.case_stage.value == "Stage1"
@@ -208,7 +210,7 @@ def test_build_bundle_matches_target_flow_and_bindings() -> None:
     assert st1.completed_dialogue_id == "VN01", "第一阶段收尾播 VN01（雪莉登场）"
     assert st1.next_node_id == "ST2"
 
-    # ST2：进入清桌，移除 Q03、把 Q04 插到最前；进入播「三天后」，完成播 VN02 并发 N03
+    # ST2：进入清桌，移除 Q03、把 Q04 插到最前；进入播「三天后」，完成播 VN02；N03 不在此触发
     assert st2.case_stage.value == "Stage2"
     assert st2.clear_cards is True
     assert st2.add_question_page_ids == ["Q04"] and st2.add_question_pages_to_front is True
@@ -216,36 +218,53 @@ def test_build_bundle_matches_target_flow_and_bindings() -> None:
     assert st2.grant_card_ids == ["MP01", "MP02", "I10", "S04"]
     assert st2.enter_dialogue_id == "VN27"
     assert st2.completed_dialogue_id == "VN02"
-    assert st2.completed_newspaper_id == "N03"
+    assert st2.completed_newspaper_id is None
     assert st2.completed_gate is not None and st2.completed_gate.target_id == "Q04"
     assert st2.next_node_id == "ST3"
 
-    # ST3：换到警察局并清桌；清掉 Q01/Q02/Q04，加 Q05；重发 MP01/MP02/I00（P08 挪到 ST4）
+    # ST3：换到警察局并清桌；清掉 Q01/Q02/Q04，加 Q05；重发 MP01/MP02/I00；
+    # 进入时弹出报纸 N03
     assert st3.case_stage.value == "Stage2"
     assert st3.clear_cards is True
     assert st3.grant_card_ids == ["MP01", "MP02", "I00"]
     assert "P08" not in st3.grant_card_ids
     assert st3.remove_question_page_ids == ["Q01", "Q02", "Q04"]
     assert st3.add_question_page_ids == ["Q05"]
+    assert st3.enter_newspaper_id == "N03"
+    assert st3.completed_newspaper_id is None
     assert st3.completed_gate is not None and st3.completed_gate.target_id == "Q05"
     assert st3.next_node_id == "ST4"
 
-    # ST4（揭示）：先清旧非人物卡再发牌；门控 = 本节点内执行过 R030
-    assert st4.display_name == "Q05 后揭示"
+    # ST4（第四阶段/收束）：移除旧非人物卡、不清整桌，只补 I13/P02；
+    # 门控 = 本节点内执行过 R033
+    assert st4.case_stage.value == "Stage3"
+    assert st4.display_name == "第四阶段：血染的证词"
     assert st4.remove_non_person_cards is True
-    assert st4.grant_card_ids == ["P08", "I12", "I13", "P02"]
+    assert st4.clear_cards is False
+    assert st4.grant_card_ids == ["I13", "P02"]
     assert st4.completed_gate is not None
     assert st4.completed_gate.kind.value == "RecipePerformed"
-    assert st4.completed_gate.target_id == "R030"
+    assert st4.completed_gate.target_id == "R033"
     assert st4.enter_dialogue_id is None and st4.completed_dialogue_id is None
     assert st4.next_node_id == "ST5"
 
-    # ST5：结局节点，清桌后播 VN26，不再有 gate / next
-    assert st5.kind.value == "Ending"
-    assert st5.case_stage.value == "None"
-    assert st5.clear_cards is True
-    assert st5.enter_dialogue_id == "VN26"
-    assert st5.completed_gate is None and st5.next_node_id is None
+    # ST5（原 ST4 揭示）：先清旧非人物卡再发牌；门控 = 本节点内执行过 R030
+    assert st5.case_stage.value == "Stage2"
+    assert st5.display_name == "Q05 后揭示"
+    assert st5.remove_non_person_cards is True
+    assert st5.grant_card_ids == ["P08", "I12", "I13", "P02"]
+    assert st5.completed_gate is not None
+    assert st5.completed_gate.kind.value == "RecipePerformed"
+    assert st5.completed_gate.target_id == "R030"
+    assert st5.enter_dialogue_id is None and st5.completed_dialogue_id is None
+    assert st5.next_node_id == "ST6"
+
+    # ST6：结局节点，清桌后播 VN26，不再有 gate / next
+    assert st6.kind.value == "Ending"
+    assert st6.case_stage.value == "None"
+    assert st6.clear_cards is True
+    assert st6.enter_dialogue_id == "VN26"
+    assert st6.completed_gate is None and st6.next_node_id is None
 
     # 开场/结局对话与手工黑屏（1894 不能被 DATE_FIX 改成 1895）
     assert bundle.meta.opening_dialogue_id == "VN00"
@@ -262,7 +281,7 @@ def test_build_bundle_matches_target_flow_and_bindings() -> None:
     assert dialogues["VN27"].lines[0].text == "三天后"
     assert "VN04" in dialogues and "VN05" in dialogues, "VN04/VN05 只是换了绑定，台词本身不能丢"
 
-    # VN04/VN05 从 R001 挪到 R002/R003；R020 完成后播 VN20；报纸挂到 N01/N02/N03
+    # VN04/VN05 从 R001 挪到 R002/R003；R020 完成后播 VN20；报纸挂到 N01/N02 与 ST3 进入
     recipes = {recipe.id: recipe for recipe in bundle.recipes}
     assert recipes["R001"].show_dialogue_ids == []
     assert recipes["R002"].show_dialogue_ids == ["VN04"]
@@ -292,12 +311,15 @@ def test_reimport_keeps_manual_cards_and_target_data(tmp_path: Path, monkeypatch
     assert next(card for card in after.cards if card.id == "I10").display_name == "染血的衣服？"
 
     nodes = {node.id: node for node in after.flow.nodes}
-    assert list(nodes) == ["ST1", "ST2", "ST3", "ST4", "ST5"]
+    assert list(nodes) == ["ST1", "ST2", "ST3", "ST4", "ST5", "ST6"]
     assert nodes["ST3"].clear_cards is True
     assert nodes["ST3"].grant_card_ids == ["MP01", "MP02", "I00"]
     assert nodes["ST4"].remove_non_person_cards is True
-    assert nodes["ST4"].grant_card_ids == ["P08", "I12", "I13", "P02"]
-    assert nodes["ST4"].completed_gate is not None and nodes["ST4"].completed_gate.target_id == "R030"
+    assert nodes["ST4"].grant_card_ids == ["I13", "P02"]
+    assert nodes["ST4"].completed_gate is not None and nodes["ST4"].completed_gate.target_id == "R033"
+    assert nodes["ST5"].remove_non_person_cards is True
+    assert nodes["ST5"].grant_card_ids == ["P08", "I12", "I13", "P02"]
+    assert nodes["ST5"].completed_gate is not None and nodes["ST5"].completed_gate.target_id == "R030"
 
     recipes = {recipe.id: recipe for recipe in after.recipes}
     assert recipes["R001"].show_dialogue_ids == []
@@ -306,7 +328,10 @@ def test_reimport_keeps_manual_cards_and_target_data(tmp_path: Path, monkeypatch
     assert recipes["R020"].output_card_ids == ["I12"]
     assert recipes["R027"].primary_card_id == "I00"
     assert recipes["R001"].required_detective_id is None
-    assert validate_bundle(after).errors == []
+    assert recipes["R031"].primary_card_id == "I11" and recipes["R031"].required_case_stage.value == "Stage2"
+    assert recipes["R032"].primary_card_id == "I11" and recipes["R032"].required_detective_id == "MP02"
+    assert recipes["R033"].primary_card_id == "I13" and recipes["R033"].required_case_stage.value == "Stage3"
+    assert validate_bundle(after).errors == [], "手工配方 R031–R033 应在重导入后保留，ST4 门控仍有效"
 
 
 def test_reimport_with_flow_rebuilds_same_target_flow(tmp_path: Path, monkeypatch) -> None:
@@ -324,8 +349,12 @@ def test_reimport_with_flow_rebuilds_same_target_flow(tmp_path: Path, monkeypatc
     nodes = {node.id: node for node in after.flow.nodes}
     assert nodes["ST1"].completed_dialogue_id == "VN01"
     assert nodes["ST2"].enter_dialogue_id == "VN27" and nodes["ST2"].completed_dialogue_id == "VN02"
-    assert nodes["ST2"].completed_newspaper_id == "N03"
-    assert nodes["ST5"].enter_dialogue_id == "VN26"
+    assert nodes["ST2"].completed_newspaper_id is None
+    assert nodes["ST3"].enter_newspaper_id == "N03"
+    assert nodes["ST6"].enter_dialogue_id == "VN26"
+    recipes = {recipe.id: recipe for recipe in after.recipes}
+    assert "R031" in recipes and "R032" in recipes and "R033" in recipes
+    assert validate_bundle(after).errors == [], "重建流程后 ST4 的 R033 门控仍应有效"
     assert after.meta.opening_dialogue_id == "VN00"
     assert [script.id for script in after.dialogues][:4] == ["VN00", "VN01", "VN27", "VN02"]
 
@@ -348,5 +377,5 @@ def test_wenan_reimport_is_idempotent(tmp_path: Path, monkeypatch) -> None:
     assert dialogues["VN27"].lines[0].text == "三天后"
     assert all(paper.sections for paper in after.newspapers), "报纸的线索解锁段落不能被重导入清空"
     nodes = {node.id: node for node in after.flow.nodes}
-    assert list(nodes) == ["ST1", "ST2", "ST3", "ST4", "ST5"]
+    assert list(nodes) == ["ST1", "ST2", "ST3", "ST4", "ST5", "ST6"]
     assert nodes["ST3"].grant_card_ids == ["MP01", "MP02", "I00"]

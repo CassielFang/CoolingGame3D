@@ -100,7 +100,7 @@ MonoBehaviour:
     Face: {fileID: 2800000, guid: f8cb4c961972b6248b704171ec9fed80, type: 3}
     Back: {fileID: 0}
   - CardId: P08
-    Face: {fileID: 0}
+    Face: {fileID: 2800000, guid: d11bf4d3730249cea42d4275f0530459, type: 3}
     Back: {fileID: 0}
   - CardId: I12
     Face: {fileID: 2800000, guid: 3bdb7bffe54111c45b4c85f40bae4b7a, type: 3}
@@ -112,7 +112,12 @@ MonoBehaviour:
   - CardId: S00
     FromSceneId: S03
     Face: {fileID: 2800000, guid: 4c6add1e933049278b6eaddf0de7b8bb, type: 3}
+  - CardId: S00
+    FromSceneId: S04
+    Face: {fileID: 2800000, guid: a83fe623a88749c8b2021fe11214eafb, type: 3}
   Portraits:
+  - Key: char/p08_default
+    Texture: {fileID: 2800000, guid: 4b1ffac54a644d16b33a7c6132a05a72, type: 3}
   - Key: char/p01_default
     Texture: {fileID: 2800000, guid: 035ceda61dbc4158aab11bc67792db98, type: 3}
   - Key: char/p02_default

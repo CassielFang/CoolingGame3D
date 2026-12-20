@@ -81,6 +81,19 @@ public class TableConfig : MonoBehaviour
     [Tooltip("按地点覆盖主光与环境光；切换到对应地点时由 TableEnvironment 应用。留空则回退到上方全局灯光")]
     [SerializeField] private PlaceLightSetting[] placeLights = CreateDefaultPlaceLights();
 
+    /// <summary>场景切换动画参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string SceneProjectionTabHeader = "场景切换动画";
+
+    [Header(SceneProjectionTabHeader)]
+    [Tooltip("投影光源平移到远处所用时间（秒）")]
+    [SerializeField, Range(0f, 3f)] private float sceneLightMoveAwayDuration = 0.35f;
+
+    [Tooltip("新场景投影光源从远处移回原位所用时间（秒）")]
+    [SerializeField, Range(0f, 3f)] private float sceneLightMoveInDuration = 0.45f;
+
+    [Tooltip("投影光源平移到远处时的距离（米）")]
+    [SerializeField, Range(0f, 500f)] private float sceneLightMoveAwayDistance = 80f;
+
     [Header("卡牌手感")]
     [SerializeField, Range(0.01f, 0.3f)] private float hoverHeight = 0.06f;
     [SerializeField, Range(1f, 60f)] private float followSpeed = 20f;
@@ -93,6 +106,9 @@ public class TableConfig : MonoBehaviour
 
     [Tooltip("选中一张卡时，在统一缩放的基础上再放大的倍数")]
     [SerializeField, Range(1f, 1.5f)] private float selectedScale = 1.08f;
+
+    [Tooltip("地点牌在统一缩放基础上额外放大的倍数")]
+    [SerializeField, Range(0.5f, 3f)] private float locationCardScale = 1.4f;
 
     [Header("盖章")]
     [Tooltip("章是贴在卡面上的；起手高度抬太高会浮到别的牌前面，看起来像穿模。0.004 约等于卡牌厚度")]
@@ -115,6 +131,56 @@ public class TableConfig : MonoBehaviour
 
     [Tooltip("从回弹尺寸定回最终尺寸所用的时间（秒）")]
     [SerializeField, Range(0f, 2f)] private float stampSettleDuration = 0.20f;
+
+    /// <summary>卡槽颜色在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string CardSlotTabHeader = "卡槽";
+
+    [Header(CardSlotTabHeader)]
+    [Tooltip("空卡槽的底色")]
+    [SerializeField] private Color slotIdleColor = new Color(0.55f, 0.55f, 0.58f, 1f);
+
+    [Tooltip("可放入的牌拖到卡槽上方时的底色")]
+    [SerializeField] private Color slotHoverColor = new Color(0.9f, 0.2f, 0.16f, 1f);
+
+    [Tooltip("不可放入的牌拖到卡槽上方时的底色")]
+    [SerializeField] private Color slotRejectColor = new Color(0.22f, 0.22f, 0.24f, 1f);
+
+    [Tooltip("卡槽里已经有卡时的底色")]
+    [SerializeField] private Color slotFilledColor = new Color(0.88f, 0.76f, 0.5f, 1f);
+
+    [Tooltip("卡槽相对主卡高度的比例")]
+    [SerializeField, Range(0.4f, 1.3f)] private float slotHeightFactor = 0.95f;
+
+    [Tooltip("卡槽与主卡之间的水平间距（米）")]
+    [SerializeField, Range(0f, 0.5f)] private float slotWorldGap = 0.02f;
+
+    [Tooltip("卡槽里的卡占卡槽的比例")]
+    [SerializeField, Range(0.1f, 1.5f)] private float slotCardFit = 0.624f;
+
+    [Tooltip("卡槽里的卡相对卡槽的偏航角（度）")]
+    [SerializeField, Range(-60f, 60f)] private float slotCardTiltYaw = 16f;
+
+    [Tooltip("卡槽里的卡离卡槽表面的高度（米）")]
+    [SerializeField, Range(0f, 0.05f)] private float slotCardLift = 0.006f;
+
+    /// <summary>卡槽底色（供 CardActionPopup 读取）。</summary>
+    public Color SlotIdleColor => slotIdleColor;
+
+    public Color SlotHoverColor => slotHoverColor;
+
+    public Color SlotRejectColor => slotRejectColor;
+
+    public Color SlotFilledColor => slotFilledColor;
+
+    public float SlotHeightFactor => Mathf.Max(0.01f, slotHeightFactor);
+
+    public float SlotWorldGap => Mathf.Max(0f, slotWorldGap);
+
+    public float SlotCardFit => Mathf.Max(0.01f, slotCardFit);
+
+    public float SlotCardTiltYaw => slotCardTiltYaw;
+
+    public float SlotCardLift => Mathf.Max(0f, slotCardLift);
 
     /// <summary>光晕参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
     public const string TutorGlowTabHeader = "开局教学高亮（光晕）";
@@ -170,7 +236,7 @@ public class TableConfig : MonoBehaviour
     [Tooltip("发牌运动曲线：横轴 = 飞行进度（0~1），纵轴 = 已飞过的比例。默认缓入缓出")]
     [SerializeField] private AnimationCurve dealMotionCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
-    [Header("右下角按钮（退出 / 重开）")]
+    [Header("右下角按钮（退出）")]
     [Tooltip("按钮宽高，单位是参考分辨率 1920×1080 下的像素；图标按原比例显示")]
     [SerializeField, Range(20f, 400f)] private float buttonWidth = 120f;
     [SerializeField, Range(20f, 400f)] private float buttonHeight = 120f;
@@ -178,8 +244,15 @@ public class TableConfig : MonoBehaviour
     [Tooltip("按钮距屏幕右边 / 下边的边距")]
     [SerializeField, Range(0f, 200f)] private float buttonMargin = 24f;
 
-    [Tooltip("两个按钮之间的间距")]
-    [SerializeField, Range(0f, 200f)] private float buttonGap = 16f;
+    /// <summary>结局滚动字幕参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
+    public const string EndingCreditsTabHeader = "结局字幕";
+
+    [Header(EndingCreditsTabHeader)]
+    [Tooltip("结局滚动字幕的向上滚动速度（参考分辨率 1920×1080 下每秒移动的像素）")]
+    [SerializeField, Range(20f, 300f)] private float endingCreditsScrollSpeed = 78f;
+
+    [Tooltip("老电影效果强度：胶片颗粒（FilmNoise）/ 闪烁 / 轻微画面抖动，0 = 关闭")]
+    [SerializeField, Range(0f, 2f)] private float endingCreditsFilmStrength = 1f;
 
     /// <summary>笔记本底图参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>
     public const string NotebookBackgroundTabHeader = "笔记本底图（调试）";
@@ -209,6 +282,24 @@ public class TableConfig : MonoBehaviour
 
     /// <summary>统一缩放。留一个很小的下限，避免缩成 0 卡住物理。</summary>
     public float CardScale => Mathf.Max(0.001f, cardScale);
+
+    /// <summary>地点牌在统一缩放基础上额外放大的倍数。</summary>
+    public float LocationCardScale => Mathf.Max(0.001f, locationCardScale);
+
+    /// <summary>投影光源移开所用时间（秒）。</summary>
+    public float SceneLightMoveAwayDuration => Mathf.Max(0f, sceneLightMoveAwayDuration);
+
+    /// <summary>投影光源移回所用时间（秒）。</summary>
+    public float SceneLightMoveInDuration => Mathf.Max(0f, sceneLightMoveInDuration);
+
+    /// <summary>投影光源移开的距离（米）。</summary>
+    public float SceneLightMoveAwayDistance => Mathf.Max(0f, sceneLightMoveAwayDistance);
+
+    /// <summary>结局滚动字幕速度（参考分辨率像素/秒）。</summary>
+    public float EndingCreditsScrollSpeed => Mathf.Max(10f, endingCreditsScrollSpeed);
+
+    /// <summary>结局字幕老电影效果强度（0~2）。</summary>
+    public float EndingCreditsFilmStrength => Mathf.Clamp(endingCreditsFilmStrength, 0f, 2f);
 
     /// <summary>发牌牌堆的屏幕视口坐标（0,0 左下，1,1 右上）。</summary>
     public Vector2 DealPileViewport => dealPileViewport;
@@ -300,6 +391,11 @@ public class TableConfig : MonoBehaviour
         // 分地点灯光
         placeLights = CreateDefaultPlaceLights();
 
+        // 场景切换动画
+        sceneLightMoveAwayDuration = 0.35f;
+        sceneLightMoveInDuration = 0.45f;
+        sceneLightMoveAwayDistance = 80f;
+
         // 卡牌手感
         hoverHeight = 0.06f;
         followSpeed = 20f;
@@ -309,6 +405,7 @@ public class TableConfig : MonoBehaviour
         // 卡牌尺寸
         cardScale = 1f;
         selectedScale = 1.08f;
+        locationCardScale = 1.4f;
 
         // 盖章
         stampStartLift = 0.004f;
@@ -318,6 +415,17 @@ public class TableConfig : MonoBehaviour
         stampDropDuration = 0.30f;
         stampBounceDuration = 0.20f;
         stampSettleDuration = 0.20f;
+
+        // 卡槽
+        slotIdleColor = new Color(0.55f, 0.55f, 0.58f, 1f);
+        slotHoverColor = new Color(0.9f, 0.2f, 0.16f, 1f);
+        slotRejectColor = new Color(0.22f, 0.22f, 0.24f, 1f);
+        slotFilledColor = new Color(0.88f, 0.76f, 0.5f, 1f);
+        slotHeightFactor = 0.95f;
+        slotWorldGap = 0.02f;
+        slotCardFit = 0.624f;
+        slotCardTiltYaw = 16f;
+        slotCardLift = 0.006f;
 
         // 开局教学光晕（tutorGlowProfile 引用保留）
         tutorGlow = TutorGlowSettings.Default;
@@ -344,7 +452,10 @@ public class TableConfig : MonoBehaviour
         buttonWidth = 120f;
         buttonHeight = 120f;
         buttonMargin = 24f;
-        buttonGap = 16f;
+
+        // 结局字幕
+        endingCreditsScrollSpeed = 78f;
+        endingCreditsFilmStrength = 1f;
 
         // 笔记本底图
         notebookBackgroundSprite = null;
@@ -666,10 +777,17 @@ public class TableConfig : MonoBehaviour
 
             // 统一缩放写在 CardInteract 里：选中放大要基于这个值算，
             // 否则一选中就把卡缩回 1（之前的写死 1.08 就是这个毛病）。
-            card.ApplyScale(CardScale, SelectedScale);
+            // 地点牌在统一缩放的基础上再放大（「卡牌尺寸」里的地点牌倍率）。
+            var view = card.GetComponent<CardView>();
+            float baseScale = CardScale;
+            if (view != null && view.IsLocation)
+            {
+                baseScale *= LocationCardScale;
+            }
+
+            card.ApplyScale(baseScale, SelectedScale);
 
             // 落章动画的参数也一起推给卡：菜单里改完立刻生效
-            var view = card.GetComponent<CardView>();
             if (view != null)
             {
                 view.ConfigureStamp(Stamp);
@@ -696,7 +814,7 @@ public class TableConfig : MonoBehaviour
     }
 
     /// <summary>
-    /// 右下角两个按钮（退出 / 重开）的尺寸。GameControls 是自己建 Canvas 的，
+    /// 右下角退出按钮的尺寸。GameControls 是自己建 Canvas 的，
     /// 所以只能由 Config 把参数推过去；Inspector 里一改就走 OnValidate → Apply，
     /// Play 中也能立刻看到按钮变大变小。
     /// </summary>
@@ -712,7 +830,7 @@ public class TableConfig : MonoBehaviour
             return;
         }
 
-        gameControls.ApplyLayout(buttonWidth, buttonHeight, buttonMargin, buttonGap);
+        gameControls.ApplyLayout(buttonWidth, buttonHeight, buttonMargin);
     }
 
     /// <summary>

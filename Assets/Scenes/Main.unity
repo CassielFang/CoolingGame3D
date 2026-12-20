@@ -204,12 +204,16 @@ MonoBehaviour:
     spotAngle: 120
     innerSpotAngle: 40
     ambientColor: {r: 0.26, g: 0.26, b: 0.2652, a: 1}
+  sceneLightMoveAwayDuration: 1
+  sceneLightMoveInDuration: 1.2
+  sceneLightMoveAwayDistance: 80
   hoverHeight: 0.06
   followSpeed: 20
   liftClearance: 0.006
   flipDuration: 0.22
   cardScale: 1.5
   selectedScale: 1.08
+  locationCardScale: 1.4
   stampStartLift: 0.004
   stampStartScale: 1.05
   stampPressScale: 0.94
@@ -217,6 +221,15 @@ MonoBehaviour:
   stampDropDuration: 0.3
   stampBounceDuration: 0.12
   stampSettleDuration: 0.15
+  slotIdleColor: {r: 0.55, g: 0.55, b: 0.58, a: 1}
+  slotHoverColor: {r: 0.9, g: 0.2, b: 0.16, a: 1}
+  slotRejectColor: {r: 0.22, g: 0.22, b: 0.24, a: 1}
+  slotFilledColor: {r: 0.88, g: 0.76, b: 0.5, a: 1}
+  slotHeightFactor: 0.95
+  slotWorldGap: 0.02
+  slotCardFit: 0.624
+  slotCardTiltYaw: 16
+  slotCardLift: 0.006
   tutorGlow:
     GlowTexture: {fileID: 2800000, guid: 5d70268467e944e8afee22cf33f0f80f, type: 3}
     Width: 0.018
@@ -382,7 +395,6 @@ MonoBehaviour:
   buttonWidth: 120
   buttonHeight: 120
   buttonMargin: 24
-  buttonGap: 16
   notebookBackgroundSprite: {fileID: 21300000, guid: ebb7ec3800cf847419a6afbe9f75df0c, type: 3}
   notebookBackgroundOffset: {x: 380, y: 0}
   notebookBackgroundScale: {x: 2.25, y: 1}
@@ -1870,6 +1882,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1119224745}
   - component: {fileID: 1119224744}
+  - component: {fileID: 1119224746}
   m_Layer: 0
   m_Name: Projection Light
   m_TagString: Untagged
@@ -1957,6 +1970,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1119224746
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1119224743}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1175064753
 GameObject:
   m_ObjectHideFlags: 0
@@ -2288,6 +2330,9 @@ MonoBehaviour:
   projectionLight: {fileID: 1119224744}
   environment: {fileID: 1962832933}
   forcedSceneId: 
+  lightMoveAwayDuration: 0.35
+  lightMoveInDuration: 0.45
+  lightMoveAwayDistance: 80
 --- !u!4 &1585803813
 Transform:
   m_ObjectHideFlags: 0
@@ -2353,6 +2398,7 @@ MonoBehaviour:
   artCatalog: {fileID: 11400000, guid: 4282747eac0378f4dbe3f2c765557651, type: 2}
   visualProfile: {fileID: 11400000, guid: 62eff9d8131ad3e44912aee3f654dd46, type: 2}
   uiFont: {fileID: 11400000, guid: d135e2076e55e5542ad51a69dac48330, type: 2}
+  creditsIcon: {fileID: 2800000, guid: e010836994540b544bfa22a720bddec7, type: 3}
   cardRoot: {fileID: 124561664}
   restHeight: 0.012
   playAreaCenter: {x: 0, y: 0}

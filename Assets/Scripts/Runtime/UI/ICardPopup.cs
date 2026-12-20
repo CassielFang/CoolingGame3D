@@ -28,11 +28,20 @@ namespace CoolingGame.Runtime.UI
         /// </summary>
         void SetSlot(bool visible, bool filled, string cardName);
 
-        /// <summary>拖拽经过卡槽时的高亮。</summary>
-        void SetSlotHover(bool hover);
+        /// <summary>
+        /// 拖拽经过卡槽时的高亮。hover = 指针是否在槽上；
+        /// acceptable = 这张牌能不能放进去（true 显示可放入色，false 显示不可放入色）。
+        /// </summary>
+        void SetSlotHover(bool hover, bool acceptable);
 
         /// <summary>屏幕点是否落在卡槽上（用于拖放裁决和挡住穿透点击）。</summary>
         bool SlotContainsScreenPoint(Vector2 screenPoint);
+
+        /// <summary>
+        /// 卡槽在桌面上的世界位姿与尺寸（size.x = 宽，size.y = 高），供表现层把放进槽的牌摆到槽里。
+        /// 卡槽没显示时返回 false。
+        /// </summary>
+        bool TryGetSlotPose(out Vector3 position, out Quaternion rotation, out Vector2 size);
 
         /// <summary>点了一下已填的卡槽：把那边的卡还回去。</summary>
         event Action SlotRemoveRequested;

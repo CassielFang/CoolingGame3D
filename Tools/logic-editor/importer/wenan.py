@@ -526,18 +526,23 @@ DIALOGUE_BINDINGS: dict[str, list[str]] = {
 
 #: 阶段 → 主线剧情（「关卡流程对话」那张表）
 #: 新流程：ST1 完成 VN01；ST2 进入播「三天后」黑屏 + 完成播 VN02；
-#: ST4 是揭示节点（无对白）；ST5 结局播 VN26（VN26 首句配图「染血的衣服」）。
+#: ST4 是第四阶段收束（无对白）；ST5 是揭示节点（无对白）；ST6 结局播 VN26
+#: （VN26 首句配图「染血的衣服」）。
 FLOW_DIALOGUES: dict[str, dict[str, str]] = {
     "ST1": {"completed": "VN01"},  # 第一阶段结束：雪莉登场
     "ST2": {"enter": ST2_ENTER_DIALOGUE_ID, "completed": "VN02"},  # 三天后黑屏 → 带走塞德里克
-    "ST5": {"enter": UNTITLED_ID},  # 结局（原 ST4）
+    "ST6": {"enter": UNTITLED_ID},  # 结局（原 ST5）
 }
 
-#: 报纸 → 哪里触发
+#: 报纸 → 哪里触发（配方完成时挂 OutputNewspaperId / 阶段完成时挂 CompletedNewspaperId）
 NEWSPAPER_BINDINGS: dict[str, str] = {
     "N01": "R001",   # 打开案件档案后
     "N02": "R013",   # 从其他场景回警局后（R013 是"前往警察局"）
-    "N03": "ST2",    # 教堂八个线索收完后（挂在阶段完成上）
+}
+
+#: 报纸 → 进入阶段时触发（挂 EnterNewspaperId）
+NEWSPAPER_ENTER_BINDINGS: dict[str, str] = {
+    "N03": "ST3",    # 回到警局进入第三阶段时弹出（不再挂在 ST2 完成上）
 }
 
 
@@ -654,6 +659,18 @@ def bind_to_recipes(bundle: CaseBundle, log: ReviewLog, *, flow: bool = True) ->
         if recipe.show_dialogue_ids != dialogue_ids:
             recipe.show_dialogue_ids = list(dialogue_ids)
 
+    # 先清掉绑定表里所有报纸的旧挂法，避免换绑后旧节点/配方上残留
+    # （例如 N03 曾挂在 ST2.CompletedNewspaperId 上，现在是 ST3.EnterNewspaperId）。
+    bound_newspapers = set(NEWSPAPER_BINDINGS) | set(NEWSPAPER_ENTER_BINDINGS)
+    for recipe in bundle.recipes:
+        if recipe.output_newspaper_id in bound_newspapers:
+            recipe.output_newspaper_id = None
+    for node in bundle.flow.nodes:
+        if node.completed_newspaper_id in bound_newspapers:
+            node.completed_newspaper_id = None
+        if node.enter_newspaper_id in bound_newspapers:
+            node.enter_newspaper_id = None
+
     for newspaper_id, target in NEWSPAPER_BINDINGS.items():
         recipe = by_id.get(target)
         if recipe is not None:
@@ -664,6 +681,13 @@ def bind_to_recipes(bundle: CaseBundle, log: ReviewLog, *, flow: bool = True) ->
             node.completed_newspaper_id = newspaper_id
             continue
         log.block("报纸", newspaper_id, f"挂载目标 {target} 既不是配方也不是阶段")
+
+    for newspaper_id, target in NEWSPAPER_ENTER_BINDINGS.items():
+        node = nodes.get(target)
+        if node is not None:
+            node.enter_newspaper_id = newspaper_id
+            continue
+        log.block("报纸", newspaper_id, f"进入阶段的挂载目标 {target} 不是阶段节点")
 
     if flow:
         for node_id, spec in FLOW_DIALOGUES.items():

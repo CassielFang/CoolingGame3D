@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace CoolingGame.Core
@@ -6,6 +7,23 @@ namespace CoolingGame.Core
     public sealed partial class CaseSession
     {
         private string _pendingCardGrantNodeId;
+
+        /// <summary>当前节点已完成门控、离开前演出已触发，等待表现层/玩家恢复正常后进入的下一节点。</summary>
+        private string _pendingAdvanceNodeId;
+
+        /// <summary>已经触发过「离开前演出」（完成报纸 / 完成对白）的节点，避免每次检查重复触发。</summary>
+        private string _completionPresentedNodeId;
+
+        /// <summary>
+        /// 表现层提供的「现在能进入下一个流程节点吗」。
+        /// null = 不等待，立即推进（纯数据测试/回放用）。正式玩法由 TableInteraction 在玩家状态回到 Normal 时返回 true。
+        /// </summary>
+        public Func<bool> CanAdvanceFlow { get; set; }
+
+        /// <summary>门控已满足、正在等待玩家恢复正常才进入的下一节点。</summary>
+        public string PendingAdvanceNodeId => _pendingAdvanceNodeId;
+
+        public bool HasPendingAdvance => !string.IsNullOrEmpty(_pendingAdvanceNodeId);
 
         /// <summary>进入节点时记下、但还没等到开场对白播完的待发牌。</summary>
         public bool HasPendingCardGrants => !string.IsNullOrEmpty(_pendingCardGrantNodeId);
@@ -298,18 +316,42 @@ namespace CoolingGame.Core
                     Gate gate = node.CompletedGate;
                     if (gate == null || !GateHolds(gate))
                     {
+                        // 门控已不成立（例如完成页被移除）：取消还没进入的下一节点
+                        _pendingAdvanceNodeId = null;
                         break;
                     }
 
-                    // 条件满足：先播「离开前」的演出，再看下一节点能不能进
-                    if (string.IsNullOrEmpty(node.NextNodeId))
+                    // 条件满足：先确认下一节点可以进，再播「离开前」的演出
+                    FlowNodeData next = null;
+                    if (!string.IsNullOrEmpty(node.NextNodeId))
                     {
+                        next = _bundle.FindFlowNode(node.NextNodeId);
+                        if (next == null)
+                        {
+                            AddWarning("NextNodeId 指向不存在的节点：" + node.NextNodeId);
+                            break;
+                        }
+
+                        if (!AllGatesHold(next.EnterGates))
+                        {
+                            break;
+                        }
+                    }
+
+                    // 完成报纸 / 完成对白只在这一个节点第一次满足门控时触发一次。
+                    // 重复检查（演出结束、玩家状态变化）时不能再触发一遍。
+                    if (!string.Equals(_completionPresentedNodeId, node.Id, StringComparison.Ordinal))
+                    {
+                        _completionPresentedNodeId = node.Id;
                         TriggerNewspaper(node.CompletedNewspaperId);
                         if (!string.IsNullOrEmpty(node.CompletedDialogueId))
                         {
                             DialogueRequested?.Invoke(node.CompletedDialogueId);
                         }
+                    }
 
+                    if (next == null)
+                    {
                         if (node.Kind != FlowNodeKind.Ending)
                         {
                             AddWarning("节点 " + node.Id + " 没有 NextNodeId，被当作终局");
@@ -318,24 +360,15 @@ namespace CoolingGame.Core
                         break;
                     }
 
-                    FlowNodeData next = _bundle.FindFlowNode(node.NextNodeId);
-                    if (next == null)
+                    // 玩家还在看演出 / 翻报纸 / 在笔记本里 / 切场景 / 发牌中：
+                    // 先把待进入节点记下来，等表现层回到 Normal 再继续。
+                    if (CanAdvanceFlow != null && !CanAdvanceFlow())
                     {
-                        AddWarning("NextNodeId 指向不存在的节点：" + node.NextNodeId);
+                        _pendingAdvanceNodeId = next.Id;
                         break;
                     }
 
-                    if (!AllGatesHold(next.EnterGates))
-                    {
-                        break;
-                    }
-
-                    TriggerNewspaper(node.CompletedNewspaperId);
-                    if (!string.IsNullOrEmpty(node.CompletedDialogueId))
-                    {
-                        DialogueRequested?.Invoke(node.CompletedDialogueId);
-                    }
-
+                    _pendingAdvanceNodeId = null;
                     EnterNode(next);
                 }
 

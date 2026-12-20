@@ -21,6 +21,8 @@ namespace CoolingGame.Runtime.Presentation
         [SerializeField] private ArtCatalog artCatalog;
         [SerializeField] private CardVisualProfile visualProfile;
         [SerializeField] private TMP_FontAsset uiFont;
+        [Tooltip("结局滚动字幕顶部的游戏图标；留空则不显示图标")]
+        [SerializeField] private Texture2D creditsIcon;
         [SerializeField] private Transform cardRoot;
 
         [Header("摆放")]
@@ -64,6 +66,7 @@ namespace CoolingGame.Runtime.Presentation
         private CaseSession _session;
         private ActionPanel _panel;
         private ICardPopup _popup;
+        private ISceneProjectionTransition _sceneProjection;
         private PortraitLayer _portraits;
         private DialogueOverlay _dialogue;
         private NotebookPanel _notebook;
@@ -315,7 +318,7 @@ namespace CoolingGame.Runtime.Presentation
         private readonly List<string> _context = new List<string>();
 
         /// <summary>已经被收进卡槽、暂时从桌上藏起来的卡 → 它原来在桌上的位置。</summary>
-        private readonly Dictionary<string, Vector3> _slotCards = new Dictionary<string, Vector3>(StringComparer.Ordinal);
+        private readonly Dictionary<string, SlotCardState> _slotCards = new Dictionary<string, SlotCardState>(StringComparer.Ordinal);
         private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
         private readonly Queue<DealRequest> _dealQueue = new Queue<DealRequest>();
 
@@ -358,6 +361,18 @@ namespace CoolingGame.Runtime.Presentation
         private ActionKind? _selectedAction;
         private int _dealIndex;
         private bool _dealing;
+        private bool _sceneTransitionInProgress;
+
+        /// <summary>
+        /// 正在同步处理一次行动确认（Perform + 结算演出入队）。
+        /// 这期间流程不能提前推进到下一节点，否则下一节点的开场对白会排在本次行动的对白前面。
+        /// </summary>
+        private bool _actionInProgress;
+
+        /// <summary>结局滚动字幕；播完后黑屏保留并继续挡住桌面输入，只显示右下角退出按钮。</summary>
+        private EndingCreditsOverlay _endingCredits;
+        private bool _endingCreditsStarted;
+        private GameControls _endingGameControls;
 
         private bool _pressed;
         private Vector2 _pressPosition;
@@ -567,6 +582,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
                 Debug.Log("[桌面] 数据已加载：" + (bundle != null ? bundle.Cards.Count + " 张卡" : "null"));
                 _session = new CaseSession(bundle);
+                _session.CanAdvanceFlow = CanAdvanceFlow;
                 Debug.Log("[桌面] Session 已建立：" + (_session != null));
 
                 // 测试跳进度：先回放 session 状态，再订阅，回放就不会播剧情/动画。
@@ -626,6 +642,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 _environment = FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
+                _sceneProjection = FindSceneProjectionTransition();
                 _talkView = FindAnyObjectByType<TalkView>(FindObjectsInactive.Include);
 
                 _session.Start();
@@ -707,6 +724,26 @@ namespace CoolingGame.Runtime.Presentation
                 if (behaviours[i] is ICardDealPath path)
                 {
                     return path;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 场景里实现 <see cref="ISceneProjectionTransition"/> 的那个组件（FocusTest.SceneProjectionDirector）。
+        /// 和 <see cref="ICardPopup"/> 一样按接口找；找不到时切场景直接换环境、不播动画。
+        /// </summary>
+        private ISceneProjectionTransition FindSceneProjectionTransition()
+        {
+            MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] is ISceneProjectionTransition transition)
+                {
+                    return transition;
                 }
             }
 
@@ -846,6 +883,9 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            // 汇总玩家当前状态；回到 Normal 时继续被演出拦下的流程推进
+            RefreshPlayerState();
+
             // 区域数值改了，线框跟着动
             RefreshAreaFrame();
 
@@ -887,9 +927,23 @@ namespace CoolingGame.Runtime.Presentation
             bool notebookOpen = _notebook != null && _notebook.IsOpen;
             bool newspaperOpen = _newspaper != null && _newspaper.IsOpen;
             bool cgPlaying = IsCgBusy;
-            bool modalOpen = dialoguePlaying || notebookOpen || newspaperOpen || cgPlaying;
+            bool transitioning = _sceneTransitionInProgress;
+            bool creditsPlaying = _endingCredits != null && _endingCredits.IsPlaying;
+            bool modalOpen = dialoguePlaying || notebookOpen || newspaperOpen || cgPlaying || transitioning || creditsPlaying;
 
             SetCardsLocked(modalOpen);
+
+            if (transitioning)
+            {
+                // 切场景动画期间玩家不能操作桌面（卡牌/快捷键/卡槽都锁住），动画结束后由 FinishSceneTransition 解锁
+                return;
+            }
+
+            if (creditsPlaying)
+            {
+                // 结局滚动字幕接管全部输入；退出按钮由字幕播完后放出，走它自己的 Canvas
+                return;
+            }
 
             if (cgPlaying)
             {
@@ -952,20 +1006,35 @@ namespace CoolingGame.Runtime.Presentation
 
             Vector2 screen = mouse.position.ReadValue();
 
-            // 拖着一张牌横穿卡槽时让槽亮起来：告诉玩家"松手就是放进这里"
+            // 拖着一张牌横穿卡槽时让槽亮起来：可放入（红）/ 不可放入（暗）
             if (_popup != null)
             {
                 CardInteract dragged = CardInteract.Dragged;
-                _popup.SetSlotHover(dragged != null && _popup.SlotContainsScreenPoint(screen));
+                bool overSlot = dragged != null && _popup.SlotContainsScreenPoint(screen);
+                string draggedId = null;
+                if (overSlot)
+                {
+                    CardView draggedView = dragged.GetComponent<CardView>();
+                    draggedId = draggedView != null ? draggedView.CardId : null;
+                }
+
+                _popup.SetSlotHover(overSlot, overSlot && CanPlaceInSlot(draggedId));
             }
 
             if (mouse.leftButton.wasPressedThisFrame)
             {
+                bool onSlot = _popup != null && _popup.SlotContainsScreenPoint(screen);
+
                 // 点在操作条 / 卡槽上时，这一下整个交给 UI：
                 // 不然会同时触发行动、又穿过去选中下面的卡牌或清掉选中。
-                if ((_panel != null && _panel.ContainsScreenPoint(screen))
-                    || (_popup != null && _popup.SlotContainsScreenPoint(screen)))
+                if ((_panel != null && _panel.ContainsScreenPoint(screen)) || onSlot)
                 {
+                    // 点一下已填的卡槽 = 把槽里最后放进去的卡退回来
+                    if (onSlot && _context.Count > 0)
+                    {
+                        OnSlotRemoveRequested();
+                    }
+
                     _pressed = false;
                     _pressedCardId = null;
                     _pressedProp = null;
@@ -1035,18 +1104,20 @@ namespace CoolingGame.Runtime.Presentation
         }
 
         /// <summary>
-        /// 人物卡 → 立绘 key。证人卡（P0x）用的是剪影立绘 sp0x，和卡 ID 对不上，需要映射。
+        /// 人物卡 → 立绘 key。P01 / P02 有自己的半身立绘（char/p01_default / char/p02_default）；
+        /// 其他证人卡（P04 / P05）用的是剪影立绘 sp0x，和卡 ID 对不上，需要映射。
         /// </summary>
         private static string PortraitKeyOf(string cardId)
         {
             switch (cardId)
             {
-                case "P01": return "char/sp01_default";
-                case "P02": return "char/sp02_default";
+                case "P01": return "char/p01_default";
+                case "P02": return "char/p02_default";
                 case "P04": return "char/sp03_default";
                 case "P05": return "char/sp04_default";
                 case "P06": return "char/p06_default";
                 case "P07": return "char/p07_default";
+                case "P08": return "char/p01_default"; // 监牢里的塞德里克：面对面用干净的立绘
                 default: return "char/" + cardId.ToLowerInvariant() + "_default";
             }
         }
@@ -1247,30 +1318,10 @@ namespace CoolingGame.Runtime.Presentation
 
             SelectPrimary(cardId);
 
-            // 点人物卡：把这个人物的立绘推出来（不播对白）
-            if (card.Definition.Category == CardCategory.Person)
-            {
-                ShowCardPortrait(cardId);
-            }
-
+            // 选取人物卡不再弹出立绘：只有办案人卡（MP01 / MP02）会在上面的分支里常驻左侧阴影。
             if (_mp01TutorialPhase == Mp01TutorialPhase.WaitI01 && cardId == "I01")
             {
                 EnterMp01InvestigateStep();
-            }
-        }
-
-        /// <summary>点非办案人的人物卡时展示默认立绘；已有办案人阴影时放到右侧，别把阴影顶掉。</summary>
-        private void ShowCardPortrait(string cardId)
-        {
-            if (artCatalog == null || _portraits == null)
-            {
-                return;
-            }
-
-            Texture2D portrait = artCatalog.PortraitOf(PortraitKeyOf(cardId));
-            if (portrait != null)
-            {
-                _portraits.ShowCardPortrait(portrait);
             }
         }
 
@@ -1454,6 +1505,31 @@ namespace CoolingGame.Runtime.Presentation
                 return DropDisposition.Place;
             }
 
+            if (!CanPlaceInSlot(cardId))
+            {
+                return DropDisposition.Reject;
+            }
+
+            // 配得上：放进卡槽（缩小、斜放在槽上面，不隐藏；位置记下来，退槽时原样放回）
+            _context.Add(cardId);
+            HideSlotCard(cardId);
+            _popup.SetSlotHover(false, false);
+            RefreshConfirmState();
+            return DropDisposition.Consume;
+        }
+
+        /// <summary>
+        /// 这张卡现在能不能放进卡槽。
+        /// 拖动悬停（红 / 暗）和松手裁决共用这一套规则，保证看到的颜色和实际结果一致。
+        /// </summary>
+        private bool CanPlaceInSlot(string cardId)
+        {
+            if (_popup == null || !_selectedAction.HasValue || string.IsNullOrEmpty(_primaryId)
+                || string.IsNullOrEmpty(cardId))
+            {
+                return false;
+            }
+
             ActionOption? found = FindOption(_selectedAction.Value);
             int slots = found.HasValue ? found.Value.ContextSlotCount : 0;
 
@@ -1462,24 +1538,14 @@ namespace CoolingGame.Runtime.Presentation
                 || _context.Count >= slots
                 || _context.Contains(cardId))
             {
-                return DropDisposition.Reject;
+                return false;
             }
 
             var attempt = new List<string>(_context) { cardId };
-            if (!_session.HasRecipeFor(_primaryId, _selectedAction.Value, attempt))
-            {
-                return DropDisposition.Reject;
-            }
-
-            // 配得上：收进槽里，牌从桌上消失（位置记下来，退槽时原样放回）
-            _context.Add(cardId);
-            HideSlotCard(cardId);
-            _popup.SetSlotHover(false);
-            RefreshConfirmState();
-            return DropDisposition.Consume;
+            return _session.HasRecipeFor(_primaryId, _selectedAction.Value, attempt);
         }
 
-        /// <summary>把拖进卡槽的卡从桌上收起来。</summary>
+        /// <summary>把拖进卡槽的卡缩小、斜着摆到卡槽上面（不隐藏，退槽时原样放回）。</summary>
         private void HideSlotCard(string cardId)
         {
             if (!_views.TryGetValue(cardId, out CardView view) || view == null)
@@ -1488,8 +1554,102 @@ namespace CoolingGame.Runtime.Presentation
             }
 
             var interact = view.GetComponent<CardInteract>();
-            _slotCards[cardId] = interact != null ? interact.GrabOrigin : view.transform.position;
-            view.gameObject.SetActive(false);
+            _slotCards[cardId] = new SlotCardState
+            {
+                Position = interact != null ? interact.GrabOrigin : view.transform.position,
+                Rotation = view.transform.rotation,
+                Scale = view.transform.localScale,
+            };
+            ApplySlotCardPose(cardId, view);
+        }
+
+        /// <summary>把槽里的卡按卡槽位姿缩小、斜放在槽上方，并停掉它的交互和物理。</summary>
+        private void ApplySlotCardPose(string cardId, CardView view)
+        {
+            if (_popup == null
+                || !_popup.TryGetSlotPose(out Vector3 slotPosition, out Quaternion slotRotation, out Vector2 slotSize))
+            {
+                return;
+            }
+
+            TableConfig config = ResolveTableConfig();
+            float lift = config != null ? config.SlotCardLift : 0.006f;
+            float tiltYaw = config != null ? config.SlotCardTiltYaw : 16f;
+            float fitRatio = config != null ? config.SlotCardFit : 0.624f;
+
+            view.gameObject.SetActive(true);
+            view.transform.position = slotPosition + Vector3.up * lift;
+            view.transform.rotation = slotRotation * Quaternion.Euler(0f, tiltYaw, 0f);
+
+            CardState state = _session != null ? _session.GetCard(cardId) : null;
+            if (state != null && !state.IsFaceUp)
+            {
+                view.transform.rotation *= Quaternion.Euler(180f, 0f, 0f);
+            }
+
+            BoxCollider box = view.GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                float fit = Mathf.Min(
+                    slotSize.x * fitRatio / Mathf.Max(0.001f, box.size.x),
+                    slotSize.y * fitRatio / Mathf.Max(0.001f, box.size.z));
+                view.transform.localScale = Vector3.one * fit;
+            }
+
+            CardInteract interact = view.GetComponent<CardInteract>();
+            if (interact != null)
+            {
+                interact.enabled = false;
+            }
+
+            Rigidbody body = view.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.isKinematic = true;
+                body.useGravity = false;
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+
+            Collider col = view.GetComponent<Collider>();
+            if (col != null)
+            {
+                col.enabled = false;
+            }
+        }
+
+        /// <summary>把一张槽里的卡恢复成放进槽之前的样子（位置、朝向、缩放、交互与物理）。</summary>
+        private void RestoreSlotCard(string cardId, SlotCardState saved)
+        {
+            if (!_views.TryGetValue(cardId, out CardView view) || view == null)
+            {
+                return;
+            }
+
+            view.gameObject.SetActive(true);
+            view.transform.SetPositionAndRotation(saved.Position, saved.Rotation);
+            view.transform.localScale = saved.Scale;
+
+            CardInteract interact = view.GetComponent<CardInteract>();
+            if (interact != null)
+            {
+                interact.enabled = _cardsInteractable && IsCardAllowedByTutorial(cardId);
+            }
+
+            Rigidbody body = view.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.isKinematic = false;
+                body.useGravity = true;
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+
+            Collider col = view.GetComponent<Collider>();
+            if (col != null)
+            {
+                col.enabled = true;
+            }
         }
 
         /// <summary>把卡槽里的卡原样放回桌上。</summary>
@@ -1500,22 +1660,16 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            foreach (KeyValuePair<string, Vector3> pair in _slotCards)
+            foreach (KeyValuePair<string, SlotCardState> pair in _slotCards)
             {
-                if (!_views.TryGetValue(pair.Key, out CardView view) || view == null)
-                {
-                    continue;
-                }
-
-                view.gameObject.SetActive(true);
-                view.transform.position = pair.Value;
+                RestoreSlotCard(pair.Key, pair.Value);
             }
 
             _slotCards.Clear();
             Physics.SyncTransforms();
         }
 
-        /// <summary>点了一下卡槽里的卡：退槽，确认键重新按配方算。</summary>
+        /// <summary>点了一下已填的卡槽：退槽，确认键重新按配方算。</summary>
         private void OnSlotRemoveRequested()
         {
             if (_context.Count == 0)
@@ -1527,18 +1681,37 @@ namespace CoolingGame.Runtime.Presentation
             string cardId = _context[last];
             _context.RemoveAt(last);
 
-            if (_slotCards.TryGetValue(cardId, out Vector3 origin))
+            if (_slotCards.TryGetValue(cardId, out SlotCardState saved))
             {
                 _slotCards.Remove(cardId);
-                if (_views.TryGetValue(cardId, out CardView view) && view != null)
-                {
-                    view.gameObject.SetActive(true);
-                    view.transform.position = origin;
-                    Physics.SyncTransforms();
-                }
+                RestoreSlotCard(cardId, saved);
+                Physics.SyncTransforms();
             }
 
             RefreshConfirmState();
+        }
+
+        private void LateUpdate()
+        {
+            if (_slotCards.Count == 0)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<string, SlotCardState> pair in _slotCards)
+            {
+                if (_views.TryGetValue(pair.Key, out CardView view) && view != null)
+                {
+                    ApplySlotCardPose(pair.Key, view);
+                }
+            }
+        }
+
+        private sealed class SlotCardState
+        {
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public Vector3 Scale;
         }
 
         private ActionOption? FindOption(ActionKind action)
@@ -1573,6 +1746,7 @@ namespace CoolingGame.Runtime.Presentation
                 : Vector3.zero;
 
             ActionResult result;
+            _actionInProgress = true;
             try
             {
                 result = _session.Perform(primary, _selectedAction.Value, _context);
@@ -1643,6 +1817,10 @@ namespace CoolingGame.Runtime.Presentation
             {
                 _panel.ShowMessage(result.Message);
             }
+
+            // 到这里本次行动的结算和它对白都已经入队/开始，流程推进解除拦截，
+            // 下一帧由 RefreshPlayerState 在玩家恢复到 Normal 时继续。
+            _actionInProgress = false;
         }
 
         /// <summary>确认交谈后进入：抬镜头 + 对面立绘，普通立绘层收起来。</summary>
@@ -1777,7 +1955,7 @@ namespace CoolingGame.Runtime.Presentation
                 SourcePosition = sourcePosition,
             });
 
-            if (!_dealing)
+            if (!_dealing && !_sceneTransitionInProgress)
             {
                 StartCoroutine(DealLoop());
             }
@@ -1911,10 +2089,14 @@ namespace CoolingGame.Runtime.Presentation
 
         private static Quaternion CardYawRotation(CardState card)
         {
-            return card != null && card.Definition != null
-                   && card.Definition.Category == CoolingGame.Core.CardCategory.Location
-                ? Quaternion.Euler(0f, 20f, 0f)
-                : Quaternion.identity;
+            if (card == null || card.Definition == null
+                || card.Definition.Category != CoolingGame.Core.CardCategory.Location)
+            {
+                return Quaternion.identity;
+            }
+
+            // 长方形的地点票：正面朝上时向左斜，翻到背面后要向右斜
+            return Quaternion.Euler(0f, card.IsFaceUp ? 20f : -20f, 0f);
         }
 
         private static Quaternion FullCardRotation(CardState card)
@@ -1965,10 +2147,15 @@ namespace CoolingGame.Runtime.Presentation
                 string droppedId = card.Id;
                 interact.DropFilter = screenPoint => HandleCardDrop(droppedId, screenPoint);
 
-                // 新生成的卡也要立刻跟 TableConfig 的统一缩放对齐
-                interact.ApplyScale(
-                    config != null ? config.CardScale : 1f,
-                    config != null ? config.SelectedScale : 1.08f);
+                // 新生成的卡也要立刻跟 TableConfig 的统一缩放对齐；
+                // 地点牌在统一缩放基础上再乘地点牌倍率。
+                float baseScale = config != null ? config.CardScale : 1f;
+                if (config != null && card.Definition.Category == CoolingGame.Core.CardCategory.Location)
+                {
+                    baseScale *= config.LocationCardScale;
+                }
+
+                interact.ApplyScale(baseScale, config != null ? config.SelectedScale : 1.08f);
             }
 
             return view;
@@ -2133,6 +2320,18 @@ namespace CoolingGame.Runtime.Presentation
                 yield return WaitForDialogueIdle();
                 yield return WaitForStampEffects(view);
 
+                // 逻辑上此刻不该露面的牌（已收起 / 当前地点自己的地点牌）不发
+                CardState state = _session.GetCard(view.CardId);
+                if (state == null || !ShouldShowCard(state))
+                {
+                    if (view != null && view.gameObject != null)
+                    {
+                        view.gameObject.SetActive(false);
+                    }
+
+                    continue;
+                }
+
                 // 到这里才显形：前面等剧情、等落章期间这张牌一直是藏着的
                 if (view.gameObject != null && !view.gameObject.activeSelf)
                 {
@@ -2140,11 +2339,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 // 严格按逻辑状态定朝向：逻辑背面朝上，视觉就背面朝上；地点票保留斜放角度
-                CardState state = _session.GetCard(view.CardId);
-                if (state != null)
-                {
-                    view.transform.rotation = FullCardRotation(state);
-                }
+                view.transform.rotation = FullCardRotation(state);
 
                 Vector3 target = request.Target;
                 bool fromPath = false;
@@ -2310,7 +2505,12 @@ namespace CoolingGame.Runtime.Presentation
             // 抬得高一点：翻到 90° 时卡边不会插进桌子，也不会扫到旁边压着的牌
             Vector3 lifted = start + Vector3.up * 0.12f;
             Quaternion fromRotation = view.transform.rotation;
-            Quaternion toRotation = fromRotation * Quaternion.Euler(180f, 0f, 0f);
+
+            // 翻面后的目标朝向按翻面后的逻辑状态定：地点票背面朝上时要反向斜放
+            CardState flipState = _session != null ? _session.GetCard(view.CardId) : null;
+            Quaternion toRotation = flipState != null
+                ? FullCardRotation(flipState)
+                : fromRotation * Quaternion.Euler(180f, 0f, 0f);
 
             const float liftTime = 0.08f;
             const float flipTime = 0.22f;
@@ -2536,7 +2736,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
             }
 
-            if (_dialogue != null && !_dialogue.IsPlaying && !IsCgBusy)
+            if (_dialogue != null && !_dialogue.IsPlaying && !IsCgBusy && !_sceneTransitionInProgress)
             {
                 PlayNextDialogue();
             }
@@ -2579,6 +2779,58 @@ namespace CoolingGame.Runtime.Presentation
             {
                 EndTalk();
             }
+
+            // 结局对白（VN26）播完：进入黑屏滚动字幕；字幕播完才放出右下角退出按钮
+            if (_session.IsEnded && !_endingCreditsStarted)
+            {
+                BeginEndingCredits();
+            }
+        }
+
+        /// <summary>结局对白播完后：黑屏滚动字幕，期间隐藏退出按钮。</summary>
+        private void BeginEndingCredits()
+        {
+            _endingCreditsStarted = true;
+            _panel?.Hide();
+            ClearSelection();
+
+            _endingGameControls = FindAnyObjectByType<GameControls>(FindObjectsInactive.Include);
+            if (_endingGameControls != null)
+            {
+                _endingGameControls.SetVisible(false);
+            }
+
+            TableConfig config = ResolveTableConfig();
+            float scrollSpeed = config != null ? config.EndingCreditsScrollSpeed : 78f;
+            float filmStrength = config != null ? config.EndingCreditsFilmStrength : 1f;
+            _endingCredits = EndingCreditsOverlay.Show(uiFont, scrollSpeed, filmStrength, creditsIcon);
+            if (_endingCredits != null)
+            {
+                _endingCredits.Finished += OnEndingCreditsFinished;
+            }
+            else
+            {
+                OnEndingCreditsFinished();
+            }
+        }
+
+        /// <summary>滚动字幕播完：放出右下角退出按钮（黑屏保留，桌面输入继续被挡住）。</summary>
+        private void OnEndingCreditsFinished()
+        {
+            if (_endingCredits != null)
+            {
+                _endingCredits.Finished -= OnEndingCreditsFinished;
+            }
+
+            if (_endingGameControls == null)
+            {
+                _endingGameControls = FindAnyObjectByType<GameControls>(FindObjectsInactive.Include);
+            }
+
+            if (_endingGameControls != null)
+            {
+                _endingGameControls.SetVisible(true);
+            }
         }
 
         /// <summary>结束交谈：镜头落回、普通立绘层重新打开（并清掉残留立绘）。</summary>
@@ -2596,6 +2848,89 @@ namespace CoolingGame.Runtime.Presentation
 
         private bool _cardsLocked;
         private bool _cardsInteractable = true;
+
+        /// <summary>玩家当前状态（每帧由 RefreshPlayerState 汇总）。</summary>
+        public PlayerState State { get; private set; } = PlayerState.Normal;
+
+        /// <summary>流程推进只能发生在玩家完全可操作（Normal）时。</summary>
+        private bool CanAdvanceFlow()
+        {
+            return !_actionInProgress && ResolvePlayerState() == PlayerState.Normal;
+        }
+
+        /// <summary>
+        /// 按优先级汇总玩家状态：切场景/对白/CG/报纸/笔记本/交谈/发牌/教学，都没占用才是 Normal。
+        /// 新加占用表面前景的演出时，只要在这里补一条即可，不需要各处再各自判断能不能操作。
+        /// </summary>
+        private PlayerState ResolvePlayerState()
+        {
+            if (_sceneTransitionInProgress)
+            {
+                return PlayerState.SceneTransition;
+            }
+
+            if (_endingCredits != null && _endingCredits.IsPlaying)
+            {
+                return PlayerState.EndingCredits;
+            }
+
+            if (_dialogue != null && (_dialogue.IsPlaying || _dialogueQueue.Count > 0))
+            {
+                return PlayerState.Dialogue;
+            }
+
+            if (IsCgBusy)
+            {
+                return PlayerState.Cg;
+            }
+
+            if (_newspaper != null && _newspaper.IsOpen)
+            {
+                return PlayerState.Newspaper;
+            }
+
+            if (_notebook != null && _notebook.IsOpen)
+            {
+                return PlayerState.Notebook;
+            }
+
+            if (_talkView != null && _talkView.IsActive)
+            {
+                return PlayerState.TalkView;
+            }
+
+            if (_dealing || _dealQueue.Count > 0)
+            {
+                return PlayerState.Dealing;
+            }
+
+            if (Mp01TutorialActive)
+            {
+                return PlayerState.Tutorial;
+            }
+
+            return PlayerState.Normal;
+        }
+
+        /// <summary>每帧刷新状态；刚从占用状态回到 Normal 时，立刻检查被拦下的流程推进。</summary>
+        private void RefreshPlayerState()
+        {
+            PlayerState next = ResolvePlayerState();
+            if (next != State)
+            {
+                State = next;
+            }
+
+            // 即使状态没有变化（例如一次同步行动刚结束，状态本来就叫 Normal），
+            // 只要还有被拦下的流程推进，在 Normal 的每一帧都尝试继续一次。
+            if (State == PlayerState.Normal
+                && !_actionInProgress
+                && _session != null
+                && _session.HasPendingAdvance)
+            {
+                _session.EvaluateFlow();
+            }
+        }
 
         /// <summary>桌面上有前景界面时锁住卡牌（只在状态切换时遍历一次）。</summary>
         private void SetCardsLocked(bool locked)
@@ -2663,6 +2998,38 @@ namespace CoolingGame.Runtime.Presentation
                 _notebook.Close();
             }
 
+            // 换地点时清掉桌面上的选中/卡槽/操作条，避免旧场景的交互残留
+            ClearSelection();
+
+            // 没有投影切换动画（例如测试场景没放 SceneProjectionDirector）时直接换环境
+            if (_sceneProjection == null)
+            {
+                ApplySceneMidpoint(sceneId);
+                return;
+            }
+
+            // 极端情况：上一段切场动画还没播完又切场景。
+            // PlaySceneTransition 内部会先停掉上一段协程，这里直接按最新场景重新开始。
+            if (_sceneTransitionInProgress)
+            {
+                _sceneProjection.PlaySceneTransition(
+                    sceneId,
+                    () => ApplySceneMidpoint(sceneId),
+                    () => FinishSceneTransition(sceneId));
+                return;
+            }
+
+            // 动画期间：锁住桌面操作，延迟发牌与对白（PlayerState.SceneTransition）
+            _sceneTransitionInProgress = true;
+            _sceneProjection.PlaySceneTransition(
+                sceneId,
+                () => ApplySceneMidpoint(sceneId),
+                () => FinishSceneTransition(sceneId));
+        }
+
+        /// <summary>切场景动画中点：旧投影已移去，换上新场景的环境/卡面/可见性。</summary>
+        private void ApplySceneMidpoint(string sceneId)
+        {
             // 只换环境（桌面贴图、灯光、背景），卡牌位置不动
             _environment?.ApplyById(sceneId);
 
@@ -2671,6 +3038,29 @@ namespace CoolingGame.Runtime.Presentation
 
             // 但"留在警局"的牌要跟着收起/放回
             RefreshCardVisibility();
+        }
+
+        /// <summary>切场景动画结束：恢复玩家操作，再开始补发新场景的牌、补播排队的对白。</summary>
+        private void FinishSceneTransition(string sceneId)
+        {
+            if (!_sceneTransitionInProgress)
+            {
+                return;
+            }
+
+            _sceneTransitionInProgress = false;
+
+            // 动画期间排队的对白现在开始；发牌流程自己会等对白播完
+            if (_dialogueQueue.Count > 0 && _dialogue != null && !_dialogue.IsPlaying && !IsCgBusy)
+            {
+                PlayNextDialogue();
+            }
+
+            // 动画期间到达的新牌一直藏在牌堆位置，现在才真正开始发牌
+            if (_dealQueue.Count > 0 && !_dealing)
+            {
+                StartCoroutine(DealLoop());
+            }
         }
 
         private void RefreshLocationCardFaces()
@@ -2718,8 +3108,6 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            bool atHome = _session.CurrentSceneId == CoolingGame.Core.CaseSession.HomeSceneId;
-
             foreach (KeyValuePair<string, CardView> pair in _views)
             {
                 CardView view = pair.Value;
@@ -2729,32 +3117,33 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 CardState card = _session.GetCard(pair.Key);
-                if (card == null)
-                {
-                    view.gameObject.SetActive(false);
-                    continue;
-                }
-
-                // 地点卡：在警局显示"去别处"的卡，到了别处只显示"回警局"的卡
-                if (card.Definition.Category == CoolingGame.Core.CardCategory.Location)
-                {
-                    // 重建阶段开场时可能已切了背景，但尚未执行前往、也没有返程卡。
-                    // 与正常发牌一致，保留当前地点的入口，直到返程卡出现。
-                    bool show = atHome
-                        ? card.Id != CaseSession.HomeSceneId
-                        : card.Id == CaseSession.HomeSceneId
-                          || (card.Id == _session.CurrentSceneId && _session.GetCard(CaseSession.HomeSceneId) == null);
-                    view.gameObject.SetActive(show);
-                    continue;
-                }
-
-                // 现场拿到的人物卡属于那个现场，回警局不带回来
-                bool belongsHere = card.Definition.CrossScene
-                                   || string.IsNullOrEmpty(card.AcquiredSceneId)
-                                   || card.AcquiredSceneId == _session.CurrentSceneId;
-
-                view.gameObject.SetActive(card.Zone != CoolingGame.Core.CardZone.Consumed && belongsHere);
+                view.gameObject.SetActive(ShouldShowCard(card));
             }
+        }
+
+        /// <summary>
+        /// 这张牌此刻该不该出现在桌面上。
+        /// 不跨场景的牌（含地点牌）只在它被拿到时的场景显示；
+        /// 用掉/收起的牌（Zone = Consumed）不再显示。
+        /// </summary>
+        private bool ShouldShowCard(CardState card)
+        {
+            if (card == null || _session == null)
+            {
+                return false;
+            }
+
+            if (card.Zone == CoolingGame.Core.CardZone.Consumed)
+            {
+                return false;
+            }
+
+            // 现场拿到的牌属于那个现场，回警局不带回来（地点牌同样遵守）
+            bool belongsHere = card.Definition.CrossScene
+                               || string.IsNullOrEmpty(card.AcquiredSceneId)
+                               || card.AcquiredSceneId == _session.CurrentSceneId;
+
+            return belongsHere;
         }
     }
 }

@@ -19,5 +19,8 @@ namespace CoolingGame.Core
 
         /// <summary>阶段二：VN01 播放之后、结案之前。</summary>
         Stage2,
+
+        /// <summary>阶段三：Q05 填写完成后的收束阶段（结束阶段之前）。</summary>
+        Stage3,
     }
 }

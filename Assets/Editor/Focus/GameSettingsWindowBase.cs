@@ -36,15 +36,16 @@ namespace FocusTest.EditorTools
         {
             ("场景与光照", new[]
             {
-                "引用", "主光", "闪烁", "环境", TableConfig.PlaceLightTabHeader,
+                "引用", "主光", "闪烁", "环境", TableConfig.PlaceLightTabHeader, TableConfig.SceneProjectionTabHeader,
             }),
             ("卡牌与交互", new[]
             {
-                "卡牌手感", "卡牌尺寸", "盖章", TableConfig.TutorGlowTabHeader,
+                "卡牌手感", "卡牌尺寸", "盖章", TableConfig.CardSlotTabHeader, TableConfig.TutorGlowTabHeader,
             }),
             ("桌面与流程", new[]
             {
-                "桌面物件出场（报纸 / 笔记本）", "发牌牌堆（调试）", "右下角按钮（退出 / 重开）",
+                "桌面物件出场（报纸 / 笔记本）", "发牌牌堆（调试）", "右下角按钮（退出）",
+                TableConfig.EndingCreditsTabHeader,
             }),
             ("界面调试", new[]
             {

@@ -195,11 +195,13 @@ internal static class Program
               && S.GetCard("S04") != null, "ST2 发放 MP01/MP02/I10/S04");
         Check(S.GetCard("P01") == null && S.GetCard("P02") == null, "ST2 初始没有 P01/P02（需要 S04 Go）");
 
-        // ST2: S04 Go -> P01/P02/S00
+        // ST2: S04 Go -> P01/P02，教堂票用掉收走，不发回程票（回警局由 ST3 剧情跳转）
         sim.SetDetective("MP01");
         ActionResult go = sim.Do("S04", ActionKind.Go);
         Check(go.RecipeId == "R016", "S04 Go(MP01) 走 R016");
-        Check(S.GetCard("P01") != null && S.GetCard("P02") != null && S.GetCard("S00") != null, "R016 发放 P01/P02/S00");
+        Check(S.GetCard("P01") != null && S.GetCard("P02") != null, "R016 发放 P01/P02");
+        Check(S.GetCard("S04") != null && S.GetCard("S04").Zone == CardZone.Consumed, "R016 用掉教堂票 S04");
+        Check(S.GetCard("S00") == null, "R016 不发回程票 S00");
 
         ActionResult p01Talk = sim.Do("P01", ActionKind.Talk);
         Check(p01Talk.RecipeId == "R018", "P01 Talk(MP01) 走 R018");

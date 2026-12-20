@@ -99,6 +99,12 @@ public class CardInteract : MonoBehaviour
     public Vector3 GrabOrigin => _grabOrigin;
 
     /// <summary>
+    /// 卡牌未被选中时的高度（y）。选中时返回抬起前记录的高度，
+    /// 供卡槽对齐"主卡未被选中时"的层级。
+    /// </summary>
+    public float RestHeight => _selected ? _heightBeforeSelection : transform.position.y;
+
+    /// <summary>
     /// 松手时的裁决钩子：返回 <see cref="DropDisposition.Reject"/> 退回原位，
     /// 返回 <see cref="DropDisposition.Consume"/> 表示被外部收走、不落地。
     /// 为空就是普通拖放。

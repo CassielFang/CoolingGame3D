@@ -31,7 +31,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "",
         "LeftDimmed": false,
         "RightDimmed": false,
@@ -41,7 +41,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/sp02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -57,7 +57,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/sp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -73,7 +73,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/sp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -90,7 +90,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/sp02_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "警员",
@@ -100,7 +100,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/sp02_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -120,7 +120,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -159,7 +159,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": true,
         "RightDimmed": true,
@@ -219,7 +219,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -239,7 +239,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -249,8 +249,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_question",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -259,8 +259,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "莫里森",
@@ -269,8 +269,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -279,8 +279,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_question",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "莫里森",
@@ -289,8 +289,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -299,8 +299,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "莫里森",
@@ -319,8 +319,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_question",
+        "RightArtKey": "char/mp02_question",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "莫里森",
@@ -330,7 +330,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_question",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -340,7 +340,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_question",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -350,7 +350,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_question",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -359,7 +359,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": true,
         "RightDimmed": true,
@@ -379,7 +379,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -390,7 +390,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -432,7 +432,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -547,7 +547,7 @@
     "Lines": [
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -597,7 +597,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -627,7 +627,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -708,7 +708,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_question",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -717,7 +717,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -727,7 +727,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -737,7 +737,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -747,7 +747,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -757,7 +757,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -797,7 +797,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -807,7 +807,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -817,7 +817,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -827,7 +827,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/mp01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -837,7 +837,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/mp01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -847,7 +847,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -857,7 +857,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -867,7 +867,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -877,7 +877,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -887,7 +887,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -927,7 +927,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -937,7 +937,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -947,7 +947,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": true,
@@ -957,7 +957,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -967,7 +967,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -977,7 +977,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1037,7 +1037,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1057,7 +1057,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1067,7 +1067,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -1077,7 +1077,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -1087,7 +1087,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1097,7 +1097,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -1107,7 +1107,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -1117,7 +1117,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -1127,7 +1127,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": false,
@@ -1137,7 +1137,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -1147,7 +1147,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1247,7 +1247,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1257,7 +1257,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -1267,8 +1267,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "旁白",
@@ -1277,8 +1277,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -1287,8 +1287,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "莫里森",
@@ -1297,8 +1297,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": true,
         "Speaker": "旁白",
@@ -1307,22 +1307,12 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
         "Text": "雪莉，雪莉·勃朗特。",
-        "ImageArtKey": ""
-      },
-      {
-        "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
-        "LeftDimmed": false,
-        "RightDimmed": false,
-        "Speaker": "旁白",
-        "Text": "案件一·暗夜下的杀人魔 结束",
         "ImageArtKey": ""
       }
     ]
@@ -2179,7 +2169,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2189,7 +2179,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2199,7 +2189,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2209,7 +2199,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2219,7 +2209,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2229,7 +2219,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2239,7 +2229,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2249,7 +2239,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2259,7 +2249,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2269,7 +2259,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2279,7 +2269,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2295,7 +2285,7 @@
     "Lines": [
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2305,7 +2295,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2315,7 +2305,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2325,7 +2315,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2335,7 +2325,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2345,7 +2335,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2355,7 +2345,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2365,7 +2355,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2375,7 +2365,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2385,7 +2375,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp02_smile",
         "RightArtKey": "char/p02_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2477,7 +2467,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2487,7 +2477,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2497,7 +2487,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2507,7 +2497,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2517,7 +2507,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2527,7 +2517,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2537,7 +2527,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2547,7 +2537,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_question",
         "RightArtKey": "char/p01_default",
         "LeftDimmed": true,
         "RightDimmed": false,
@@ -2690,7 +2680,7 @@
       {
         "Kind": "Line",
         "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "RightArtKey": "char/mp02_question",
         "LeftDimmed": true,
         "RightDimmed": false,
         "Speaker": "雪莉",
@@ -2699,7 +2689,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2709,7 +2699,7 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
+        "LeftArtKey": "char/mp01_smile",
         "RightArtKey": "char/mp02_default",
         "LeftDimmed": false,
         "RightDimmed": true,
@@ -2719,8 +2709,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": false,
         "Speaker": "旁白",
@@ -2729,8 +2719,8 @@
       },
       {
         "Kind": "Line",
-        "LeftArtKey": "char/mp01_default",
-        "RightArtKey": "char/mp02_default",
+        "LeftArtKey": "char/mp01_smile",
+        "RightArtKey": "char/mp02_smile",
         "LeftDimmed": false,
         "RightDimmed": false,
         "Speaker": "旁白",

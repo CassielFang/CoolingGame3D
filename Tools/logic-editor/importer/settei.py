@@ -111,7 +111,7 @@ CLUE_COUNT_FIXUPS: dict[str, int] = {"Q04": 8}
 
 #: 源表里有、但**不做成桌面卡**的条目（内容决定，见校对清单）
 #: 注：I12「画师的短刀」不再排除——新流程里它要作为可拖动卡牌随 P08/I13/P02
-#: 一起在 ST4 揭示节点发放，也是 R030「调查 I13」的线索来源，见 R020 的产出补丁。
+#: 一起在 ST5 揭示节点发放，也是 R030「调查 I13」的线索来源，见 R020 的产出补丁。
 EXCLUDED_CARDS: dict[str, str] = {
     "P03": "老警长亨利只在 VN01 的信件里出现，不需要卡",
 }
@@ -128,7 +128,14 @@ RECIPE_CONSUMED_FIXUPS: dict[str, list[str]] = {
     "R001": ["I00"],
     "R002": ["I01"],
     "R003": ["I02"],
+    # 「前往教堂」：教堂票用掉就收走（回警局由 ST3 剧情自动切场景，不发回程票）
+    "R016": ["S04"],
+    "R017": ["S04"],
 }
+
+#: 场景切换时不自动补「警察局」回程票的主卡牌：
+#: 前往教堂（S04）之后回警局靠 ST3 剧情跳转，不需要也不应留回程票。
+SCENE_SWITCH_NO_RETURN_PRIMARIES: set[str] = {"S04"}
 
 #: 手工润色过的卡名（键 = 卡牌 Id）：设定集里 I10 叫「染血的衣服？」。
 CARD_DISPLAY_NAME_FIXUPS: dict[str, str] = {
@@ -564,11 +571,13 @@ class ParsedRecipe:
 
 
 #: 合成表分组标题（「关卡一第一阶段」等）→ 案件阶段。
-#: VN01 在第一阶段末尾播放，所以「第一阶段」= Stage1，其余阶段都是 Stage2。
+#: VN01 在第一阶段末尾播放，所以「第一阶段」= Stage1，第二阶段与第三阶段都是 Stage2，
+#: 收束阶段「第四阶段」= Stage3（R033 在新 ST4 里执行）。
 STAGE_HEADER_MAP: dict[str, CaseStage] = {
     "第一阶段": CaseStage.Stage1,
     "第二阶段": CaseStage.Stage2,
     "第三阶段": CaseStage.Stage2,
+    "第四阶段": CaseStage.Stage3,
 }
 
 
@@ -608,7 +617,7 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
                 "合成表",
                 where,
                 f"分组标题「{stage_header or '空'}」认不出属于哪个阶段"
-                "（应含「第一阶段 / 第二阶段 / 第三阶段」）",
+                "（应含「第一阶段 / 第二阶段 / 第三阶段 / 第四阶段」）",
             )
 
         if not action_text:
@@ -666,7 +675,10 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
                 output_scene = primary
 
             # 离开警局时补一张「警察局」卡，否则玩家回不去
-            if output_scene and output_scene != "S00" and "S00" not in output_cards:
+            # （前往教堂后由剧情切回警局，不补回程票）
+            if (output_scene and output_scene != "S00"
+                    and primary not in SCENE_SWITCH_NO_RETURN_PRIMARIES
+                    and "S00" not in output_cards):
                 output_cards.append("S00")
                 log.guess(
                     "合成表",
@@ -684,7 +696,7 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
                 log.guess(
                     "合成表",
                     where,
-                    f"「产出」列没写 {card_id}；按设定集补进产出（这张卡要在 ST4 揭示节点发放，是可拖动卡牌）",
+                    f"「产出」列没写 {card_id}；按设定集补进产出（这张卡要在 ST5 揭示节点发放，是可拖动卡牌）",
                 )
 
         # 办案人 / 附加卡：「卡牌」列是办案人（MP*），「卡牌2–4」是附加卡
@@ -761,11 +773,11 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
 
 def build_flow(log: ReviewLog) -> Flow:
     """阶段流程：ST1 两起命案 → ST2 教堂锁定画师 → ST3 警局结案
-    → ST4 Q05 后揭示 → ST5 结局。
+    → ST4 第四阶段收束（R033）→ ST5 Q05 后揭示（R030）→ ST6 结局。
 
     机制部分（换场景 / 发牌 / 问题页增删 / 推进条件 / 清旧非人物卡）在这里落实；
     台词与报纸先留空，由 importer/wenan.py 的 ``bind_to_recipes`` 按绑定表挂上
-    （ST1 完成 VN01、ST2 进入 VN27 / 完成 VN02 + 报纸 N03、ST5 进入 VN26；
+    （ST1 完成 VN01、ST2 进入 VN27 / 完成 VN02、ST3 进入报纸 N03、ST6 进入 VN26；
     开场黑屏 VN00 挂在 case.json 的 OpeningDialogueId 上）。这样两边各维护一份
     数据、重新导入任意一边都不会把对方挂好的剧情清掉。
     """
@@ -808,7 +820,7 @@ def build_flow(log: ReviewLog) -> Flow:
                 next_node_id="ST3",
             ),
             # 第三阶段：回警局结案。清桌后重发两张人物卡与 I00（加页在发牌之前），
-            # 便于新配方 R025/R026/R027 用 I00 继续调查；P08 在 Q05 完成后的 ST4 发放。
+            # 便于新配方 R025/R026/R027 用 I00 继续调查；N03 在进入本节点时弹出。
             FlowNode(
                 id="ST3",
                 kind=FlowNodeKind.Stage,
@@ -822,10 +834,23 @@ def build_flow(log: ReviewLog) -> Flow:
                 completed_gate=Gate(kind=GateKind.QuestionPageCompleted, target_id="Q05"),
                 next_node_id="ST4",
             ),
-            # 揭示节点：Q05 完成后进入。先清掉旧的非人物卡（保留人物卡），再发
-            # P08 / I12 / I13 / P02；执行 R030「调查 I13」成功后才进入结局。
+            # 第四阶段（收束）：Q05 完成后进入。保留人物卡，清掉旧的非人物卡，
+            # 只补 I13 / P02；执行 R033「调查 I13」成功后才进入揭示节点。
             FlowNode(
                 id="ST4",
+                kind=FlowNodeKind.Stage,
+                case_stage=CaseStage.Stage3,
+                display_name="第四阶段：血染的证词",
+                switch_to_scene_id="S00",
+                remove_non_person_cards=True,
+                grant_card_ids=["I13", "P02"],
+                completed_gate=Gate(kind=GateKind.RecipePerformed, target_id="R033"),
+                next_node_id="ST5",
+            ),
+            # 揭示节点：R033 完成后进入。先清掉旧的非人物卡（保留人物卡），再发
+            # P08 / I12 / I13 / P02；执行 R030「调查 I13」成功后才进入结局。
+            FlowNode(
+                id="ST5",
                 kind=FlowNodeKind.Stage,
                 case_stage=CaseStage.Stage2,
                 display_name="Q05 后揭示",
@@ -833,11 +858,11 @@ def build_flow(log: ReviewLog) -> Flow:
                 remove_non_person_cards=True,
                 grant_card_ids=["P08", "I12", "I13", "P02"],
                 completed_gate=Gate(kind=GateKind.RecipePerformed, target_id="R030"),
-                next_node_id="ST5",
+                next_node_id="ST6",
             ),
             # 结局：清卡并播放结局对白 VN26（首句配图「染血的衣服」）。
             FlowNode(
-                id="ST5",
+                id="ST6",
                 kind=FlowNodeKind.Ending,
                 case_stage=CaseStage.NONE,
                 display_name="结案",
@@ -986,12 +1011,35 @@ def _merge_cards(existing_cards: list[Card], incoming_cards: list[Card]) -> list
     return merged
 
 
+def _merge_recipes(existing_recipes: list[Recipe], incoming_recipes: list[Recipe]) -> list[Recipe]:
+    """把设定集导入的配方并进现有配方。
+
+    - 现有顺序为准：设定集里有的配方按 Id 用新版本（设定集是配方字段的来源）；
+    - 设定集里没有的配方（手工配方，如 R031/R032/R033）原样保留，
+      避免重新导入设定集时把流程门控引用的配方删掉；
+    - 设定集里新增的配方插在它在设定集里的前一条之后。
+    """
+    incoming_by_id = {recipe.id: recipe for recipe in incoming_recipes}
+    merged = [incoming_by_id.get(recipe.id, recipe) for recipe in existing_recipes]
+    for index, recipe in enumerate(incoming_recipes):
+        if any(item.id == recipe.id for item in merged):
+            continue
+        insert_at = len(merged)
+        for previous in reversed(incoming_recipes[:index]):
+            positions = [i for i, item in enumerate(merged) if item.id == previous.id]
+            if positions:
+                insert_at = positions[-1] + 1
+                break
+        merged.insert(insert_at, recipe)
+    return merged
+
+
 def _merge_into_existing(
     existing: CaseBundle, incoming: CaseBundle, log: ReviewLog, *, flow: bool
 ) -> bool:
     """把设定集导入结果并进现有案件，返回是否重建了 flow。
 
-    - 6 张设定集表：卡表合并（保留手工卡、补上 I12），其余 5 张以设定集为准；
+    - 6 张设定集表：卡表与配方表合并（保留手工卡/手工配方、补上 I12），其余 4 张以设定集为准；
       配方里漏写的办案人/消耗卡/主卡占位/产卡/备注由 parse_recipes 的补丁补齐，
       剧情与报纸不归设定集管，随后由 wenan.bind_to_recipes 重新挂上；
     - meta 用设定集的，但开场/结局对话是文案导入器挂在 case.json 上的，要保留；
@@ -1009,17 +1057,17 @@ def _merge_into_existing(
     existing.question_pages = incoming.question_pages
     existing.scenes = incoming.scenes
     existing.detectives = incoming.detectives
-    existing.recipes = incoming.recipes
+    existing.recipes = _merge_recipes(existing.recipes, incoming.recipes)
     if regenerate_flow:
         existing.flow = incoming.flow
 
     # 延迟导入：wenan 顶层依赖本模块的 ReviewLog，不能在文件顶部 import。
     from importer import wenan
 
-    # 剧情绑定表按新流程的节点 Id 写（ST2/ST5）；现存流程还是旧结构时先别挂，
+    # 剧情绑定表按新流程的节点 Id 写（ST2/ST6）；现存流程还是旧结构时先别挂，
     # 等 --flow 重建后再挂，避免刷出「阶段节点不存在」。
     node_ids = {node.id for node in existing.flow.nodes}
-    bind_flow = regenerate_flow or "ST5" in node_ids
+    bind_flow = regenerate_flow or "ST6" in node_ids
     wenan.bind_to_recipes(existing, log, flow=bind_flow)
     return regenerate_flow
 

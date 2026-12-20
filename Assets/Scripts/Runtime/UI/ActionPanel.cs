@@ -50,6 +50,9 @@ namespace CoolingGame.Runtime.UI
 
         private Image _rootImage;
         private Button _rootButton;
+        private Sprite _defaultRootSprite;
+        private Image _iconImage;
+        private bool _iconMode;
 
         private readonly List<Button> _actionButtons = new List<Button>();
         private readonly List<Button> _slotButtons = new List<Button>();
@@ -94,12 +97,20 @@ namespace CoolingGame.Runtime.UI
         {
             if (_rootImage != null)
             {
-                _rootImage.color = lit ? iconLitColor : iconDimColor;
+                // 衬底保持原图（操作框纸片），亮/灰只改底色；放大镜图标叠在衬底上方。
+                _rootImage.color = _iconMode
+                    ? (lit ? iconLitColor : iconDimColor)
+                    : Color.white;
+            }
+
+            if (_iconImage != null)
+            {
+                _iconImage.color = lit ? iconLitColor : new Color(1f, 1f, 1f, 0.45f);
             }
 
             if (_rootButton != null)
             {
-                _rootButton.interactable = lit;
+                _rootButton.interactable = _iconMode && lit;
             }
         }
 
@@ -138,6 +149,7 @@ namespace CoolingGame.Runtime.UI
 
                 _rootImage = image;
                 _rootButton = button;
+                _defaultRootSprite = image.sprite;
             }
 
             // 编辑模式保持可见（方便在 Scene 里调），运行时才收起
@@ -174,8 +186,18 @@ namespace CoolingGame.Runtime.UI
             if (message != null) message.text = "";
             if (hint != null) hint.text = "";
 
-            // 单行动时：左上角保留卡名，中间放一个大字行动
+            // 单行动 / 无行动：左上角保留卡名，中间放调查键。
+            // 调查键 = 纸片衬底（Panel 的底图）+ 叠在上面的放大镜图标（无行动时永远灰掉，不可点）。
             bool singleOption = options.Count == 1;
+            _iconMode = options.Count <= 1 && confirmIcon != null;
+            if (_rootImage != null)
+            {
+                _rootImage.sprite = _defaultRootSprite;
+                _rootImage.preserveAspect = false;
+                _rootImage.type = Image.Type.Simple;
+                _rootImage.color = Color.white;
+            }
+
             if (title != null) title.gameObject.SetActive(true);
             if (hint != null)
             {
@@ -195,65 +217,65 @@ namespace CoolingGame.Runtime.UI
 
             ClearRow(buttonRow, _actionButtons);
             ClearRow(slotRow, _slotButtons);
+            _iconImage = null;
 
-            for (int i = 0; i < options.Count; i++)
+            if (_iconMode)
             {
-                ActionOption option = options[i];
-                bool single = options.Count == 1;
+                // 和旧版一样：放大镜居中叠在衬底上，保持自身比例。
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(buttonRow != null ? buttonRow : root, false);
+                var iconRect = iconGo.GetComponent<RectTransform>();
+                iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+                iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRect.pivot = new Vector2(0.5f, 0.5f);
+                iconRect.sizeDelta = new Vector2(420f, 170f);
+                iconRect.anchoredPosition = Vector2.zero;
 
-                // 只有一个行动：直接做成整张小卡中间的大字，不要按钮底
-                Button button = UIBuilder.Button(
-                    buttonRow, "Action_" + option.Action,
-                    ActionLabel(option.Action),
-                    font, single ? 56f : 44f, Color.clear,
-                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    single ? new Vector2(420f, 170f) : actionButtonSize,
-                    single ? Vector2.zero : new Vector2(i * actionSpacing, 0f),
-                    labelColor: option.IsAvailable ? actionNormal : actionDim,
-                    bold: true);
-
-                // 大字直接落在纸面上，按钮底完全透明
-                Image buttonBackground = button.GetComponent<Image>();
-                if (buttonBackground != null)
+                bool available = singleOption && options[0].IsAvailable;
+                var icon = iconGo.GetComponent<Image>();
+                icon.sprite = confirmIcon;
+                icon.color = available ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                _iconImage = icon;
+            }
+            else
+            {
+                for (int i = 0; i < options.Count; i++)
                 {
-                    buttonBackground.color = Color.clear;
-                }
+                    ActionOption option = options[i];
+                    bool single = options.Count == 1;
 
-                // 单行动 + 配了放大镜图标：确认键直接显示成图标（策划要的"小圈里一个放大镜"）
-                if (single && confirmIcon != null)
-                {
-                    var label = button.GetComponentInChildren<TMP_Text>();
-                    if (label != null)
+                    // 旧场景（没配 confirmIcon）才铺文字按钮；主场景单行动/无行动都用根图上的新版调查键
+                    Button button = UIBuilder.Button(
+                        buttonRow, "Action_" + option.Action,
+                        ActionLabel(option.Action),
+                        font, single ? 56f : 44f, Color.clear,
+                        new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                        single ? new Vector2(420f, 170f) : actionButtonSize,
+                        single ? Vector2.zero : new Vector2(i * actionSpacing, 0f),
+                        labelColor: option.IsAvailable ? actionNormal : actionDim,
+                        bold: true);
+
+                    Image buttonBackground = button.GetComponent<Image>();
+                    if (buttonBackground != null)
                     {
-                        label.gameObject.SetActive(false);
+                        buttonBackground.color = Color.clear;
                     }
 
-                    var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                    iconGo.transform.SetParent(button.transform, false);
-                    var iconRect = iconGo.GetComponent<RectTransform>();
-                    iconRect.anchorMin = Vector2.zero;
-                    iconRect.anchorMax = Vector2.one;
-                    iconRect.offsetMin = Vector2.zero;
-                    iconRect.offsetMax = Vector2.zero;
+                    ActionKind kind = option.Action;
+                    button.onClick.AddListener(() => OnActionClicked(kind));
+                    _actionButtons.Add(button);
 
-                    var icon = iconGo.GetComponent<Image>();
-                    icon.sprite = confirmIcon;
-                    icon.color = option.IsAvailable ? Color.white : new Color(1f, 1f, 1f, 0.45f);
-                    icon.preserveAspect = true;
-                    icon.raycastTarget = false;
-                }
-
-                ActionKind kind = option.Action;
-                button.onClick.AddListener(() => OnActionClicked(kind));
-                _actionButtons.Add(button);
-
-                if (!option.IsAvailable)
-                {
-                    button.interactable = false;
+                    if (!option.IsAvailable)
+                    {
+                        button.interactable = false;
+                    }
                 }
             }
 
             SetConfirmEnabled(false);
+            SetConfirmState(false);
         }
 
         public void Hide()

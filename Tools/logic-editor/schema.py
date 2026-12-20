@@ -114,6 +114,7 @@ class CaseStage(str, Enum):
     NONE = "None"
     Stage1 = "Stage1"
     Stage2 = "Stage2"
+    Stage3 = "Stage3"
 
 
 # ---------------------------------------------------------------------------
