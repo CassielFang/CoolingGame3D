@@ -251,7 +251,7 @@ public class TableConfig : MonoBehaviour
     [Tooltip("结局滚动字幕的向上滚动速度（参考分辨率 1920×1080 下每秒移动的像素）")]
     [SerializeField, Range(20f, 300f)] private float endingCreditsScrollSpeed = 78f;
 
-    [Tooltip("老电影效果强度：胶片颗粒（FilmNoise）/ 闪烁 / 轻微画面抖动，0 = 关闭")]
+    [Tooltip("老电影效果强度：文字闪烁 / 轻微画面抖动（字幕背景复用章首背景，不再叠颗粒），0 = 关闭")]
     [SerializeField, Range(0f, 2f)] private float endingCreditsFilmStrength = 1f;
 
     /// <summary>笔记本底图参数在 TableConfig / 编辑器「游戏设置」窗口里的分组名。</summary>

@@ -6,10 +6,10 @@ using UnityEngine.UI;
 namespace CoolingGame.Runtime.UI
 {
     /// <summary>
-    /// 结局滚动字幕：黑屏 + 老电影质感（复用 FilmNoise 的胶片颗粒，以及代码驱动的闪烁与轻微抖动），
-    /// 制作人员名单自下而上滚过。播完后停在黑屏并触发 <see cref="Finished"/>，
+    /// 结局滚动字幕：静态黑屏背景（复用对白黑屏的 chapterBackground）+ 代码驱动的轻微闪烁与抖动，
+    /// 制作人员名单自下而上滚过。播完后停在背景上并触发 <see cref="Finished"/>，
     /// 由 TableInteraction 负责把右下角退出按钮显示出来。
-    /// 结束后的黑屏会继续挡住桌面输入，直到退出游戏。
+    /// 结束后的画面会继续挡住桌面输入，直到退出游戏。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class EndingCreditsOverlay : MonoBehaviour
@@ -59,15 +59,17 @@ namespace CoolingGame.Runtime.UI
             TMP_FontAsset font,
             float scrollSpeed,
             float filmStrength,
-            Texture2D icon)
+            Texture2D icon,
+            Sprite background)
         {
             GameObject go = new GameObject("EndingCreditsOverlay");
             EndingCreditsOverlay overlay = go.AddComponent<EndingCreditsOverlay>();
-            overlay.Build(font, scrollSpeed, filmStrength, icon);
+            overlay.Build(font, scrollSpeed, filmStrength, icon, background);
             return overlay;
         }
 
-        private void Build(TMP_FontAsset font, float scrollSpeed, float filmStrength, Texture2D icon)
+        private void Build(
+            TMP_FontAsset font, float scrollSpeed, float filmStrength, Texture2D icon, Sprite background)
         {
             IsPlaying = true;
             _scrollSpeed = Mathf.Max(5f, scrollSpeed);
@@ -89,12 +91,24 @@ namespace CoolingGame.Runtime.UI
             _rootGroup = gameObject.AddComponent<CanvasGroup>();
             _rootGroup.alpha = 0f;
 
-            // 纯黑底：同时吃掉所有点击，避免字幕播放期间点到底下的桌面
+            // 背景：复用对白黑屏的章首背景；没有配图时才退回深色纯底。
+            // 背景图同时吃掉所有点击，避免字幕播放期间点到底下的桌面。
             GameObject backdropGo = new GameObject(
                 "Backdrop", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             backdropGo.transform.SetParent(transform, false);
             Image backdrop = backdropGo.GetComponent<Image>();
-            backdrop.color = BackdropColor;
+            if (background != null)
+            {
+                backdrop.sprite = background;
+                backdrop.color = new Color(0.95f, 0.95f, 0.95f, 1f);
+                backdrop.type = Image.Type.Simple;
+                backdrop.preserveAspect = false;
+            }
+            else
+            {
+                backdrop.color = BackdropColor;
+            }
+
             backdrop.raycastTarget = true;
             RectTransform backdropRect = (RectTransform)backdropGo.transform;
             backdropRect.anchorMin = Vector2.zero;
@@ -127,8 +141,6 @@ namespace CoolingGame.Runtime.UI
             _scrollEndY = ReferenceHeight * 0.5f + ScrollTopGap;
             _scrollY = _scrollStartY;
             _content.anchoredPosition = new Vector2(0f, _scrollStartY);
-
-            AddFilmEffects();
         }
 
         private void BuildCreditsContent(TMP_FontAsset font, Texture2D icon)
@@ -248,28 +260,6 @@ namespace CoolingGame.Runtime.UI
             image.color = new Color(0.62f, 0.53f, 0.36f, 0.55f);
             image.raycastTarget = false;
             _cursor += 1.5f + gapAfter;
-        }
-
-        private void AddFilmEffects()
-        {
-            if (_filmStrength <= 0.01f)
-            {
-                return;
-            }
-
-            // 胶片颗粒：复用对白黑幕的 FilmNoise，不额外制作新素材。
-            // 闪烁 / 偶尔划一下的停顿 / 轻微画面抖动都是代码驱动，同样不引入新贴图。
-            GameObject grainGo = new GameObject("Grain", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
-            grainGo.transform.SetParent(transform, false);
-            RectTransform grainRect = (RectTransform)grainGo.transform;
-            grainRect.anchorMin = Vector2.zero;
-            grainRect.anchorMax = Vector2.one;
-            grainRect.offsetMin = Vector2.zero;
-            grainRect.offsetMax = Vector2.zero;
-            RawImage grain = grainGo.GetComponent<RawImage>();
-            grain.raycastTarget = false;
-            grainGo.AddComponent<FilmNoise>();
-            grain.color = new Color(1f, 1f, 1f, 0.16f * Mathf.Clamp(_filmStrength, 0f, 2f));
         }
 
         private void Update()

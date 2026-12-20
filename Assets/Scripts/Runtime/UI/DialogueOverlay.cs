@@ -67,6 +67,9 @@ namespace CoolingGame.Runtime.UI
 
         public bool IsPlaying { get; private set; }
 
+        /// <summary>黑屏/章首用的静态背景（结局滚动字幕复用同一张图，不再额外叠颗粒）。</summary>
+        public Sprite ChapterBackground => chapterBackground;
+
         public event Action Finished;
 
         private void Awake()

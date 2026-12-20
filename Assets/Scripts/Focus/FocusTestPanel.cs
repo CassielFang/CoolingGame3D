@@ -54,6 +54,7 @@ namespace FocusTest
         private Button _startButton;
         private Button _stage2Button;
         private Button _stage3Button;
+        private Button _creditsButton;
         private Button _vnButton;
 
         private bool _visible;
@@ -255,7 +256,7 @@ namespace FocusTest
             switch (point)
             {
                 case ProgressPoint.Stage2:
-                    return "第二阶段（ST2 · 地点教堂）";
+                    return "第二阶段（ST2 · 地点警察局）";
                 case ProgressPoint.Stage3:
                     return "逮捕嫌疑人 · 回到警局";
                 default:
@@ -299,7 +300,8 @@ namespace FocusTest
                 TableEnvironment environment = FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
                 if (environment != null)
                 {
-                    environment.ApplyById(point == ProgressPoint.Stage2 ? "S04" : "S00");
+                    // ST2 已改回从警察局开始（S04 票由玩家自己 Go 合成去教堂），ST3 也是 S00。
+                    environment.ApplyById("S00");
                 }
             }
 
@@ -471,6 +473,7 @@ namespace FocusTest
             if (_startButton != null) _startButton.interactable = interactable;
             if (_stage2Button != null) _stage2Button.interactable = interactable;
             if (_stage3Button != null) _stage3Button.interactable = interactable;
+            if (_creditsButton != null) _creditsButton.interactable = interactable;
             if (_vnButton != null) _vnButton.interactable = interactable;
         }
 
@@ -536,8 +539,9 @@ namespace FocusTest
             CreateSpacer(6f);
 
             _startButton = CreateButton("01", "回到开局", "从 ST1 重新开始，桌面是干净的", () => RequestJump(ProgressPoint.Start));
-            _stage2Button = CreateButton("02", "第二阶段 · ST2 开场", "Q03 已填完 · 地点教堂 · ST2 刚进入（P01/P02 尚未上桌）", () => RequestJump(ProgressPoint.Stage2));
+            _stage2Button = CreateButton("02", "第二阶段 · ST2 开场", "Q03 已填完 · 地点警局 · S04 票已发（P01/P02 尚未上桌）", () => RequestJump(ProgressPoint.Stage2));
             _stage3Button = CreateButton("03", "逮捕嫌疑人 · 回到警局", "VN02 已播 · Q05 刚出现 · 地点警局", () => RequestJump(ProgressPoint.Stage3));
+            _creditsButton = CreateButton("04", "结尾滚动字幕 · 预览", "直接播放结局滚动字幕（章首背景 + 制作名单），播完自动收起", RequestEndingCreditsPreview);
 
             CreateDivider();
             _vnButton = CreateButton(string.Empty, string.Empty, string.Empty, ToggleAutoPlayReplayed);
@@ -550,6 +554,19 @@ namespace FocusTest
             _status.lineSpacing = 4f;
 
             RefreshAutoPlayButton();
+        }
+
+        private void RequestEndingCreditsPreview()
+        {
+            TableInteraction table = FindAnyObjectByType<TableInteraction>(FindObjectsInactive.Include);
+            if (table == null)
+            {
+                Debug.LogWarning("[测试面板] 没找到 TableInteraction，无法预览结局滚动字幕。");
+                return;
+            }
+
+            SetPanelVisible(false);
+            table.PreviewEndingCredits();
         }
 
         private void ToggleAutoPlayReplayed()

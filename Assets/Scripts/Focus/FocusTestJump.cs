@@ -17,8 +17,8 @@ namespace FocusTest
         Start,
 
         /// <summary>
-        /// 第二阶段开场：Q03 填完、刚进入 ST2（流程节点 ST2，地点教堂）。
-        /// ST2 只把 S04 发到桌上，P01/P02 要再对 S04 执行 Go（R016）才会上桌；落点不执行这次 Go。
+        /// 第二阶段开场：Q03 填完、刚进入 ST2（流程节点 ST2，地点警察局）。
+        /// ST2 只把 S04 票发到桌上，P01/P02 要由玩家自己用 S04 执行 Go（R016）切去教堂才会上桌；落点不执行这次 Go。
         /// </summary>
         Stage2,
 
@@ -218,7 +218,7 @@ namespace FocusTest
 
             // ── 第二阶段 ──
             // ST2 只把 S04 发到桌上（P01/P02 不是 ST2 自动发放的）；先对 S04 做 Go（R016），
-            // 拿到 P01 / P02 / S00 之后才能开始问人。
+            // 拿到 P01 / P02 之后才能开始问人（S04 票被消耗，回警局靠 ST3 剧情跳转）。
             if (!Step(session, "S04", ActionKind.Go)) return false;
             if (!Step(session, "P01", ActionKind.Talk)) return false;            // C23 / C24 / I11
             if (!SetDetective(session, "MP02")) return false;

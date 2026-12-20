@@ -25,6 +25,9 @@ namespace CoolingGame.Runtime.UI
         private GameObject _canvasRoot;
         private bool _suppressed;
 
+        /// <summary>右下角按钮层当前是否可见（测试面板预览字幕时用来保存/恢复）。</summary>
+        public bool IsVisible => _canvasRoot != null && _canvasRoot.activeSelf;
+
         /// <summary>
         /// 封面期间由 MainMenuPanel 调用：整块按钮层隐藏，进入游戏后再显示。
         /// 也防止封面挡住视线时，右下角那块区域还能点到「退出」。

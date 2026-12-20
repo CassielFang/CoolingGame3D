@@ -72,6 +72,9 @@ namespace CoolingGame.Runtime.Presentation
         private NotebookPanel _notebook;
         private NewspaperPanel _newspaper;
         private TableEnvironment _environment;
+
+        /// <summary>最近一次触发的报纸：报纸物件未指定固定报纸时，点开的就是这一份。</summary>
+        private string _lastTriggeredNewspaperId;
         private TalkView _talkView;
         private bool _talkPending;
 
@@ -322,6 +325,12 @@ namespace CoolingGame.Runtime.Presentation
         private readonly List<ActionOption> _currentOptions = new List<ActionOption>();
         private readonly Queue<DealRequest> _dealQueue = new Queue<DealRequest>();
 
+        /// <summary>
+        /// 已生成但还没真正发到桌上的卡：发牌前一直藏着。
+        /// 场景切换中点刷新可见性、移除部分卡等操作不能把它们提前显形。
+        /// </summary>
+        private readonly HashSet<string> _hiddenUntilDeal = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>新卡出场路线（Assembly-CSharp 的 FocusTest.CardDealPath 实现）；没有就退回旧的中心堆叠。</summary>
         private ICardDealPath _dealPath;
 
@@ -373,6 +382,11 @@ namespace CoolingGame.Runtime.Presentation
         private EndingCreditsOverlay _endingCredits;
         private bool _endingCreditsStarted;
         private GameControls _endingGameControls;
+
+        /// <summary>测试面板（G+M）直接预览滚动字幕时用；播完自动收起，不影响正式流程。</summary>
+        private EndingCreditsOverlay _endingCreditsPreview;
+        private GameControls _endingPreviewGameControls;
+        private bool _endingPreviewControlsWereVisible;
 
         private bool _pressed;
         private Vector2 _pressPosition;
@@ -928,7 +942,8 @@ namespace CoolingGame.Runtime.Presentation
             bool newspaperOpen = _newspaper != null && _newspaper.IsOpen;
             bool cgPlaying = IsCgBusy;
             bool transitioning = _sceneTransitionInProgress;
-            bool creditsPlaying = _endingCredits != null && _endingCredits.IsPlaying;
+            bool creditsPlaying = (_endingCredits != null && _endingCredits.IsPlaying)
+                || (_endingCreditsPreview != null && _endingCreditsPreview.IsPlaying);
             bool modalOpen = dialoguePlaying || notebookOpen || newspaperOpen || cgPlaying || transitioning || creditsPlaying;
 
             SetCardsLocked(modalOpen);
@@ -1149,7 +1164,10 @@ namespace CoolingGame.Runtime.Presentation
                 case TableProp.PropKind.Newspaper:
                     HideProp(prop);
                     prop.SetAlert(false);
-                    OpenNewspaper(prop.NewspaperId);
+                    // 物件上指定了固定报纸就用它；没指定（主场景是空的）用最近触发的那一份
+                    OpenNewspaper(string.IsNullOrEmpty(prop.NewspaperId)
+                        ? _lastTriggeredNewspaperId
+                        : prop.NewspaperId);
                     break;
             }
         }
@@ -1933,6 +1951,7 @@ namespace CoolingGame.Runtime.Presentation
             if (view != null)
             {
                 view.gameObject.SetActive(false);
+                _hiddenUntilDeal.Add(view.CardId);
             }
 
             // 只有带线索的新卡才提示"笔记本里有新东西"；开局那批发牌不算
@@ -1986,6 +2005,7 @@ namespace CoolingGame.Runtime.Presentation
         private void OnCardsCleared()
         {
             _dealQueue.Clear();
+            _hiddenUntilDeal.Clear();
             _dealing = false;
             StopAllCoroutines();
 
@@ -2032,6 +2052,8 @@ namespace CoolingGame.Runtime.Presentation
             {
                 return;
             }
+
+            _hiddenUntilDeal.RemoveWhere(removed.Contains);
 
             // 1. 还没发出去的：从队列里剔掉。正在飞的那张由 DealLoop / FlyTo 的 view == null 兜底。
             if (_dealQueue.Count > 0)
@@ -2324,6 +2346,7 @@ namespace CoolingGame.Runtime.Presentation
                 CardState state = _session.GetCard(view.CardId);
                 if (state == null || !ShouldShowCard(state))
                 {
+                    _hiddenUntilDeal.Remove(view.CardId);
                     if (view != null && view.gameObject != null)
                     {
                         view.gameObject.SetActive(false);
@@ -2333,6 +2356,7 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 // 到这里才显形：前面等剧情、等落章期间这张牌一直是藏着的
+                _hiddenUntilDeal.Remove(view.CardId);
                 if (view.gameObject != null && !view.gameObject.activeSelf)
                 {
                     view.gameObject.SetActive(true);
@@ -2803,7 +2827,9 @@ namespace CoolingGame.Runtime.Presentation
             TableConfig config = ResolveTableConfig();
             float scrollSpeed = config != null ? config.EndingCreditsScrollSpeed : 78f;
             float filmStrength = config != null ? config.EndingCreditsFilmStrength : 1f;
-            _endingCredits = EndingCreditsOverlay.Show(uiFont, scrollSpeed, filmStrength, creditsIcon);
+            Sprite creditsBackground = _dialogue != null ? _dialogue.ChapterBackground : null;
+            _endingCredits = EndingCreditsOverlay.Show(
+                uiFont, scrollSpeed, filmStrength, creditsIcon, creditsBackground);
             if (_endingCredits != null)
             {
                 _endingCredits.Finished += OnEndingCreditsFinished;
@@ -2830,6 +2856,62 @@ namespace CoolingGame.Runtime.Presentation
             if (_endingGameControls != null)
             {
                 _endingGameControls.SetVisible(true);
+            }
+        }
+
+        /// <summary>
+        /// 测试面板（G+M）用：直接预览结局滚动字幕，不改流程、不播对白。
+        /// 字幕期间同样锁住桌面；播完自动收起字幕并恢复右下角按钮，方便反复预览。
+        /// </summary>
+        public void PreviewEndingCredits()
+        {
+            if (_endingCreditsPreview != null)
+            {
+                FinishEndingCreditsPreview();
+            }
+
+            TableConfig config = ResolveTableConfig();
+            float scrollSpeed = config != null ? config.EndingCreditsScrollSpeed : 78f;
+            float filmStrength = config != null ? config.EndingCreditsFilmStrength : 1f;
+            Sprite creditsBackground = _dialogue != null ? _dialogue.ChapterBackground : null;
+
+            _endingPreviewGameControls = FindAnyObjectByType<GameControls>(FindObjectsInactive.Include);
+            _endingPreviewControlsWereVisible = _endingPreviewGameControls != null && _endingPreviewGameControls.IsVisible;
+            if (_endingPreviewGameControls != null)
+            {
+                _endingPreviewGameControls.SetVisible(false);
+            }
+
+            _endingCreditsPreview = EndingCreditsOverlay.Show(
+                uiFont, scrollSpeed, filmStrength, creditsIcon, creditsBackground);
+            if (_endingCreditsPreview != null)
+            {
+                _endingCreditsPreview.Finished += OnEndingCreditsPreviewFinished;
+            }
+            else
+            {
+                FinishEndingCreditsPreview();
+            }
+        }
+
+        private void OnEndingCreditsPreviewFinished()
+        {
+            FinishEndingCreditsPreview();
+        }
+
+        private void FinishEndingCreditsPreview()
+        {
+            if (_endingCreditsPreview != null)
+            {
+                _endingCreditsPreview.Finished -= OnEndingCreditsPreviewFinished;
+                Destroy(_endingCreditsPreview.gameObject);
+                _endingCreditsPreview = null;
+            }
+
+            if (_endingPreviewGameControls != null)
+            {
+                _endingPreviewGameControls.SetVisible(_endingPreviewControlsWereVisible);
+                _endingPreviewGameControls = null;
             }
         }
 
@@ -2869,7 +2951,8 @@ namespace CoolingGame.Runtime.Presentation
                 return PlayerState.SceneTransition;
             }
 
-            if (_endingCredits != null && _endingCredits.IsPlaying)
+            if ((_endingCredits != null && _endingCredits.IsPlaying)
+                || (_endingCreditsPreview != null && _endingCreditsPreview.IsPlaying))
             {
                 return PlayerState.EndingCredits;
             }
@@ -2919,6 +3002,17 @@ namespace CoolingGame.Runtime.Presentation
             if (next != State)
             {
                 State = next;
+            }
+
+            // 问题页填完、流程其实已经在等推进（例如 Q05 填完等 ST4 发牌），
+            // 但玩家还停在笔记本里时自动把笔记本收回桌面，不用玩家再手动点关闭。
+            if (State == PlayerState.Notebook
+                && _notebook != null
+                && _notebook.IsOpen
+                && _session != null
+                && _session.HasPendingAdvance)
+            {
+                _notebook.Close();
             }
 
             // 即使状态没有变化（例如一次同步行动刚结束，状态本来就叫 Normal），
@@ -2972,6 +3066,7 @@ namespace CoolingGame.Runtime.Presentation
         private void OnNewspaper(string newspaperId)
         {
             Debug.Log("[报纸] " + newspaperId);
+            _lastTriggeredNewspaperId = newspaperId;
             SetPropAlert(TableProp.PropKind.Newspaper, true);
         }
 
@@ -3030,8 +3125,17 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>切场景动画中点：旧投影已移去，换上新场景的环境/卡面/可见性。</summary>
         private void ApplySceneMidpoint(string sceneId)
         {
-            // 只换环境（桌面贴图、灯光、背景），卡牌位置不动
-            _environment?.ApplyById(sceneId);
+            if (_sceneProjection != null)
+            {
+                // 有投影动画时，灯光/环境光/背景由动画在整个切场过程里连续插值，
+                // 这里只换与灯光无关的内容（桌布贴图/当前地点），避免中点硬切。
+                _environment?.ApplySceneContent(sceneId);
+            }
+            else
+            {
+                // 没有投影动画的测试场景：直接换环境（桌面贴图、灯光、背景），卡牌位置不动
+                _environment?.ApplyById(sceneId);
+            }
 
             // 同一张地点牌在不同场景可能要用不同车票正面（例如回警局的牌）
             RefreshLocationCardFaces();
@@ -3117,7 +3221,9 @@ namespace CoolingGame.Runtime.Presentation
                 }
 
                 CardState card = _session.GetCard(pair.Key);
-                view.gameObject.SetActive(ShouldShowCard(card));
+                // 还没真正发到桌上的牌保持隐藏：中途刷新可见性不能让它提前露面
+                bool show = ShouldShowCard(card) && !_hiddenUntilDeal.Contains(pair.Key);
+                view.gameObject.SetActive(show);
             }
         }
 

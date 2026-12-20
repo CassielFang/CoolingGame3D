@@ -269,15 +269,100 @@ namespace FocusTest
         /// <summary>只改灯光参数（颜色/强度/范围/遮罩层），不改投影光位置与朝向。</summary>
         private void ApplyLightSettings(SceneProjectionProfile.SceneConfig config)
         {
+            ApplyLightRuntimeSetup(config);
+            ApplyLightState(StateFromConfig(config));
+        }
+
+        /// <summary>切场动画里参与插值的投影光参数。</summary>
+        private struct ProjectionLightState
+        {
+            public Color color;
+            public float intensity;
+            public float range;
+            public float spotAngle;
+            public float innerSpotAngle;
+            public float shadowStrength;
+        }
+
+        private ProjectionLightState CaptureLightState()
+        {
+            var state = new ProjectionLightState
+            {
+                color = Color.white,
+                intensity = 1f,
+                range = 10f,
+                spotAngle = 30f,
+                innerSpotAngle = 20f,
+                shadowStrength = 1f,
+            };
+
+            if (projectionLight != null)
+            {
+                state.color = projectionLight.color;
+                state.intensity = projectionLight.intensity;
+                state.range = projectionLight.range;
+                state.spotAngle = projectionLight.spotAngle;
+                state.innerSpotAngle = projectionLight.innerSpotAngle;
+                state.shadowStrength = projectionLight.shadowStrength;
+            }
+
+            return state;
+        }
+
+        private static ProjectionLightState StateFromConfig(SceneProjectionProfile.SceneConfig config)
+        {
+            float spot = Mathf.Clamp(config.SpotAngle, 5f, 179f);
+            return new ProjectionLightState
+            {
+                color = config.LightColor,
+                intensity = Mathf.Max(0f, config.LightIntensity),
+                range = Mathf.Max(1f, config.LightRange),
+                spotAngle = spot,
+                innerSpotAngle = Mathf.Clamp(config.InnerSpotAngle, 1f, spot - 1f),
+                shadowStrength = Mathf.Clamp01(config.ShadowStrength),
+            };
+        }
+
+        private void ApplyLightState(ProjectionLightState state)
+        {
+            if (projectionLight == null)
+            {
+                return;
+            }
+
+            projectionLight.color = state.color;
+            projectionLight.intensity = Mathf.Max(0f, state.intensity);
+            projectionLight.range = Mathf.Max(1f, state.range);
+            projectionLight.spotAngle = Mathf.Clamp(state.spotAngle, 5f, 179f);
+            projectionLight.innerSpotAngle = Mathf.Clamp(state.innerSpotAngle, 1f, projectionLight.spotAngle - 1f);
+            projectionLight.shadowStrength = Mathf.Clamp01(state.shadowStrength);
+        }
+
+        private void ApplyLightBlendValues(ProjectionLightState from, ProjectionLightState to, float t)
+        {
+            if (projectionLight == null)
+            {
+                return;
+            }
+
+            float k = Mathf.Clamp01(t);
+            ApplyLightState(new ProjectionLightState
+            {
+                color = Color.Lerp(from.color, to.color, k),
+                intensity = Mathf.Lerp(from.intensity, to.intensity, k),
+                range = Mathf.Lerp(from.range, to.range, k),
+                spotAngle = Mathf.Lerp(from.spotAngle, to.spotAngle, k),
+                innerSpotAngle = Mathf.Lerp(from.innerSpotAngle, to.innerSpotAngle, k),
+                shadowStrength = Mathf.Lerp(from.shadowStrength, to.shadowStrength, k),
+            });
+        }
+
+        /// <summary>只改灯光类型/阴影/遮罩层，不改数值参数与位置朝向。</summary>
+        private void ApplyLightRuntimeSetup(SceneProjectionProfile.SceneConfig config)
+        {
             _activeLightKind = config.LightKind;
             projectionLight.type = ToUnityLightType(config.LightKind);
             projectionLight.shadows = LightShadows.Soft;
-            projectionLight.color = config.LightColor;
-            projectionLight.intensity = Mathf.Max(0f, config.LightIntensity);
-            projectionLight.range = Mathf.Max(1f, config.LightRange);
-            projectionLight.spotAngle = Mathf.Clamp(config.SpotAngle, 5f, 179f);
-            projectionLight.innerSpotAngle = Mathf.Clamp(config.InnerSpotAngle, 1f, projectionLight.spotAngle - 1f);
-            projectionLight.shadowStrength = Mathf.Clamp01(config.ShadowStrength);
 
             // 剪影板只应该被投影光照到；KeyLight 的照明要保持原样，不能把板子投成第二层影子。
             projectionLight.cullingMask |= 1 << BoardLayer;
@@ -343,91 +428,155 @@ namespace FocusTest
 
             // 动画参数以场景里的 TableConfig（游戏设置 → 场景与光照 → 场景切换动画）为准
             TableConfig tableConfig = FindAnyObjectByType<TableConfig>();
-            float moveAwayDistance = tableConfig != null ? tableConfig.SceneLightMoveAwayDistance : lightMoveAwayDistance;
-            float moveAwayDuration = tableConfig != null ? tableConfig.SceneLightMoveAwayDuration : lightMoveAwayDuration;
-            float moveInDuration = tableConfig != null ? tableConfig.SceneLightMoveInDuration : lightMoveInDuration;
+            float moveAwayDistance = Mathf.Max(
+                0f, tableConfig != null ? tableConfig.SceneLightMoveAwayDistance : lightMoveAwayDistance);
+            float moveAwayDuration = Mathf.Max(
+                0f, tableConfig != null ? tableConfig.SceneLightMoveAwayDuration : lightMoveAwayDuration);
+            float moveInDuration = Mathf.Max(
+                0f, tableConfig != null ? tableConfig.SceneLightMoveInDuration : lightMoveInDuration);
+            float totalDuration = moveAwayDuration + moveInDuration;
 
-            // 1. 当前场景的投影光平移到远处（朝向保持不变）
+            SceneProjectionProfile.SceneConfig config =
+                profile != null && !string.IsNullOrEmpty(targetSceneId) ? profile.FindScene(targetSceneId) : null;
+            bool canBuildNew = hasLight && profile != null && profile.CutoutMaterial != null && config != null;
+
+            ProjectionLightState fromState = CaptureLightState();
+            ProjectionLightState toState = canBuildNew ? StateFromConfig(config) : fromState;
+            Quaternion startRotation = hasLight ? projectionLight.transform.rotation : Quaternion.identity;
+            Vector3 startPosition = hasLight ? projectionLight.transform.position : Vector3.zero;
+            Vector3 farPosition = startPosition;
             if (hasLight)
             {
-                Vector3 startPos = projectionLight.transform.position;
-                Vector3 awayDir = oldConfig != null ? startPos - oldConfig.LightTarget : -projectionLight.transform.forward;
-                if (awayDir.sqrMagnitude < 0.000001f)
+                // 旧光沿光轴移远；光位/朝向的起点都取自当前位置，避免中点跳变。
+                Vector3 awayDirection = oldConfig != null
+                    ? startPosition - oldConfig.LightTarget
+                    : -projectionLight.transform.forward;
+                if (awayDirection.sqrMagnitude < 0.000001f)
                 {
-                    awayDir = Vector3.up;
+                    awayDirection = Vector3.up;
                 }
 
-                Vector3 farPos = startPos + awayDir.normalized * Mathf.Max(0f, moveAwayDistance);
-                if (moveAwayDuration > 0f)
+                farPosition = startPosition + awayDirection.normalized * moveAwayDistance;
+            }
+
+            // 主灯 / 环境光 / 背景 / 桌布色调：整段动画连续插值，不再在中点硬切。
+            // forcedSceneId 只影响投影预览；环境仍按流程实际切换的场景走。
+            string environmentSceneId = string.IsNullOrEmpty(toSceneId) ? targetSceneId : toSceneId;
+            TableEnvironment env = environment != null
+                ? environment
+                : FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
+            if (env != null)
+            {
+                env.BeginLightingTransition(environmentSceneId);
+            }
+
+            // 1. 旧投影光移远：采用加速曲线，中点处的运动不“刹车”。
+            if (hasLight && moveAwayDuration > 0f)
+            {
+                float elapsed = 0f;
+                while (elapsed < moveAwayDuration)
                 {
-                    float elapsed = 0f;
-                    while (elapsed < moveAwayDuration)
+                    elapsed += Time.deltaTime;
+                    float a = Mathf.Clamp01(elapsed / moveAwayDuration);
+                    float eased = a * a;
+                    projectionLight.transform.position = Vector3.Lerp(startPosition, farPosition, eased);
+                    projectionLight.transform.rotation = startRotation;
+                    float k = overallProgress(elapsed, totalDuration);
+                    ApplyLightBlendValues(fromState, toState, k);
+                    if (env != null)
                     {
-                        elapsed += Time.deltaTime;
-                        float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / moveAwayDuration));
-                        projectionLight.transform.position = Vector3.Lerp(startPos, farPos, k);
-                        yield return null;
+                        env.ApplyLightingTransition(k);
                     }
-                }
 
-                projectionLight.transform.position = farPos;
+                    yield return null;
+                }
+            }
+
+            if (hasLight)
+            {
+                projectionLight.transform.position = farPosition;
+                projectionLight.transform.rotation = startRotation;
             }
 
             // 2. 移去旧场景的投影剪影板
             Clear();
             _activeSceneId = targetSceneId;
 
-            // 3. 切换场景环境（背景/桌面/主光），由 TableInteraction 在回调里执行
+            // 3. 中点：切换场景内容（桌布贴图/地点牌正面/显隐），灯光本身保持连续插值
             onMidpoint?.Invoke();
 
-            SceneProjectionProfile.SceneConfig config = profile != null && !string.IsNullOrEmpty(targetSceneId)
-                ? profile.FindScene(targetSceneId)
-                : null;
-
-            if (!hasLight || profile == null || profile.CutoutMaterial == null || config == null)
+            if (!canBuildNew)
             {
+                if (env != null)
+                {
+                    env.FinishLightingTransition(environmentSceneId);
+                }
+
                 _transitioning = false;
                 _transitionRoutine = null;
                 onCompleted?.Invoke();
                 yield break;
             }
 
-            // 4. 按新地点的灯位搭好新遮罩（此时光还在远处）
-            ApplyLightSettings(config);
-            Vector3 farStart = projectionLight.transform.position;
+            // 4. 中点：只在这里换投影光类型与遮罩层，再按新地点灯位搭新遮罩（此时光还在远处）
+            ApplyLightRuntimeSetup(config);
+            projectionLight.transform.rotation = startRotation;
+
             Vector3 destination = config.LightPosition;
-            Quaternion farRotation = LookRotationFor(
-                (config.LightTarget - farStart).sqrMagnitude < 0.000001f
-                    ? Vector3.down
-                    : (config.LightTarget - farStart).normalized);
+            Quaternion startRotationAtMid = projectionLight.transform.rotation;
             Quaternion destinationRotation = LookRotationFor(
                 (config.LightTarget - destination).sqrMagnitude < 0.000001f
                     ? Vector3.down
                     : (config.LightTarget - destination).normalized);
 
-            projectionLight.transform.rotation = farRotation;
             CreateProjectionRoot(targetSceneId, config, destination);
 
-            // 5. 新场景投影光从远处移到它的光位，同时把朝向慢慢转到目标点
+            // 5. 新光移入 + 朝向连续转到目标点，同时把灯光参数/环境光收束到目标值
             if (moveInDuration > 0f)
             {
                 float elapsed = 0f;
                 while (elapsed < moveInDuration)
                 {
                     elapsed += Time.deltaTime;
-                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / moveInDuration));
-                    projectionLight.transform.position = Vector3.Lerp(farStart, destination, k);
-                    projectionLight.transform.rotation = Quaternion.Slerp(farRotation, destinationRotation, k);
+                    float b = Mathf.Clamp01(elapsed / moveInDuration);
+                    float eased = 1f - (1f - b) * (1f - b);
+                    projectionLight.transform.position = Vector3.Lerp(farPosition, destination, eased);
+                    projectionLight.transform.rotation =
+                        Quaternion.Slerp(startRotationAtMid, destinationRotation, eased);
+                    float k = overallProgress(moveAwayDuration + elapsed, totalDuration);
+                    ApplyLightBlendValues(fromState, toState, k);
+                    if (env != null)
+                    {
+                        env.ApplyLightingTransition(k);
+                    }
+
                     yield return null;
                 }
             }
 
+            // 收尾：落到精确目标值
             projectionLight.transform.position = destination;
             projectionLight.transform.rotation = destinationRotation;
+            ApplyLightState(toState);
+            if (env != null)
+            {
+                env.FinishLightingTransition(environmentSceneId);
+            }
 
             _transitioning = false;
             _transitionRoutine = null;
             onCompleted?.Invoke();
+        }
+
+        /// <summary>整段动画的归一化进度（0~1），平滑起止，中点推进速度连续。</summary>
+        private static float overallProgress(float elapsed, float totalDuration)
+        {
+            if (totalDuration <= 0.0001f)
+            {
+                return 1f;
+            }
+
+            return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / totalDuration));
         }
 
         private static LightType ToUnityLightType(SceneProjectionProfile.ProjectionLightKind kind)

@@ -772,7 +772,7 @@ def parse_recipes(rows: list[Row], log: ReviewLog) -> list[ParsedRecipe]:
 
 
 def build_flow(log: ReviewLog) -> Flow:
-    """阶段流程：ST1 两起命案 → ST2 教堂锁定画师 → ST3 警局结案
+    """阶段流程：ST1 两起命案 → ST2 警局出发前往教堂 → ST3 警局结案
     → ST4 第四阶段收束（R033）→ ST5 Q05 后揭示（R030）→ ST6 结局。
 
     机制部分（换场景 / 发牌 / 问题页增删 / 推进条件 / 清旧非人物卡）在这里落实；
@@ -802,14 +802,15 @@ def build_flow(log: ReviewLog) -> Flow:
                 completed_gate=Gate(kind=GateKind.QuestionPageCompleted, target_id="Q03"),
                 next_node_id="ST2",
             ),
-            # 第二阶段：教堂。清空桌面，雪莉加入，去问塞德里克和神父。
+            # 第二阶段：从警局出发。清空桌面，雪莉加入，并发 S04「去教堂」票；
+            # 玩家在警局用 S04 走 Go 配方前往教堂后才会切到 S04。
             # Q04 插到问题本最前面（Primary=Q04），并移除 Q03。
             FlowNode(
                 id="ST2",
                 kind=FlowNodeKind.Stage,
                 case_stage=CaseStage.Stage2,
                 display_name="第二阶段：锁定画师",
-                switch_to_scene_id="S04",
+                switch_to_scene_id="S00",
                 clear_cards=True,
                 grant_card_ids=["MP01", "MP02", "I10", "S04"],
                 grant_cards_after_enter_dialogue=True,

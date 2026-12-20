@@ -34,7 +34,7 @@
       "CaseStage": "Stage2",
       "DisplayName": "第二阶段：锁定画师",
       "EnterGates": [],
-      "SwitchToSceneId": "S04",
+      "SwitchToSceneId": "S00",
       "ClearCards": true,
       "RemoveNonPersonCards": false,
       "GrantCardIds": [

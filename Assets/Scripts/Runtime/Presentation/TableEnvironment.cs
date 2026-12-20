@@ -61,6 +61,23 @@ namespace CoolingGame.Runtime.Presentation
         private Material _deskMaterial;
         private PlaceConfig _current;
         private TableConfig _tableConfig;
+        private bool _lightingBlendActive;
+        private LightingSnapshot _lightingBlendFrom;
+        private LightingSnapshot _lightingBlendTo;
+
+        /// <summary>参与切场景动画的灯光/环境快照（主灯 + 环境光 + 背景 + 桌布色调）。</summary>
+        private struct LightingSnapshot
+        {
+            public Color keyColor;
+            public float keyIntensity;
+            public float keyRange;
+            public float shadowStrength;
+            public float spotAngle;
+            public float innerSpotAngle;
+            public Color ambient;
+            public Color background;
+            public Color deskTint;
+        }
 
         private void Awake()
         {
@@ -141,6 +158,174 @@ namespace CoolingGame.Runtime.Presentation
                 {
                     _deskMaterial.SetTexture("_BaseMap", config.DeskTexture);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 切场景动画用：先记下当前灯光/环境与新地点的目标值，动画期间由投影动画逐帧调用
+        /// <see cref="ApplyLightingTransition"/> 插值，避免在中点硬切造成光线“中断”。
+        /// </summary>
+        public void BeginLightingTransition(string sceneId)
+        {
+            PlaceConfig next = Find(sceneId);
+            if (next == null)
+            {
+                _lightingBlendActive = false;
+                return;
+            }
+
+            _lightingBlendFrom = CaptureLighting();
+            _lightingBlendTo = ResolveLighting(next, _lightingBlendFrom);
+            _lightingBlendActive = true;
+        }
+
+        /// <summary>按整体进度（0~1）把主灯/环境光/背景色/桌布色调从旧地点平滑过渡到新地点。</summary>
+        public void ApplyLightingTransition(float progress)
+        {
+            if (!_lightingBlendActive)
+            {
+                return;
+            }
+
+            ApplyLighting(LightingLerp(_lightingBlendFrom, _lightingBlendTo, Mathf.Clamp01(progress)));
+        }
+
+        /// <summary>切场景动画结束：落到新地点的精确参数（包括桌布贴图）。</summary>
+        public void FinishLightingTransition(string sceneId)
+        {
+            _lightingBlendActive = false;
+            ApplyById(sceneId);
+        }
+
+        /// <summary>
+        /// 切场景动画中点：只切换与灯光无关的内容（当前地点登记 / 桌布贴图），
+        /// 灯光本身由 <see cref="ApplyLightingTransition"/> 在整个动画里连续插值。
+        /// </summary>
+        public void ApplySceneContent(string sceneId)
+        {
+            PlaceConfig next = Find(sceneId);
+            if (next == null)
+            {
+                Debug.LogWarning("[场景] 没有配置：" + sceneId);
+                return;
+            }
+
+            _current = next;
+            if (_deskMaterial != null && next.DeskTexture != null)
+            {
+                _deskMaterial.SetTexture("_BaseMap", next.DeskTexture);
+            }
+        }
+
+        private LightingSnapshot CaptureLighting()
+        {
+            var snapshot = new LightingSnapshot
+            {
+                keyColor = Color.white,
+                keyIntensity = 1f,
+                keyRange = 10f,
+                shadowStrength = 1f,
+                spotAngle = 30f,
+                innerSpotAngle = 20f,
+                ambient = RenderSettings.ambientLight,
+                background = targetCamera != null ? targetCamera.backgroundColor : Color.black,
+                deskTint = Color.white,
+            };
+
+            if (keyLight != null)
+            {
+                snapshot.keyColor = keyLight.color;
+                snapshot.keyIntensity = keyLight.intensity;
+                snapshot.keyRange = keyLight.range;
+                snapshot.shadowStrength = keyLight.shadowStrength;
+                snapshot.spotAngle = keyLight.spotAngle;
+                snapshot.innerSpotAngle = keyLight.innerSpotAngle;
+            }
+
+            if (_deskMaterial != null && _deskMaterial.HasProperty("_BaseColor"))
+            {
+                snapshot.deskTint = _deskMaterial.GetColor("_BaseColor");
+            }
+
+            return snapshot;
+        }
+
+        private LightingSnapshot ResolveLighting(PlaceConfig config, LightingSnapshot current)
+        {
+            LightingSnapshot target = current;
+
+            // 和 ApplyImmediate 的优先级一致：主场景优先用 TableConfig 的分地点灯光。
+            if (_tableConfig != null && _tableConfig.TryGetPlaceLight(config.SceneId, out TableConfig.PlaceLightSetting setting))
+            {
+                target.keyColor = setting.lightColor;
+                target.keyIntensity = Mathf.Max(0f, setting.lightIntensity);
+                target.keyRange = setting.lightRange;
+                target.shadowStrength = setting.shadowStrength;
+                target.spotAngle = setting.spotAngle;
+                target.innerSpotAngle = setting.innerSpotAngle;
+                target.ambient = setting.ambientColor;
+            }
+            else
+            {
+                target.keyColor = config.LightColor;
+                target.keyIntensity = config.LightIntensity;
+                target.ambient = config.AmbientColor;
+            }
+
+            target.background = config.BackgroundColor;
+            target.deskTint = config.DeskTint;
+            return target;
+        }
+
+        private static LightingSnapshot LightingLerp(LightingSnapshot from, LightingSnapshot to, float t)
+        {
+            return new LightingSnapshot
+            {
+                keyColor = Color.Lerp(from.keyColor, to.keyColor, t),
+                keyIntensity = Mathf.Lerp(from.keyIntensity, to.keyIntensity, t),
+                keyRange = Mathf.Lerp(from.keyRange, to.keyRange, t),
+                shadowStrength = Mathf.Lerp(from.shadowStrength, to.shadowStrength, t),
+                spotAngle = Mathf.Lerp(from.spotAngle, to.spotAngle, t),
+                innerSpotAngle = Mathf.Lerp(from.innerSpotAngle, to.innerSpotAngle, t),
+                ambient = Color.Lerp(from.ambient, to.ambient, t),
+                background = Color.Lerp(from.background, to.background, t),
+                deskTint = Color.Lerp(from.deskTint, to.deskTint, t),
+            };
+        }
+
+        private void ApplyLighting(LightingSnapshot snapshot)
+        {
+            if (keyLight != null)
+            {
+                keyLight.color = snapshot.keyColor;
+                keyLight.range = snapshot.keyRange;
+                keyLight.shadowStrength = snapshot.shadowStrength;
+                if (keyLight.type == LightType.Spot)
+                {
+                    keyLight.spotAngle = snapshot.spotAngle;
+                    keyLight.innerSpotAngle = snapshot.innerSpotAngle;
+                }
+
+                keyLight.intensity = Mathf.Max(0f, snapshot.keyIntensity);
+
+                // LampFlicker 每帧用基准亮度覆盖 intensity，必须同步基准值。
+                LampFlicker flicker = keyLight.GetComponent<LampFlicker>();
+                if (flicker != null)
+                {
+                    flicker.SetBaseIntensity(keyLight.intensity);
+                }
+            }
+
+            RenderSettings.ambientLight = snapshot.ambient;
+
+            if (targetCamera != null)
+            {
+                targetCamera.backgroundColor = snapshot.background;
+            }
+
+            if (_deskMaterial != null && _deskMaterial.HasProperty("_BaseColor"))
+            {
+                _deskMaterial.SetColor("_BaseColor", snapshot.deskTint);
             }
         }
 

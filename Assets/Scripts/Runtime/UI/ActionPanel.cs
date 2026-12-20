@@ -48,9 +48,14 @@ namespace CoolingGame.Runtime.UI
         [Tooltip("没有对应配方时，图标的颜色（第二态，现在是灰）")]
         [SerializeField] private Color iconDimColor = new Color(0.45f, 0.45f, 0.45f, 1f);
 
+        [Tooltip("图标模式下纸片衬底相对默认尺寸的缩放：缩到衬底内边线的内切圆刚好包住放大镜外圆（放大镜尺寸本身不变）")]
+        [SerializeField] private float iconBackingScale = 0.667f;
+
         private Image _rootImage;
         private Button _rootButton;
         private Sprite _defaultRootSprite;
+        private Vector2 _defaultRootSize;
+        private Vector2 _defaultRootPosition;
         private Image _iconImage;
         private bool _iconMode;
 
@@ -97,7 +102,7 @@ namespace CoolingGame.Runtime.UI
         {
             if (_rootImage != null)
             {
-                // 衬底保持原图（操作框纸片），亮/灰只改底色；放大镜图标叠在衬底上方。
+                // 衬底保持原图（方形纸片），亮/灰只改底色；放大镜图标叠在衬底上方。
                 _rootImage.color = _iconMode
                     ? (lit ? iconLitColor : iconDimColor)
                     : Color.white;
@@ -150,6 +155,8 @@ namespace CoolingGame.Runtime.UI
                 _rootImage = image;
                 _rootButton = button;
                 _defaultRootSprite = image.sprite;
+                _defaultRootSize = root.sizeDelta;
+                _defaultRootPosition = root.anchoredPosition;
             }
 
             // 编辑模式保持可见（方便在 Scene 里调），运行时才收起
@@ -197,6 +204,8 @@ namespace CoolingGame.Runtime.UI
                 _rootImage.type = Image.Type.Simple;
                 _rootImage.color = Color.white;
             }
+
+            ApplyIconBacking();
 
             if (title != null) title.gameObject.SetActive(true);
             if (hint != null)
@@ -276,6 +285,32 @@ namespace CoolingGame.Runtime.UI
 
             SetConfirmEnabled(false);
             SetConfirmState(false);
+        }
+
+        /// <summary>
+        /// 图标模式下把纸片衬底缩到"放大镜外圆 ≈ 衬底内边线内切圆"；
+        /// 放大镜（Icon）尺寸不变，衬底通过改根图 RectTransform 尺寸缩小并保持视觉中心不动。
+        /// </summary>
+        private void ApplyIconBacking()
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            if (_iconMode)
+            {
+                float scale = Mathf.Clamp(iconBackingScale, 0.1f, 1.5f);
+                Vector2 size = _defaultRootSize * scale;
+                float lift = (0.5f - root.pivot.y) * root.localScale.y * (_defaultRootSize.y - size.y);
+                root.sizeDelta = size;
+                root.anchoredPosition = _defaultRootPosition + new Vector2(0f, lift);
+            }
+            else
+            {
+                root.sizeDelta = _defaultRootSize;
+                root.anchoredPosition = _defaultRootPosition;
+            }
         }
 
         public void Hide()
