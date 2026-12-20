@@ -2500,6 +2500,7 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
+            ReleaseDeferredCardGrants();
             SetCardsInteractable(true);
             RefreshCheckedStamps();
         }
@@ -2509,6 +2510,20 @@ namespace CoolingGame.Runtime.Presentation
         /// <summary>有视觉小说在播，或还有剧情段排队没播完。</summary>
         private bool IsDialogueBusy =>
             _dialogue != null && (_dialogue.IsPlaying || _dialogueQueue.Count > 0);
+
+        /// <summary>
+        /// 释放流程节点延迟到开场对白之后的发牌。正常流程由对白队列清空时自动调用；
+        /// 测试面板的自定义回放（不走本类队列）在补播结束后也要调用它。
+        /// </summary>
+        public bool ReleaseDeferredCardGrants()
+        {
+            if (_session == null || !_session.HasPendingCardGrants)
+            {
+                return false;
+            }
+
+            return _session.ReleaseDeferredCardGrants();
+        }
 
         /// <summary>把要播的剧情段排进队列，一段放完自动接下一段。</summary>
         private void QueueDialogues(IEnumerable<string> dialogueIds)
@@ -2551,7 +2566,9 @@ namespace CoolingGame.Runtime.Presentation
                 return;
             }
 
-            // 队列空了：桌面恢复可操作
+            // 队列空了：先补发流程节点延迟到「开场对白播完」的牌（如 ST2 的四张），
+            // 再恢复桌面可操作；发牌动画会由 DealLoop 在下一帧自行开始。
+            ReleaseDeferredCardGrants();
             SetCardsInteractable(true);
 
             // 这次的视觉小说播完了 → 该盖的 [CHECKED] 现在盖

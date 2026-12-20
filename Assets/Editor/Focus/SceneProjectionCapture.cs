@@ -66,7 +66,7 @@ namespace FocusTest.EditorTools
                 return;
             }
 
-            director.Configure(profile, director.KeyLight, director.EnvironmentReference);
+            director.Configure(profile, director.ProjectionLight, director.EnvironmentReference);
 
             // 预览必须使用与正式切换地点相同的灯光、环境光和桌面贴图，
             // 否则会把“室内暗光”误判成“投影太弱”或反过来。
@@ -83,7 +83,7 @@ namespace FocusTest.EditorTools
 
                 director.SetForcedScene(sceneId);
                 Render(camera, Path.Combine(outputRoot, sceneId + ".png"));
-                Debug.Log($"[场景投影] 已渲染 {sceneId} 投影版，图层数={profile.FindScene(sceneId)?.Layers.Count ?? 0}，阴影叠加层={director.ShadowQuadCount}。");
+                Debug.Log($"[场景投影] 已渲染 {sceneId} 投影版，图层数={profile.FindScene(sceneId)?.Layers.Count ?? 0}，剪影板={director.BoardCount}。");
 
                 director.SetForcedScene("__none__");
                 Render(camera, Path.Combine(outputRoot, sceneId + "_无投影.png"));

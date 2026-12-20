@@ -78,6 +78,14 @@ namespace CoolingGame.Core
         public bool RemoveNonPersonCards;
 
         public List<string> GrantCardIds = new List<string>();
+
+        /// <summary>
+        /// 进入本节点时先只记下待发的牌，等 EnterDialogueId 播完后再发。
+        /// 表现层在对白队列清空时调用 CaseSession.ReleaseDeferredCardGrants()；
+        /// 无表现层的测试/模拟端同样要显式释放。当前用于 ST2。
+        /// </summary>
+        public bool GrantCardsAfterEnterDialogue;
+
         public List<string> AddQuestionPageIds = new List<string>();
 
         /// <summary>AddQuestionPageIds 按给定顺序插到问题本最前（而不是追加到末尾）。</summary>

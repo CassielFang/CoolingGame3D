@@ -303,6 +303,7 @@ namespace FocusTest
                 }
             }
 
+            bool replayStarted = false;
             if (point != ProgressPoint.Start
                 && _autoPlayReplayed
                 && string.IsNullOrEmpty(FocusTestJump.Error))
@@ -314,8 +315,15 @@ namespace FocusTest
                 {
                     // 阶段剧情是全屏的，先收起面板再播，免得盖住对白；播完也不自动弹出，按 G+M 再看。
                     SetPanelVisible(false);
-                    PlayReplayedDialogues(dialogueIds);
+                    replayStarted = PlayReplayedDialogues(dialogueIds);
                 }
+            }
+
+            // 如果落点有延迟到开场对白之后才发的牌（例如 ST2 的四张），
+            // 补播自然结束时由 PlayNextReplayDialogue 释放；这里覆盖“不需要补播/补播没启动”的情况。
+            if (!replayStarted)
+            {
+                ReleasePendingStageCards();
             }
 
             _jumping = false;
@@ -357,19 +365,19 @@ namespace FocusTest
         /// 按顺序补播落点前错过的阶段转场对白（来自 <see cref="FocusTestJump.ReplayedDialogueIds"/>）。
         /// 每段播完由 DialogueOverlay.Finished 接下一段，避免刚落地就挤在一起或互相覆盖。
         /// </summary>
-        private void PlayReplayedDialogues(IReadOnlyList<string> dialogueIds)
+        private bool PlayReplayedDialogues(IReadOnlyList<string> dialogueIds)
         {
             DialogueOverlay overlay = FindAnyObjectByType<DialogueOverlay>(FindObjectsInactive.Include);
             if (overlay == null)
             {
                 Debug.LogWarning("[测试面板] 没找到 DialogueOverlay，跳过自动补播。");
-                return;
+                return false;
             }
 
             if (overlay.IsPlaying)
             {
                 Debug.LogWarning("[测试面板] 已有对白正在播放，跳过自动补播。");
-                return;
+                return false;
             }
 
             try
@@ -392,7 +400,7 @@ namespace FocusTest
 
                 if (playlist.Count == 0)
                 {
-                    return;
+                    return false;
                 }
 
                 StopReplayPlaylist();
@@ -401,11 +409,13 @@ namespace FocusTest
                 _replayPlaylistIndex = 0;
                 overlay.Finished += OnReplayDialogueFinished;
                 PlayNextReplayDialogue();
+                return true;
             }
             catch (Exception exception)
             {
                 StopReplayPlaylist();
                 Debug.LogError("[测试面板] 自动补播剧情失败：" + exception.Message);
+                return false;
             }
         }
 
@@ -424,12 +434,24 @@ namespace FocusTest
             if (_replayPlaylistIndex >= _replayPlaylist.Length)
             {
                 StopReplayPlaylist();
+                // 补播（ST2 的 VN27 等）自然播完，此时才让流程把延迟的牌发给玩家。
+                ReleasePendingStageCards();
                 return;
             }
 
             DialogueScript script = _replayPlaylist[_replayPlaylistIndex];
             _replayPlaylistIndex++;
             _replayOverlay.Play(script);
+        }
+
+        /// <summary>测试面板的回放不走 TableInteraction 的对白队列，播完后由这里释放延迟发牌。</summary>
+        private static void ReleasePendingStageCards()
+        {
+            TableInteraction table = FindAnyObjectByType<TableInteraction>(FindObjectsInactive.Include);
+            if (table != null)
+            {
+                table.ReleaseDeferredCardGrants();
+            }
         }
 
         private void StopReplayPlaylist()

@@ -1,4 +1,4 @@
-﻿using CoolingGame.Runtime.Presentation;
+using CoolingGame.Runtime.Presentation;
 using CoolingGame.Runtime.UI;
 using UnityEngine;
 
@@ -521,31 +521,36 @@ public class TableConfig : MonoBehaviour
             new PlaceLightSetting
             {
                 place = PlaceId.S00,
-                lightIntensity = 4f,
+                lightIntensity = 3.06f,
+                lightRange = 4f,
                 ambientColor = new Color(0.26f, 0.26f, 0.2652f, 1f),
             },
             new PlaceLightSetting
             {
                 place = PlaceId.S01,
-                lightIntensity = 3.57f,
+                lightIntensity = 2.68f,
+                lightRange = 4f,
                 ambientColor = new Color(0.21f, 0.21f, 0.2142f, 1f),
             },
             new PlaceLightSetting
             {
                 place = PlaceId.S02,
-                lightIntensity = 9.23f,
+                lightIntensity = 8.03f,
+                lightRange = 4f,
                 ambientColor = new Color(0.15f, 0.15f, 0.153f, 1f),
             },
             new PlaceLightSetting
             {
                 place = PlaceId.S03,
-                lightIntensity = 6.22f,
+                lightIntensity = 5.19f,
+                lightRange = 4f,
                 ambientColor = new Color(0.23f, 0.23f, 0.2346f, 1f),
             },
             new PlaceLightSetting
             {
                 place = PlaceId.S04,
-                lightIntensity = 7.24f,
+                lightIntensity = 6.15f,
+                lightRange = 4f,
                 ambientColor = new Color(0.26f, 0.26f, 0.2652f, 1f),
             },
         };

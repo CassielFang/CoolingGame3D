@@ -7,8 +7,8 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: SceneProjectionShadow
-  m_Shader: {fileID: 4800000, guid: b605135d147d47f9b27661b515351fdd, type: 3}
+  m_Name: SceneProjectionCutout
+  m_Shader: {fileID: 4800000, guid: 34f6e728f6b19d04ea5bfc0bd47c5e75, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -30,20 +30,9 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cutoff: 0.5
-    - _KeyLightReferenceIntensity: 4
-    - _LightIntensity: 0
-    - _LightKind: 0
-    - _LightRange: 4
-    - _LightResponse: 1
-    - _LightSpotInnerCos: 0.94
-    - _LightSpotOuterCos: 0.5
-    - _Softness: 0.009
-    - _Strength: 0.82
     - _UseAlpha: 0
     - _WhiteIsOpaque: 1
     m_Colors:
-    - _LightColor: {r: 1, g: 1, b: 1, a: 1}
-    - _LightDirectionWS: {r: 0, g: -1, b: 0, a: 0}
-    - _LightPositionWS: {r: 0, g: 1.6, b: 0, a: 0}
+    - _Color: {r: 0.85, g: 0.92, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

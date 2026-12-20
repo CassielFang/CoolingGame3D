@@ -209,6 +209,13 @@ namespace FocusTest
                 return true;
             }
 
+            // ST2 的四张牌要等开场对白（VN27）播完才发。这里是跳去更后面的进度的无界面回放，
+            // 没有表现层替它等对白，补播由 FocusTestPanel 按记录负责，所以必须先释放才能继续操作。
+            if (!session.ReleaseDeferredCardGrants())
+            {
+                return Fail("释放 ST2 开场对白后的发牌");
+            }
+
             // ── 第二阶段 ──
             // ST2 只把 S04 发到桌上（P01/P02 不是 ST2 自动发放的）；先对 S04 做 Go（R016），
             // 拿到 P01 / P02 / S00 之后才能开始问人。

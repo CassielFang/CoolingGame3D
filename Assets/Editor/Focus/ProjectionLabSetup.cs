@@ -28,6 +28,7 @@ namespace FocusTest.EditorTools
             "Desk",
             "Main Camera",
             "KeyLight",
+            "Projection Light",
             "Directional Light",
             "TableProp Light",
             "Global Volume",
@@ -50,7 +51,7 @@ namespace FocusTest.EditorTools
                 return;
 
             Selection.activeGameObject = GameObject.Find("Projection Studio");
-            Debug.Log("[投影摆位] 已打开 SceneProjectionLab。按 Play 后，在 Game 视图里拖动投影框可以摆位；草稿不会自动覆盖游戏配置。");
+            Debug.Log("[投影摆位] 已打开 SceneProjectionLab。按 Play 后，拖动剪影板和投影光摆位；草稿不会自动覆盖游戏配置。");
         }
 
         [MenuItem("Tools/策划/场景投影/重建投影摆位测试场景", false, 42)]
@@ -128,42 +129,48 @@ namespace FocusTest.EditorTools
 
         private static SceneProjectionProfile EnsureLabProfile()
         {
-            SceneProjectionProfile draft =
-                AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(LabProfilePath);
-            if (draft != null)
-            {
-                SceneProjectionProfile game =
-                    AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(GameProfilePath);
-                if (game != null && draft.ShadowMaterial == null)
-                {
-                    draft.ShadowMaterial = game.ShadowMaterial;
-                    EditorUtility.SetDirty(draft);
-                    AssetDatabase.SaveAssets();
-                    Debug.Log("[投影摆位] 草稿缺少阴影材质，已从游戏配置补上。");
-                }
-                return draft;
-            }
-
-            SceneProjectionProfile source =
+            SceneProjectionProfile game =
                 AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(GameProfilePath);
-            if (source == null)
+            if (game == null)
             {
                 Debug.LogError("[投影摆位] 找不到游戏投影配置：" + GameProfilePath);
                 return null;
             }
 
-            draft = ScriptableObject.CreateInstance<SceneProjectionProfile>();
-            AssetDatabase.CreateAsset(draft, LabProfilePath);
-            EditorUtility.CopySerialized(source, draft);
-            draft.name = "SceneProjectionLab";
-            EditorUtility.SetDirty(draft);
-            AssetDatabase.SaveAssets();
-            // 重新从磁盘取一次：CopySerialized/刷新之后继续引用旧的内存对象，
-            // 在保存场景时可能被序列化成空引用。以 AssetDatabase 实际加载的资产为准。
-            SceneProjectionProfile persisted =
+            if (game.LayoutVersion < SceneProjectionProfile.CurrentLayoutVersion)
+            {
+                Debug.LogError("[投影摆位] 游戏投影配置还是桌面阴影旧版，请先执行 Tools/策划/场景投影/生成配置并安装到场景。");
+                return null;
+            }
+
+            SceneProjectionProfile draft =
                 AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(LabProfilePath);
-            Debug.Log("[投影摆位] 已建立独立投影草稿：" + LabProfilePath + "（从游戏配置复制，后续摆位只改草稿）");
-            return persisted != null ? persisted : draft;
+            bool created = draft == null;
+            bool upgraded = draft != null && draft.LayoutVersion < SceneProjectionProfile.CurrentLayoutVersion;
+            if (created)
+            {
+                draft = ScriptableObject.CreateInstance<SceneProjectionProfile>();
+                AssetDatabase.CreateAsset(draft, LabProfilePath);
+            }
+
+            if (created || upgraded || draft.CutoutMaterial == null)
+            {
+                EditorUtility.CopySerialized(game, draft);
+                draft.name = "SceneProjectionLab";
+
+                EditorUtility.SetDirty(draft);
+                AssetDatabase.SaveAssets();
+                // 重新从磁盘取一次：CopySerialized/刷新之后继续引用旧的内存对象，
+                // 在保存场景时可能被序列化成空引用。以 AssetDatabase 实际加载的资产为准。
+                SceneProjectionProfile persisted =
+                    AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(LabProfilePath);
+                Debug.Log(created
+                    ? "[投影摆位] 已建立独立投影草稿：" + LabProfilePath + "（从游戏配置复制，后续摆位只改草稿）"
+                    : "[投影摆位] 草稿布局过旧，已从游戏配置重建：" + LabProfilePath);
+                return persisted != null ? persisted : draft;
+            }
+
+            return draft;
         }
 
         private static void BuildLabScene()
@@ -194,9 +201,10 @@ namespace FocusTest.EditorTools
                 }
 
                 if (FindRoot(mainScene, "KeyLight") == null ||
+                    FindRoot(mainScene, "Projection Light") == null ||
                     FindRoot(mainScene, "Main Camera") == null)
                 {
-                    Debug.LogError("[投影摆位] Main 缺少 KeyLight 或 Main Camera，无法构建测试场景。");
+                    Debug.LogError("[投影摆位] Main 缺少 KeyLight、Projection Light 或 Main Camera，无法构建测试场景。");
                     return;
                 }
 
@@ -247,6 +255,8 @@ namespace FocusTest.EditorTools
 
             GameObject keyLightRoot = FindRoot(labScene, "KeyLight");
             Light keyLight = keyLightRoot != null ? keyLightRoot.GetComponent<Light>() : null;
+            GameObject projectionLightRoot = FindRoot(labScene, "Projection Light");
+            Light projectionLight = projectionLightRoot != null ? projectionLightRoot.GetComponent<Light>() : null;
 
             Camera tableCamera = null;
             GameObject cameraRoot = FindRoot(labScene, "Main Camera");
@@ -257,22 +267,32 @@ namespace FocusTest.EditorTools
 
             TableEnvironment environment = FindInScene<TableEnvironment>(labScene);
 
-            if (keyLight == null || tableCamera == null || environment == null)
+            if (keyLight == null || projectionLight == null || tableCamera == null || environment == null)
             {
                 Debug.LogError("[投影摆位] 测试场景缺少必要引用：" +
                                (keyLight == null ? " KeyLight" : "") +
+                               (projectionLight == null ? " Projection Light" : "") +
                                (tableCamera == null ? " Main Camera" : "") +
                                (environment == null ? " TableEnvironment" : ""));
                 return false;
             }
 
-            if (draft.ShadowMaterial == null)
+            if (draft.CutoutMaterial == null)
             {
-                draft.ShadowMaterial = game.ShadowMaterial;
+                draft.CutoutMaterial = game.CutoutMaterial;
                 EditorUtility.SetDirty(draft);
             }
 
             bool changed = false;
+
+            // 调试镜头要能看到整张桌面之外的剪影板和投影光，所以视角比游戏镜头大；
+            // 游戏镜头组件保留在场景里但禁用，工具用它计算并画出真正的游戏画面范围。
+            Camera debugCamera = EnsureLabDebugCamera(labScene, tableCamera, ref changed);
+            if (tableCamera.enabled)
+            {
+                tableCamera.enabled = false;
+                changed = true;
+            }
 
             SceneProjectionDirector director = FindInScene<SceneProjectionDirector>(labScene);
             if (director == null)
@@ -285,7 +305,7 @@ namespace FocusTest.EditorTools
 
             SerializedObject directorSerialized = new SerializedObject(director);
             changed |= SetObjectReference(directorSerialized, "profile", draft);
-            changed |= SetObjectReference(directorSerialized, "keyLight", keyLight);
+            changed |= SetObjectReference(directorSerialized, "projectionLight", projectionLight);
             changed |= SetObjectReference(directorSerialized, "environment", environment);
             SerializedProperty forcedScene = directorSerialized.FindProperty("forcedSceneId");
             if (forcedScene != null && !string.IsNullOrEmpty(forcedScene.stringValue))
@@ -310,6 +330,7 @@ namespace FocusTest.EditorTools
             changed |= SetObjectReference(toolSerialized, "environment", environment);
             changed |= SetObjectReference(toolSerialized, "director", director);
             changed |= SetObjectReference(toolSerialized, "tableCamera", tableCamera);
+            changed |= SetObjectReference(toolSerialized, "debugCamera", debugCamera);
             toolSerialized.ApplyModifiedPropertiesWithoutUndo();
 
             if (changed)
@@ -320,6 +341,74 @@ namespace FocusTest.EditorTools
             }
 
             return true;
+        }
+
+        private static Camera EnsureLabDebugCamera(Scene labScene, Camera tableCamera, ref bool changed)
+        {
+            const string cameraName = "Projection Debug Camera";
+            GameObject cameraObject = FindRoot(labScene, cameraName);
+            if (cameraObject == null)
+            {
+                cameraObject = new GameObject(cameraName);
+                SceneManager.MoveGameObjectToScene(cameraObject, labScene);
+                changed = true;
+            }
+
+            Camera camera = cameraObject.GetComponent<Camera>();
+            if (camera == null)
+            {
+                camera = cameraObject.AddComponent<Camera>();
+                changed = true;
+            }
+
+            // 调试镜头不需要 AudioListener 或 MainCamera 标签，避免和游戏镜头抢 Camera.main。
+            AudioListener listener = cameraObject.GetComponent<AudioListener>();
+            if (listener != null)
+            {
+                UnityEngine.Object.DestroyImmediate(listener);
+                changed = true;
+            }
+
+            if (cameraObject.CompareTag("MainCamera"))
+            {
+                cameraObject.tag = "Untagged";
+                changed = true;
+            }
+
+            if (cameraObject.transform.position != new Vector3(0f, 5f, 0.35f) ||
+                Quaternion.Angle(cameraObject.transform.rotation, Quaternion.Euler(90f, 0f, 0f)) > 0.01f)
+            {
+                cameraObject.transform.position = new Vector3(0f, 5f, 0.35f);
+                cameraObject.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                changed = true;
+            }
+
+            if (!camera.orthographic || Mathf.Abs(camera.orthographicSize - 2f) > 0.001f ||
+                camera.clearFlags != CameraClearFlags.SolidColor ||
+                camera.backgroundColor != new Color(0.02f, 0.028f, 0.045f, 1f) ||
+                camera.nearClipPlane != 0.1f || camera.farClipPlane != 50f ||
+                camera.cullingMask != tableCamera.cullingMask)
+            {
+                camera.orthographic = true;
+                camera.orthographicSize = 2f;
+                camera.nearClipPlane = 0.1f;
+                camera.farClipPlane = 50f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.02f, 0.028f, 0.045f, 1f);
+                camera.cullingMask = tableCamera.cullingMask;
+                camera.targetTexture = null;
+                camera.allowMSAA = true;
+                camera.useOcclusionCulling = false;
+                changed = true;
+            }
+
+            if (!camera.enabled)
+            {
+                camera.enabled = true;
+                changed = true;
+            }
+
+            return camera;
         }
 
         private static bool SetObjectReference(SerializedObject serialized, string propertyName,

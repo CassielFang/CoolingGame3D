@@ -386,6 +386,13 @@ class Engine:
 
     # -- 阶段 ---------------------------------------------------------------
 
+    def _grant_node_cards(self, node: FlowNode, state: GameState, lines: list[str]) -> None:
+        for card_id in node.grant_card_ids:
+            if card_id not in state.desk:
+                state.desk.add(card_id)
+                state.inspected.add(card_id)
+                lines.append(f"    发牌 {card_id}「{self.card_name(card_id)}」")
+
     def enter_node(self, node: FlowNode, state: GameState) -> list[str]:
         lines: list[str] = []
 
@@ -434,17 +441,19 @@ class Engine:
                     + "、".join(f"{card_id}「{self.card_name(card_id)}」" for card_id in removed)
                 )
 
-        for card_id in node.grant_card_ids:
-            if card_id not in state.desk:
-                state.desk.add(card_id)
-                state.inspected.add(card_id)
-                lines.append(f"    发牌 {card_id}「{self.card_name(card_id)}」")
+        # ST2 等节点的牌要等开场对白播完才发。play.py 没有表现层，进入节点即视为
+        # 对白已经播完，所以状态上仍在这次 enter_node 结束前发牌，只是记录顺序放到对白之后。
+        deferred_grants = bool(node.grant_cards_after_enter_dialogue and node.enter_dialogue_id)
+        if not deferred_grants:
+            self._grant_node_cards(node, state, lines)
 
         state.flags.update(node.set_flags)
 
         # 进入节点时的对白 / 报纸（ST2 的「三天后」黑屏 VN27、ST5 的结局 VN26 等）
         if node.enter_dialogue_id:
             lines.append(f"    ▶ 对白 {self.dialogue_label(node.enter_dialogue_id)}")
+        if deferred_grants:
+            self._grant_node_cards(node, state, lines)
         if node.enter_newspaper_id:
             lines.append(f"    ▶ 报纸 {self.newspaper_label(node.enter_newspaper_id)}")
 

@@ -1,45 +1,68 @@
 using System.Collections.Generic;
 using CoolingGame.Runtime.Presentation;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace FocusTest
 {
     /// <summary>
-    /// 在桌面上叠加当前地点的纹理阴影。
+    /// 按当前地点布置真实投影：把独立的投影光放到地点指定的光位，并在游戏镜头外生成竖直剪影板。
     ///
-    /// 每层影子直接贴在桌面高度、位于卡牌之下，由 SceneProjectionShadow 做乘法压暗。
-    /// 不再生成遮挡物、不创建额外投影灯、也不修改 KeyLight 的 cullingMask，因此
-    /// 场景原有光照结构保持不变；影子的深浅、冷暖会跟随 KeyLight 的强度、锥角、
-    /// 距离和颜色实时变化。地点由 TableEnvironment.CurrentSceneId 决定。
+    /// 板子用遮罩做 Alpha Clip，实体部分写入真实 Shadow Map；阴影由投影光照到桌面、
+    /// 卡牌、报纸和笔记本上。KeyLight 只负责正常的桌面照明，不再参与投影。
+    /// 地点由 TableEnvironment.CurrentSceneId 决定。
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("FocusTest/Scene Projection Director")]
     public sealed class SceneProjectionDirector : MonoBehaviour
     {
-        private const int OverlayLayer = 2;
-        private const float SoftnessUvScale = 0.03f;
+        private const int BoardLayer = 2; // 内置 Ignore Raycast，不参与卡牌射线检测
+        private const string ProjectionLightName = "Projection Light";
 
-        [Header("引用（留空会自动查找 KeyLight / TableEnvironment）")]
+        [Header("引用（留空会自动查找 Projection Light / TableEnvironment）")]
         [SerializeField] private SceneProjectionProfile profile;
-        [SerializeField] private Light keyLight;
+        [SerializeField] private Light projectionLight;
         [SerializeField] private TableEnvironment environment;
 
         [Header("调试")]
         [Tooltip("非空时无视 TableEnvironment，只显示这个地点的投影（供试玩/截图用）")]
         [SerializeField] private string forcedSceneId = "";
 
-        private readonly List<GameObject> _spawned = new List<GameObject>();
+        private readonly List<GameObject> _boards = new List<GameObject>();
+        private readonly List<MeshRenderer> _boardRenderers = new List<MeshRenderer>();
         private readonly List<Material> _materials = new List<Material>();
         private GameObject _root;
+        private Mesh _quadMesh;
         private string _activeSceneId;
         private bool _warnedMissingLight;
+        private bool _previewBoardsVisible;
+        private SceneProjectionProfile.ProjectionLightKind _activeLightKind = SceneProjectionProfile.ProjectionLightKind.Spot;
 
         public string ActiveSceneId => _activeSceneId;
         public string ForcedSceneId => forcedSceneId;
         public SceneProjectionProfile Profile => profile;
-        public Light KeyLight => keyLight;
+        public Light ProjectionLight => projectionLight;
         public TableEnvironment EnvironmentReference => environment;
-        public int ShadowQuadCount => _spawned.Count;
+        public int BoardCount => _boards.Count;
+
+        /// <summary>
+        /// 默认 false：剪影板只进入 Shadow Map，不对任何相机可见（游戏内只保留投影）。
+        /// 只有调试工具会把它设为 true，让调试相机能看到板子以方便摆放和选中。
+        /// </summary>
+        public bool PreviewBoardsVisible
+        {
+            get => _previewBoardsVisible;
+            set
+            {
+                if (_previewBoardsVisible == value)
+                {
+                    return;
+                }
+
+                _previewBoardsVisible = value;
+                ApplyBoardPreviewVisibility();
+            }
+        }
 
         private void Awake()
         {
@@ -65,7 +88,7 @@ namespace FocusTest
             }
 
             ResolveReferences();
-            if (keyLight == null)
+            if (projectionLight == null)
             {
                 return;
             }
@@ -74,16 +97,25 @@ namespace FocusTest
             if (sceneId != _activeSceneId)
             {
                 Rebuild(sceneId);
-                return;
             }
-
-            // 主光移动、变色或调强度时，无需重建四边形，直接把新光线参数写给所有阴影层。
-            UpdateLightParameters();
         }
 
         private void OnDestroy()
         {
             Clear();
+            if (_quadMesh != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(_quadMesh);
+                }
+                else
+                {
+                    DestroyImmediate(_quadMesh);
+                }
+
+                _quadMesh = null;
+            }
         }
 
         /// <summary>强制预览某个地点；传空字符串恢复跟随 TableEnvironment。</summary>
@@ -114,10 +146,10 @@ namespace FocusTest
         }
 
         /// <summary>供编辑器/测试用：替换配置引用。</summary>
-        public void Configure(SceneProjectionProfile newProfile, Light newKeyLight, TableEnvironment newEnvironment)
+        public void Configure(SceneProjectionProfile newProfile, Light newProjectionLight, TableEnvironment newEnvironment)
         {
             profile = newProfile;
-            keyLight = newKeyLight;
+            projectionLight = newProjectionLight;
             environment = newEnvironment;
         }
 
@@ -133,12 +165,12 @@ namespace FocusTest
 
         private void ResolveReferences()
         {
-            if (keyLight == null)
+            if (projectionLight == null)
             {
-                GameObject lightObject = GameObject.Find("KeyLight");
+                GameObject lightObject = GameObject.Find(ProjectionLightName);
                 if (lightObject != null)
                 {
-                    keyLight = lightObject.GetComponent<Light>();
+                    projectionLight = lightObject.GetComponent<Light>();
                 }
             }
 
@@ -153,33 +185,40 @@ namespace FocusTest
             Clear();
             _activeSceneId = sceneId ?? "";
 
-            if (profile == null || profile.ShadowMaterial == null || string.IsNullOrEmpty(sceneId))
+            if (profile == null || profile.CutoutMaterial == null || string.IsNullOrEmpty(sceneId))
             {
                 return;
             }
 
-            if (keyLight == null)
+            if (projectionLight == null)
             {
                 if (!_warnedMissingLight)
                 {
                     _warnedMissingLight = true;
-                    Debug.LogWarning("[场景投影] 找不到 KeyLight，无法确定阴影的光线响应。", this);
+                    Debug.LogWarning("[场景投影] 找不到 Projection Light，无法计算剪影板的投影方向。", this);
                 }
 
                 return;
             }
 
             SceneProjectionProfile.SceneConfig config = profile.FindScene(sceneId);
-            if (config == null || config.Layers == null || config.Layers.Count == 0)
+            if (config == null)
             {
                 return;
             }
+
+            ApplyLightConfig(config);
 
             _root = new GameObject("Projection_" + sceneId);
             _root.transform.SetParent(transform, false);
             _root.transform.localPosition = Vector3.zero;
             _root.transform.localRotation = Quaternion.identity;
             _root.transform.localScale = Vector3.one;
+
+            if (config.Layers == null)
+            {
+                return;
+            }
 
             for (int i = 0; i < config.Layers.Count; i++)
             {
@@ -189,140 +228,166 @@ namespace FocusTest
                     continue;
                 }
 
-                TryCreateShadowQuad(sceneId, i, layer);
+                TryCreateBoard(sceneId, i, layer);
             }
-
-            UpdateLightParameters();
         }
 
-        private void TryCreateShadowQuad(string sceneId, int index, SceneProjectionProfile.Layer layer)
+        private void ApplyLightConfig(SceneProjectionProfile.SceneConfig config)
         {
-            float receiverY = profile.ReceiverHeight;
-            if (receiverY <= 0f)
+            _activeLightKind = config.LightKind;
+            projectionLight.type = ToUnityLightType(config.LightKind);
+            projectionLight.shadows = LightShadows.Soft;
+            projectionLight.color = config.LightColor;
+            projectionLight.intensity = Mathf.Max(0f, config.LightIntensity);
+            projectionLight.range = Mathf.Max(1f, config.LightRange);
+            projectionLight.spotAngle = Mathf.Clamp(config.SpotAngle, 5f, 179f);
+            projectionLight.innerSpotAngle = Mathf.Clamp(config.InnerSpotAngle, 1f, projectionLight.spotAngle - 1f);
+            projectionLight.shadowStrength = Mathf.Clamp01(config.ShadowStrength);
+
+            // 剪影板只应该被投影光照到；KeyLight 的照明要保持原样，不能把板子投成第二层影子。
+            projectionLight.cullingMask |= 1 << BoardLayer;
+            GameObject keyObject = GameObject.Find("KeyLight");
+            if (keyObject != null)
             {
-                return;
+                Light key = keyObject.GetComponent<Light>();
+                if (key != null)
+                {
+                    key.cullingMask &= ~(1 << BoardLayer);
+                }
             }
 
-            GameObject overlay = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            overlay.name = string.IsNullOrEmpty(layer.Label) ? "Layer " + (index + 1) : layer.Label;
-            overlay.layer = OverlayLayer; // 内置 Ignore Raycast，不参与卡牌射线检测
-            overlay.transform.SetParent(_root.transform, false);
-            overlay.transform.position = new Vector3(layer.TablePosition.x, receiverY, layer.TablePosition.y);
-            overlay.transform.rotation =
-                Quaternion.Euler(0f, layer.RotationDegrees, 0f) * Quaternion.Euler(90f, 0f, 0f);
-            overlay.transform.localScale = new Vector3(
-                Mathf.Max(0.01f, layer.TableSize.x),
-                Mathf.Max(0.01f, layer.TableSize.y),
+            Vector3 lightPosition = config.LightPosition;
+            Vector3 direction = config.LightTarget - lightPosition;
+            Vector3 forward = direction.sqrMagnitude < 0.000001f ? Vector3.down : direction.normalized;
+
+            projectionLight.transform.position = lightPosition;
+            if (Mathf.Abs(forward.y) > 0.9995f)
+            {
+                projectionLight.transform.rotation = Quaternion.LookRotation(forward, Vector3.forward);
+            }
+            else
+            {
+                projectionLight.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            }
+        }
+
+        private static LightType ToUnityLightType(SceneProjectionProfile.ProjectionLightKind kind)
+        {
+            switch (kind)
+            {
+                case SceneProjectionProfile.ProjectionLightKind.Point:
+                    return LightType.Point;
+                case SceneProjectionProfile.ProjectionLightKind.Directional:
+                    return LightType.Directional;
+                default:
+                    return LightType.Spot;
+            }
+        }
+
+        private void TryCreateBoard(string sceneId, int index, SceneProjectionProfile.Layer layer)
+        {
+            EnsureQuadMesh();
+
+            GameObject board = new GameObject(string.IsNullOrEmpty(layer.Label) ? "Layer " + (index + 1) : layer.Label);
+            board.layer = BoardLayer;
+            board.transform.SetParent(_root.transform, false);
+            board.transform.position = layer.BoardPosition;
+
+            // 板子保持竖直并正对来光方向；遮罩在光路中的投影形状最接近原图。
+            // 平行光的射线互相平行，所有板子都朝同一个来光方向；点/聚光灯则各自朝向光源位置。
+            Vector3 toLight = _activeLightKind == SceneProjectionProfile.ProjectionLightKind.Directional
+                ? -projectionLight.transform.forward
+                : projectionLight.transform.position - layer.BoardPosition;
+            toLight.y = 0f;
+            if (toLight.sqrMagnitude < 0.0001f)
+            {
+                toLight = Vector3.back;
+            }
+
+            board.transform.rotation =
+                Quaternion.LookRotation(toLight.normalized, Vector3.up)
+                * Quaternion.Euler(0f, layer.YawOffsetDegrees, 0f);
+            board.transform.localScale = new Vector3(
+                Mathf.Max(0.01f, layer.BoardSize.x),
+                Mathf.Max(0.01f, layer.BoardSize.y),
                 1f);
 
-            Collider collider = overlay.GetComponent<Collider>();
-            if (collider != null)
-            {
-                if (Application.isPlaying)
-                {
-                    Destroy(collider);
-                }
-                else
-                {
-                    DestroyImmediate(collider);
-                }
-            }
+            MeshFilter filter = board.AddComponent<MeshFilter>();
+            filter.sharedMesh = _quadMesh;
 
-            MeshRenderer renderer = overlay.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            MeshRenderer renderer = board.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = _previewBoardsVisible ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
             renderer.receiveShadows = false;
-            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             renderer.allowOcclusionWhenDynamic = false;
 
-            Material material = new Material(profile.ShadowMaterial)
+            Material material = new Material(profile.CutoutMaterial)
             {
-                name = $"SceneProjection_{sceneId}_{overlay.name}"
+                name = $"SceneProjection_{sceneId}_{board.name}"
             };
             material.SetTexture("_MainTex", layer.Mask);
             material.SetFloat("_Cutoff", layer.Cutoff);
             material.SetFloat("_UseAlpha", layer.UseAlpha ? 1f : 0f);
             material.SetFloat("_WhiteIsOpaque", layer.WhiteIsOpaque ? 1f : 0f);
-            material.SetFloat("_Strength", Mathf.Clamp01(profile.ShadowStrength));
-            float heightWeight = Mathf.InverseLerp(0.1f, 1.4f, layer.Height);
-            float softness = profile.ShadowSoftness * SoftnessUvScale * Mathf.Lerp(0.7f, 1.15f, heightWeight);
-            material.SetFloat("_Softness", Mathf.Clamp(softness, 0f, 0.05f));
-            material.SetFloat("_LightResponse", Mathf.Max(0f, profile.ShadowLightResponse));
-            ApplyLightParameters(material);
             renderer.sharedMaterial = material;
 
-            _spawned.Add(overlay);
+            _boards.Add(board);
+            _boardRenderers.Add(renderer);
             _materials.Add(material);
         }
 
-        private void UpdateLightParameters()
+        private void ApplyBoardPreviewVisibility()
         {
-            if (keyLight == null)
+            ShadowCastingMode mode = _previewBoardsVisible ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+            for (int i = 0; i < _boardRenderers.Count; i++)
             {
-                return;
-            }
-
-            for (int i = 0; i < _materials.Count; i++)
-            {
-                ApplyLightParameters(_materials[i]);
+                if (_boardRenderers[i] != null)
+                {
+                    _boardRenderers[i].shadowCastingMode = mode;
+                }
             }
         }
 
-        private void ApplyLightParameters(Material material)
+        private void EnsureQuadMesh()
         {
-            if (material == null || keyLight == null || profile == null)
+            if (_quadMesh != null)
             {
                 return;
             }
 
-            Vector3 position = keyLight.transform.position;
-            Vector3 forward = keyLight.transform.forward;
-            material.SetVector("_LightPositionWS", new Vector4(position.x, position.y, position.z, 0f));
-            material.SetVector("_LightDirectionWS", new Vector4(forward.x, forward.y, forward.z, 0f));
-            material.SetColor("_LightColor", keyLight.color);
-            material.SetFloat("_LightIntensity", Mathf.Max(0f, keyLight.intensity));
-            material.SetFloat("_LightRange", Mathf.Max(0.01f, keyLight.range));
-            material.SetFloat("_KeyLightReferenceIntensity", Mathf.Max(0.01f, profile.KeyLightReferenceIntensity));
-
-            if (keyLight.type == LightType.Spot)
+            _quadMesh = new Mesh
             {
-                float outerHalfAngle = Mathf.Clamp(keyLight.spotAngle * 0.5f, 0.1f, 89f);
-                float innerHalfAngle = Mathf.Clamp(keyLight.innerSpotAngle * 0.5f, 0f, outerHalfAngle);
-                material.SetFloat("_LightKind", 0f);
-                material.SetFloat("_LightSpotOuterCos", Mathf.Cos(outerHalfAngle * Mathf.Deg2Rad));
-                material.SetFloat("_LightSpotInnerCos", Mathf.Cos(innerHalfAngle * Mathf.Deg2Rad));
-            }
-            else if (keyLight.type == LightType.Directional)
+                name = "SceneProjectionCutoutQuad",
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            _quadMesh.vertices = new[]
             {
-                material.SetFloat("_LightKind", 2f);
-            }
-            else
+                new Vector3(-0.5f, -0.5f, 0f),
+                new Vector3(0.5f, -0.5f, 0f),
+                new Vector3(0.5f, 0.5f, 0f),
+                new Vector3(-0.5f, 0.5f, 0f)
+            };
+            _quadMesh.uv = new[]
             {
-                material.SetFloat("_LightKind", 1f);
-            }
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 1f),
+                new Vector2(0f, 1f)
+            };
+            _quadMesh.normals = new[]
+            {
+                Vector3.forward,
+                Vector3.forward,
+                Vector3.forward,
+                Vector3.forward
+            };
+            _quadMesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            _quadMesh.RecalculateBounds();
         }
 
         private void Clear()
         {
-            for (int i = 0; i < _spawned.Count; i++)
-            {
-                if (_spawned[i] != null)
-                {
-                    if (Application.isPlaying)
-                    {
-                        // Destroy 延迟到帧末，先移出渲染，避免切换地点那一帧出现两层影子。
-                        _spawned[i].SetActive(false);
-                        Destroy(_spawned[i]);
-                    }
-                    else
-                    {
-                        DestroyImmediate(_spawned[i]);
-                    }
-                }
-            }
-
-            _spawned.Clear();
-
             for (int i = 0; i < _materials.Count; i++)
             {
                 if (_materials[i] != null)
@@ -339,11 +404,14 @@ namespace FocusTest
             }
 
             _materials.Clear();
+            _boards.Clear();
+            _boardRenderers.Clear();
 
             if (_root != null)
             {
                 if (Application.isPlaying)
                 {
+                    // Destroy 延迟到帧末，先移出渲染，避免切换地点那一帧出现两层投影。
                     _root.SetActive(false);
                     Destroy(_root);
                 }

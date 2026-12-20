@@ -144,10 +144,21 @@ namespace CoolingGame.Tests
             Assert.IsNull(session.GetCard("Q03"), "Q03 是问题页不是卡，这里顺带确认未误发卡");
             Assert.IsNull(session.GetCard("I00"), "ST2 会清空桌面");
 
+            // ST2 的四张牌延迟到开场对白 VN27 播完：刚进节点时只是挂起，不应上桌。
+            Assert.IsTrue(session.HasPendingCardGrants, "ST2 进入后应挂起待发牌");
+            foreach (string id in new[] { "MP01", "MP02", "I10", "S04" })
+            {
+                Assert.IsNull(session.GetCard(id), "对白结束前不该发放 " + id);
+            }
+
+            Assert.IsTrue(session.ReleaseDeferredCardGrants(), "释放延迟发牌");
+            Assert.IsFalse(session.HasPendingCardGrants);
+            Assert.IsFalse(session.ReleaseDeferredCardGrants(), "重复释放应返回 false");
+
             foreach (string id in new[] { "MP01", "MP02", "I10", "S04" })
             {
                 CardState card = session.GetCard(id);
-                Assert.IsNotNull(card, "ST2 应发放 " + id);
+                Assert.IsNotNull(card, "ST2 应在对白结束后发放 " + id);
                 Assert.AreEqual(CardZone.Board, card.Zone, id + " 应在桌面");
                 Assert.IsTrue(card.IsFaceUp, id + " 应正面朝上");
                 Assert.IsTrue(card.IsUsable, id + " 应可用");
@@ -269,8 +280,19 @@ namespace CoolingGame.Tests
             {
                 "completed:Q03:True", "dialogue:VN01", "stage:Stage2", "cleared", "scene:S04",
                 "pageRemoved:Q03", "pageAdded:Q04",
-                "arrived:MP01", "arrived:MP02", "arrived:I10", "arrived:S04",
                 "dialogue:VN27", "node:ST2",
+            }, e.Take());
+
+            Assert.IsTrue(e.S.HasPendingCardGrants, "ST2 的牌应等 VN27 播完才发");
+            foreach (string id in new[] { "MP01", "MP02", "I10", "S04" })
+            {
+                Assert.IsNull(e.S.GetCard(id), "对白结束前不该发放 " + id);
+            }
+
+            Assert.IsTrue(e.S.ReleaseDeferredCardGrants(), "释放 ST2 延迟发牌");
+            Seq("ST2 对白结束后发牌", new[]
+            {
+                "arrived:MP01", "arrived:MP02", "arrived:I10", "arrived:S04",
             }, e.Take());
 
             Assert.AreEqual("ST2", e.S.CurrentNodeId);
@@ -352,6 +374,7 @@ namespace CoolingGame.Tests
         {
             var r = new Rig(_bundle);
             DriveST1(r);
+            Assert.IsTrue(r.S.ReleaseDeferredCardGrants(), "测试里 ST2 的对白视为已播完，手动释放牌");
             r.Take();
 
             ActionResult res = r.Ok("S04", ActionKind.Go);
@@ -960,6 +983,7 @@ namespace CoolingGame.Tests
         private static void DriveST2(Rig r)
         {
             DriveST1(r);
+            r.S.ReleaseDeferredCardGrants();
         }
 
         private static void DriveST3(Rig r)

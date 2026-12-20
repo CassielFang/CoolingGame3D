@@ -5,6 +5,11 @@ namespace CoolingGame.Core
     /// <summary>流程节点与门控。</summary>
     public sealed partial class CaseSession
     {
+        private string _pendingCardGrantNodeId;
+
+        /// <summary>进入节点时记下、但还没等到开场对白播完的待发牌。</summary>
+        public bool HasPendingCardGrants => !string.IsNullOrEmpty(_pendingCardGrantNodeId);
+
         // ────────────────────────────────────────────────────────────────
         // 门控（纯查询，绝不改状态）
         // ────────────────────────────────────────────────────────────────
@@ -100,6 +105,13 @@ namespace CoolingGame.Core
             _enteringNode = true;
             try
             {
+                // 上一个节点还有延迟发牌没被表现层释放：先补发，避免牌永久丢失。
+                if (HasPendingCardGrants)
+                {
+                    AddWarning("进入 " + node.Id + " 前补发上一个节点尚未释放的延迟发牌：" + _pendingCardGrantNodeId);
+                    FlushPendingCardGrants();
+                }
+
                 _enteredNodeIds.Add(node.Id);
                 _currentNodeId = node.Id;
 
@@ -157,17 +169,18 @@ namespace CoolingGame.Core
                     RemoveNonPersonCards();
                 }
 
-                // 5. 发牌（正面朝上）
-                foreach (string cardId in node.GrantCardIds ?? new List<string>())
+                // 5. 发牌（正面朝上）。标了 GrantCardsAfterEnterDialogue 的节点先跳过，
+                //    等表现层把开场对白播完再调 ReleaseDeferredCardGrants()。
+                if (node.GrantCardsAfterEnterDialogue
+                    && !string.IsNullOrEmpty(node.EnterDialogueId)
+                    && node.GrantCardIds != null
+                    && node.GrantCardIds.Count > 0)
                 {
-                    CardState state = AddCard(cardId, CardZone.Board, isFaceUp: true);
-                    if (state == null)
-                    {
-                        continue;
-                    }
-
-                    RecordCardClue(state);
-                    CardArrived?.Invoke(state);
+                    _pendingCardGrantNodeId = node.Id;
+                }
+                else
+                {
+                    GrantNodeCards(node);
                 }
 
                 // 6. flag
@@ -199,6 +212,58 @@ namespace CoolingGame.Core
                 _enteringNode = false;
             }
 
+            return true;
+        }
+
+        private void GrantNodeCards(FlowNodeData node)
+        {
+            foreach (string cardId in node.GrantCardIds ?? new List<string>())
+            {
+                CardState state = AddCard(cardId, CardZone.Board, isFaceUp: true);
+                if (state == null)
+                {
+                    continue;
+                }
+
+                RecordCardClue(state);
+                CardArrived?.Invoke(state);
+            }
+        }
+
+        /// <summary>把待发牌标记清掉并发牌，不推进流程。返回是否确实有待发牌。</summary>
+        private bool FlushPendingCardGrants()
+        {
+            if (string.IsNullOrEmpty(_pendingCardGrantNodeId))
+            {
+                return false;
+            }
+
+            string nodeId = _pendingCardGrantNodeId;
+            _pendingCardGrantNodeId = null;
+            FlowNodeData node = _bundle.FindFlowNode(nodeId);
+            if (node == null)
+            {
+                AddWarning("延迟发牌的流程节点不存在：" + nodeId);
+                return false;
+            }
+
+            GrantNodeCards(node);
+            return true;
+        }
+
+        /// <summary>
+        /// 表现层确认该节点的开场对白已经播完（含同一批排队的后续对白）后调用。
+        /// 发放被 GrantCardsAfterEnterDialogue 延迟的牌，并让本轮新牌触发一次流程条件检查。
+        /// 幂等：没有待发牌时返回 false。
+        /// </summary>
+        public bool ReleaseDeferredCardGrants()
+        {
+            if (!FlushPendingCardGrants())
+            {
+                return false;
+            }
+
+            RunAfterMutation();
             return true;
         }
 

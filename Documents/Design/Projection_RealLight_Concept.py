@@ -7,7 +7,7 @@ import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_PATH = os.path.join(BASE_DIR, "Projection_RealLight_Concept.png")
+OUT_PATH = os.path.join(BASE_DIR, "Projection_RealLight_Concept_v2.png")
 
 W, H = 2400, 1600
 S = 2
@@ -25,6 +25,7 @@ CYAN_SOFT = (70, 137, 170)
 AMBER = (255, 195, 92)
 ORANGE = (255, 153, 92)
 GREEN = (152, 224, 136)
+VIOLET = (184, 150, 255)
 SHADOW = (4, 6, 10)
 WOOD = (39, 46, 58)
 WOOD_LINE = (49, 59, 73)
@@ -223,24 +224,26 @@ def draw_header(d):
     rect(d, (62, 55, 70, 101), fill=AMBER)
     txt(d, 86, 47, "场景投影改法示意", 58, TEXT, True)
     txt(d, 86, 129,
-        "默认方案：投影光复用现有 KeyLight，不额外加第二盏主光；剪影板竖直、悬空在左上角镜头外，真实阴影投入画面。",
-        22, MUTED)
-    pill(d, 2018, 55, "概念图 · 待检阅", 22, AMBER, bg=(34, 28, 18), border=(120, 91, 48), bold=True)
+        "投影光复用 KeyLight，亮度、颜色按地点由你定；剪影板竖直悬空在游戏镜头外、调试镜头内，由你手动摆位，真实阴影投入游戏画面。",
+        21, MUTED)
+    pill(d, 2018, 55, "概念图 v2 · 待检阅", 21, AMBER, bg=(34, 28, 18), border=(120, 91, 48), bold=True)
 
 
 def draw_top_view(im, d):
     # Panel
     rrect(d, (60, 216, 1495, 1128), 18, fill=PANEL, outline=STROKE, width=1.5)
-    txt(d, 94, 238, "俯视｜桌面平面", 31, TEXT, True)
-    txt(d, 94, 283, "屏幕上方 = 桌面远端；虚线内是镜头画面；剪影板全部在画面外、悬在光路里", 19, MUTED)
+    txt(d, 94, 238, "俯视｜桌面平面与两套镜头范围", 30, TEXT, True)
+    txt(d, 94, 283, "青框 = 游戏实际镜头（小于桌面）；紫框 = 调试镜头（大于桌面，含摆位区）；剪影板在游戏镜头外、调试镜头内",
+        18, MUTED)
 
     # Geometry
-    frame = (340, 470, 1370, 1049)
-    table = (440, 555, 1270, 960)
-    light = (128, 360)
-    targets = {"A": (735, 650), "B": (800, 790), "C": (570, 850)}
+    debug_frame = (250, 400, 1410, 1064)   # 16:9, larger than the desk
+    game_frame = (565, 578, 1205, 938)     # 16:9, smaller than the desk
+    table = (470, 555, 1300, 960)
+    light = (130, 340)
+    targets = {"A": (790, 660), "B": (920, 800), "C": (660, 855)}
     colors = {"A": CYAN, "B": AMBER, "C": GREEN}
-    board_t = 0.26
+    board_t = 0.29
 
     # Table first
     rrect(d, table, 14, fill=WOOD, outline=(76, 92, 113), width=1.5)
@@ -251,42 +254,41 @@ def draw_top_view(im, d):
         x2 = rng.uniform(table[2] - 240, table[2] - 18)
         col = WOOD_LINE if i % 2 == 0 else (33, 40, 51)
         line(d, [(x1, yy), (x2, yy + rng.uniform(-9, 9))], col, 1.1)
-    for kx, ky in ((1000, 635), (672, 884)):
+    for kx, ky in ((1040, 635), (700, 884)):
         ellipse(d, kx, ky, 46, 15, outline=(33, 39, 50), width=1.4)
         ellipse(d, kx + 6, ky, 18, 6, outline=(33, 39, 50), width=1.2)
-    txt(d, 454, 568, "桌面", 17, (128, 145, 166), stroke=1.5, stroke_fill=WOOD)
+    txt(d, 484, 568, "桌面", 17, (128, 145, 166), stroke=1.5, stroke_fill=WOOD)
 
     # Clue card (drawn before shadows so they can fall on it)
-    card = (744, 602, 824, 730)
+    card = (750, 604, 830, 732)
     rrect(d, card, 5, fill=CARD_FILL, outline=CARD_DARK, width=1.6)
-    rrect(d, (753, 612, 815, 666), 2, fill=(122, 132, 139), outline=(60, 67, 74), width=1)
-    line(d, [(760, 626), (808, 626)], (210, 214, 217), 1.2)
-    line(d, [(760, 638), (800, 638)], (194, 199, 203), 1.2)
-    line(d, [(760, 650), (804, 650)], (178, 184, 190), 1.2)
-    txt(d, 784, 681, "线 索", 15, (45, 51, 59), True, anchor="ma")
-    line(d, [(756, 708), (812, 708)], (151, 143, 126), 1)
-    txt(d, 784, 714, "CLUE", 10, (110, 100, 85), True, anchor="ma")
+    rrect(d, (759, 614, 821, 668), 2, fill=(122, 132, 139), outline=(60, 67, 74), width=1)
+    line(d, [(766, 628), (814, 628)], (210, 214, 217), 1.2)
+    line(d, [(766, 640), (806, 640)], (194, 199, 203), 1.2)
+    line(d, [(766, 652), (810, 652)], (178, 184, 190), 1.2)
+    txt(d, 790, 683, "线 索", 15, (45, 51, 59), True, anchor="ma")
+    line(d, [(762, 710), (818, 710)], (151, 143, 126), 1)
+    txt(d, 790, 716, "CLUE", 10, (110, 100, 85), True, anchor="ma")
 
     # Translucent light cone (composite before shadow layer)
     cone = Image.new("RGBA", im.size, (0, 0, 0, 0))
     cd = ImageDraw.Draw(cone)
-    poly(cd, [light, (1270, 565), (470, 958)], fill=(255, 187, 84, 20))
+    poly(cd, [light, (1300, 566), (500, 958)], fill=(255, 187, 84, 20))
     im = Image.alpha_composite(im, cone)
     d = ImageDraw.Draw(im)
 
-    # Frame (visible camera range)
-    dashed_rect(d, frame, CYAN, 2.2, dash=15, gap=10)
+    # Two camera ranges: debug viewport is larger than the table, the in-game camera is smaller.
+    dashed_rect(d, debug_frame, VIOLET, 2.4, dash=17, gap=10)
+    dashed_rect(d, game_frame, CYAN, 2.4, dash=13, gap=8)
     # corner ticks
-    for cx, cy, sx, sy in ((frame[0], frame[1], 1, 1), (frame[2], frame[1], -1, 1),
-                           (frame[0], frame[3], 1, -1), (frame[2], frame[3], -1, -1)):
-        line(d, [(cx, cy), (cx + 24 * sx, cy)], CYAN, 2.4)
-        line(d, [(cx, cy), (cx, cy + 24 * sy)], CYAN, 2.4)
-    txt(d, 354, 478, "镜头可见范围", 16, CYAN, stroke=1.6, stroke_fill=BG)
-
-    # Camera above center
-    cam_x = (frame[0] + frame[2]) / 2
-    camera_icon(d, cam_x, 436, 0.86, lens_down=True)
-    txt(d, cam_x + 42, 425, "Main Camera（正上方 · 俯拍）", 17, (157, 211, 235), stroke=1.2, stroke_fill=BG)
+    for fx in (debug_frame, game_frame):
+        col = VIOLET if fx is debug_frame else CYAN
+        for cx, cy, sx, sy in ((fx[0], fx[1], 1, 1), (fx[2], fx[1], -1, 1),
+                               (fx[0], fx[3], 1, -1), (fx[2], fx[3], -1, -1)):
+            line(d, [(cx, cy), (cx + 22 * sx, cy)], col, 2.6)
+            line(d, [(cx, cy), (cx, cy + 22 * sy)], col, 2.6)
+    txt(d, 1092, 407, "调试镜头范围（大于桌面，含摆位区）", 16, VIOLET, stroke=1.4, stroke_fill=BG)
+    txt(d, 846, 553, "游戏实际镜头范围（小于桌面）", 15, CYAN, stroke=1.4, stroke_fill=BG)
 
     # Rays (light -> target) and boards outside the frame
     board_info = {}
@@ -330,12 +332,12 @@ def draw_top_view(im, d):
     d = ImageDraw.Draw(im)
 
     # Card label
-    arrow(d, (905, 584), (826, 611), CYAN, 1.6, 8)
-    txt(d, 916, 566, "卡牌也会接影", 18, (187, 228, 246), stroke=1.5, stroke_fill=BG)
+    arrow(d, (874, 606), (834, 618), CYAN, 1.6, 8)
+    txt(d, 878, 590, "卡牌也会接影", 17, (187, 228, 246), stroke=1.4, stroke_fill=BG)
 
     # Real-shadow label + arrow
-    arrow(d, (927, 811), (824, 803), (180, 193, 211), 1.6, 8)
-    txt(d, 938, 796, "真实阴影", 20, TEXT, True, stroke=1.4, stroke_fill=BG)
+    arrow(d, (1008, 823), (948, 808), (180, 193, 211), 1.6, 8)
+    txt(d, 1018, 796, "真实阴影", 21, TEXT, True, stroke=1.4, stroke_fill=BG)
 
     # Boards in top view = short colored line segments, perpendicular to rays.
     # Letters are carried by the inset, so the top-left corner stays uncluttered.
@@ -346,44 +348,45 @@ def draw_top_view(im, d):
         ellipse(d, center[0], center[1], 4, 4, fill=colors[key])
 
     # Light source label
-    search_light_icon(d, *light, r=20)
-    rrect(d, (62, 390, 252, 454), 9, fill=(17, 22, 32), outline=(93, 74, 43), width=1.4)
-    txt(d, 76, 397, "斜向投影光", 21, AMBER, True)
-    txt(d, 76, 425, "建议复用 KeyLight", 16, MUTED)
+    search_light_icon(d, *light, r=19)
+    rrect(d, (58, 362, 238, 446), 9, fill=(17, 22, 32), outline=(93, 74, 43), width=1.4)
+    txt(d, 72, 368, "斜向投影光", 19, AMBER, True)
+    txt(d, 72, 396, "复用 KeyLight", 15, MUTED)
+    txt(d, 72, 418, "亮度·颜色由你定", 14, (210, 219, 229))
 
-    # "off camera" callout
-    rrect(d, (68, 520, 330, 628), 10, fill=PANEL_3, outline=(91, 71, 42), width=1.4)
-    txt(d, 84, 530, "镜头外 · 左上角", 20, AMBER, True)
-    for i, key in enumerate(("A", "B", "C")):
-        ellipse(d, 94 + i * 25, 573, 9, 9, fill=colors[key])
-        txt(d, 94 + i * 25, 573, key, 12, (18, 23, 32), True, anchor="mm")
-    txt(d, 160, 562, "剪影板悬在光路中", 18, TEXT)
-    txt(d, 84, 594, "不接触桌面", 18, TEXT)
+    # Placement callout: boards are outside the game camera, inside the debug camera
+    rrect(d, (280, 526, 470, 616), 8, fill=PANEL_3, outline=(93, 76, 141), width=1.6)
+    txt(d, 294, 535, "剪影板 A / B / C", 16, AMBER, True)
+    txt(d, 294, 561, "游戏镜头外", 15, (224, 232, 241))
+    txt(d, 294, 587, "调试镜头内", 15, VIOLET)
 
     # Inset: board front view
-    rrect(d, (1150, 238, 1450, 398), 12, fill=PANEL_2, outline=STROKE, width=1.3)
-    txt(d, 1166, 248, "剪影板正视（白 = 遮光）", 16, TEXT, True)
-    for key, cx in (("A", 1190), ("B", 1262), ("C", 1334)):
-        draw_board_front_icon(d, key, cx, 316, 52, 78, colors[key])
-        txt(d, cx, 363, key, 15, colors[key], True, anchor="ma")
+    rrect(d, (1160, 236, 1455, 388), 12, fill=PANEL_2, outline=STROKE, width=1.3)
+    txt(d, 1176, 247, "剪影板正视（白 = 遮光）", 16, TEXT, True)
+    for key, cx in (("A", 1202), ("B", 1274), ("C", 1346)):
+        draw_board_front_icon(d, key, cx, 313, 52, 78, colors[key])
+        txt(d, cx, 359, key, 15, colors[key], True, anchor="ma")
 
-    # Legend
-    txt(d, 84, 648, "图例", 19, TEXT, True)
-    ly = 686
-    dashed_line(d, (84, ly), (146, ly), AMBER, 2, dash=9, gap=6)
-    txt(d, 160, ly - 12, "光线（斜向）", 17, MUTED)
-    line(d, [(84, ly + 36), (110, ly + 32)], CYAN, 7)
-    line(d, [(112, ly + 32), (138, ly + 36)], GREEN, 7)
-    txt(d, 160, ly + 24, "剪影板（俯视 = 一条线）", 17, MUTED)
-    rrect(d, (88, ly + 58, 142, ly + 74), 4, fill=SHADOW, outline=(42, 49, 61), width=1)
-    txt(d, 160, ly + 58, "真实阴影", 17, MUTED)
-    dashed_line(d, (84, ly + 100), (146, ly + 100), CYAN, 1.8, dash=10, gap=6)
-    txt(d, 160, ly + 88, "镜头画面边界", 17, MUTED)
+    # Legend (compact, left column)
+    txt(d, 78, 456, "图例", 18, TEXT, True)
+    ly = 484
+    dashed_line(d, (78, ly + 12), (130, ly + 12), AMBER, 2, dash=9, gap=6)
+    txt(d, 142, ly - 2, "光线（斜向）", 15, MUTED)
+    line(d, [(78, ly + 52), (94, ly + 57)], CYAN, 6)
+    line(d, [(96, ly + 45), (111, ly + 50)], AMBER, 6)
+    line(d, [(113, ly + 54), (130, ly + 60)], GREEN, 6)
+    txt(d, 142, ly + 40, "剪影板（线）", 15, MUTED)
+    rrect(d, (80, ly + 92, 130, ly + 106), 3, fill=SHADOW, outline=(42, 49, 61), width=1)
+    txt(d, 142, ly + 84, "真实阴影", 15, MUTED)
+    dashed_line(d, (78, ly + 140), (130, ly + 140), CYAN, 2, dash=10, gap=6)
+    txt(d, 142, ly + 128, "游戏镜头", 15, MUTED)
+    dashed_line(d, (78, ly + 172), (130, ly + 172), VIOLET, 2, dash=10, gap=6)
+    txt(d, 142, ly + 160, "调试镜头", 15, MUTED)
 
     # Caption
     txt(d, 94, 1086,
-        "俯视里，竖直的剪影板投影成一条线；板的底边必须离开桌面，否则影子根部会留在画面外。",
-        18, (190, 202, 220))
+        "俯视里，竖直剪影板投影成一条线；调试镜头看得到板，游戏镜头看不到板，只看到它投下的影子。板底必须离开桌面，否则影子根部会留在画面外。",
+        16, (190, 202, 220))
     return im
 
 
@@ -391,7 +394,7 @@ def draw_side_view(im, d):
     # Panel
     rrect(d, (1515, 216, 2340, 785), 18, fill=PANEL, outline=STROKE, width=1.5)
     txt(d, 1548, 238, "侧视｜沿光路剖开", 31, TEXT, True)
-    txt(d, 1548, 283, "剪影板竖直、悬空；相机看不到它，它只负责把光挡成影子", 19, MUTED)
+    txt(d, 1548, 283, "剪影板竖直、悬空；游戏相机看不到它，它只负责把光挡成影子", 19, MUTED)
 
     light = (1582, 340)
     cam = (1957, 340)
@@ -449,9 +452,9 @@ def draw_side_view(im, d):
     search_light_icon(d, *light, r=19)
     camera_icon(d, cam[0], cam[1], 0.9, lens_down=True)
     txt(d, 1618, 306, "投影光", 20, AMBER, True, stroke=1.4, stroke_fill=BG)
-    txt(d, 1618, 332, "建议复用 KeyLight", 15, MUTED, stroke=1.2, stroke_fill=BG)
-    txt(d, 1992, 322, "相机（俯拍）", 18, (157, 211, 235), stroke=1.2, stroke_fill=BG)
-    txt(d, 2012, 500, "相机视锥", 15, CYAN_SOFT, stroke=1.0, stroke_fill=BG)
+    txt(d, 1618, 332, "复用 KeyLight · 亮度/颜色按地点调", 14, MUTED, stroke=1.2, stroke_fill=BG)
+    txt(d, 1992, 322, "游戏相机（俯拍）", 18, (157, 211, 235), stroke=1.2, stroke_fill=BG)
+    txt(d, 2012, 500, "游戏镜头视锥", 15, CYAN_SOFT, stroke=1.0, stroke_fill=BG)
 
     # Board annotations
     txt(d, 1532, 452, "A 剪影板", 21, CYAN, True, stroke=1.4, stroke_fill=BG)
@@ -460,8 +463,8 @@ def draw_side_view(im, d):
 
     # Desk labels / shadow label
     txt(d, 2248, 700, "桌面", 16, MUTED, stroke=1.2, stroke_fill=BG)
-    txt(d, 1596, 718, "镜头外", 16, AMBER, stroke=1.2, stroke_fill=BG)
-    txt(d, 1995, 718, "镜头画面内", 16, CYAN, stroke=1.2, stroke_fill=BG)
+    txt(d, 1596, 718, "游戏镜头外", 16, AMBER, stroke=1.2, stroke_fill=BG)
+    txt(d, 1995, 718, "游戏镜头内", 16, CYAN, stroke=1.2, stroke_fill=BG)
     arrow(d, (1790, 724), (1832, 699), (207, 218, 235), 1.5, 7)
     txt(d, 1796, 728, "真实阴影", 18, TEXT, True, stroke=1.2, stroke_fill=BG)
 
@@ -470,7 +473,7 @@ def draw_side_view(im, d):
     line(d, [(frame_l, by), (frame_l, by - 8)], CYAN, 1.5)
     line(d, [(frame_r, by), (frame_r, by - 8)], CYAN, 1.5)
     line(d, [(frame_l, by), (frame_r, by)], CYAN_SOFT, 1.3)
-    txt(d, (frame_l + frame_r) / 2, by + 5, "镜头拍到的桌面范围", 15, (151, 190, 208), anchor="ma")
+    txt(d, (frame_l + frame_r) / 2, by + 5, "游戏镜头拍到的桌面范围（小于桌面）", 14, (151, 190, 208), anchor="ma")
     return im
 
 
@@ -479,19 +482,20 @@ def draw_meaning(d):
     txt(d, 1548, 818, "这样改意味着什么", 29, TEXT, True)
     lines = [
         ("阴影由真实 Shadow Map 产生，竖板用 Alpha Clip 抠出剪影", CYAN),
-        ("软硬与深浅来自灯光：半径 / 阴影设置 / 板距 / 强度", AMBER),
-        ("影子落点由灯位、板位和板尺寸决定，可以连续调节", GREEN),
-        ("卡牌、报纸、笔记本都会自然接影；UI 不受影响", CYAN),
+        ("投影光的亮度、颜色按地点由你配置，用来体现不同环境", AMBER),
+        ("软硬与大小来自灯光：半径 / 阴影设置 / 板距 / 强度", GREEN),
+        ("灯位、板位、板尺寸与朝向都由你在调试工具里手调", (140, 198, 224)),
+        ("影子落在桌面，也会落在卡牌、报纸、笔记本上；UI 不接影", CYAN),
     ]
-    y = 868
+    y = 856
     for s, col in lines:
-        ellipse(d, 1562, y + 13, 5, 5, fill=col)
-        txt(d, 1580, y, s, 20, TEXT)
-        y += 47
+        ellipse(d, 1562, y + 12, 5, 5, fill=col)
+        txt(d, 1580, y, s, 19, TEXT)
+        y += 36
     # highlighted design assumption
-    rrect(d, (1548, 1057, 2306, 1108), 9, fill=(39, 31, 19), outline=(121, 91, 46), width=1.3)
-    ellipse(d, 1571, 1082, 5, 5, fill=AMBER)
-    txt(d, 1588, 1068, "默认建议：投影光直接复用 KeyLight，不再新增第二盏主光", 19, AMBER, True)
+    rrect(d, (1548, 1042, 2306, 1094), 9, fill=(39, 31, 19), outline=(121, 91, 46), width=1.3)
+    ellipse(d, 1571, 1068, 5, 5, fill=AMBER)
+    txt(d, 1588, 1052, "调试镜头只负责看清桌面与摆位区，不参与游戏成像", 19, AMBER, True)
 
 
 def draw_bottom(d):
@@ -509,12 +513,13 @@ def draw_bottom(d):
         ("02", "改造", AMBER, [
             "移除桌面阴影 Quad 与 SceneProjectionShadow",
             "遮罩改贴竖直板：ShadowCaster + Alpha Clip",
-            "KeyLight 改为从左上斜射",
-            "摆位工具改为：灯位 / 板位 / 板尺寸与朝向",
+            "KeyLight 改为左上斜射，亮度、颜色按地点配置",
+            "调试镜头大于桌面；游戏实际镜头小于桌面",
+            "摆位工具改为手调：灯位 / 板位 / 板尺寸与朝向",
         ]),
         ("03", "关键注意", ORANGE, [
             "剪影板必须悬空在灯和桌面之间",
-            "板底若贴桌且在画面外，影子根部会被画面裁掉",
+            "板底若贴桌且在游戏画面外，影子根部会被裁掉",
             "板离桌越远：影子越大、边缘越软",
         ]),
     ]
@@ -530,7 +535,7 @@ def draw_bottom(d):
         for s in bullets:
             ellipse(d, x + 33, y + 13, 4.5, 4.5, fill=accent)
             txt(d, x + 48, y, s, size, (218, 226, 238))
-            y += 43
+            y += 41
 
 
 def main():
@@ -544,7 +549,7 @@ def main():
     draw_bottom(d)
     # footer
     txt(d, 84, 1562, "示意不按比例｜只表达 光源 — 剪影板 — 桌面 — 镜头 的位置关系", 16, DIM)
-    txt(d, 2316, 1562, "概念图 v1", 16, DIM, anchor="ra")
+    txt(d, 2316, 1562, "概念图 v2", 16, DIM, anchor="ra")
     im = im.resize((W, H), Image.Resampling.LANCZOS).convert("RGB")
     im.save(OUT_PATH)
     print(OUT_PATH)

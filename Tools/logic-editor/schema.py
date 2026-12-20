@@ -428,6 +428,10 @@ class FlowNode(Contract):
     #: 所以本节点新发的 I12/I13 不会被误删。C# 对应 FlowNodeData.RemoveNonPersonCards。
     remove_non_person_cards: bool = False
     grant_card_ids: list[str] = Field(default_factory=list)
+    #: 进入节点时先记下 GrantCardIds，等 EnterDialogueId 对白播完后再发（C# 用
+    #: CaseSession.ReleaseDeferredCardGrants() 释放）。当前 ST2 使用；无界面的
+    #: play.py 把对白视为立刻播完，所以会在同一次 enter_node 里、对白记录之后发牌。
+    grant_cards_after_enter_dialogue: bool = False
     add_question_page_ids: list[str] = Field(default_factory=list)
     #: True = AddQuestionPageIds 按给定顺序插到问题本最前面（第一页即 Primary），
     #: 而不是追加到末尾。C# 对应 FlowNodeData.AddQuestionPagesToFront。

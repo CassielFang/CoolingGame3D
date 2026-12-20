@@ -43,6 +43,7 @@
         "I10",
         "S04"
       ],
+      "GrantCardsAfterEnterDialogue": true,
       "AddQuestionPageIds": [
         "Q04"
       ],

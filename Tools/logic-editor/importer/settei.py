@@ -800,6 +800,7 @@ def build_flow(log: ReviewLog) -> Flow:
                 switch_to_scene_id="S04",
                 clear_cards=True,
                 grant_card_ids=["MP01", "MP02", "I10", "S04"],
+                grant_cards_after_enter_dialogue=True,
                 add_question_page_ids=["Q04"],
                 add_question_pages_to_front=True,
                 remove_question_page_ids=["Q03"],

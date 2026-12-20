@@ -253,6 +253,25 @@ def test_new_flow_auto_play_reaches_ending_and_solves():
     assert "可以通关" in result.text()
 
 
+def test_new_flow_deferred_grant_is_logged_after_enter_dialogue():
+    bundle = _new_flow_bundle()
+    st1 = bundle.flow.nodes[0]
+    st2 = next(node for node in bundle.flow.nodes if node.id == "ST2")
+    st2.enter_dialogue_id = "VN27"
+    st2.grant_cards_after_enter_dialogue = True
+
+    engine = Engine(bundle)
+    state = engine.initial_state()
+    engine.enter_node(st1, state)
+    lines = engine.enter_node(st2, state)
+    text = "\n".join(lines)
+
+    assert "对白 VN27" in text
+    assert "发牌 P08" in text
+    assert text.index("对白 VN27") < text.index("发牌 P08")
+    assert {"P08", "I12", "I13", "P02"} <= state.desk
+
+
 def test_new_flow_recipe_performed_gate_is_satisfied_by_r030_empty_output():
     result = auto_play(_new_flow_bundle())
 

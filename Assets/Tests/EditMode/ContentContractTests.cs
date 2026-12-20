@@ -184,6 +184,8 @@ namespace CoolingGame.Tests
             // ST2：清桌 + 发 4 张 + Q04 插到最前 + 移除 Q03 + 进门 VN27 + 完成 VN02/N03
             Assert.IsTrue(st2.ClearCards, "ST2 要清桌");
             CollectionAssert.AreEqual(new[] { "MP01", "MP02", "I10", "S04" }, st2.GrantCardIds);
+            Assert.IsTrue(st2.GrantCardsAfterEnterDialogue, "ST2 的四张牌要等开场对白 VN27 播完再发");
+            Assert.IsFalse(st3.GrantCardsAfterEnterDialogue, "ST3 仍是进入即发牌");
             Assert.IsTrue(st2.AddQuestionPagesToFront, "ST2 的 Q04 必须插到问题本最前");
             CollectionAssert.AreEqual(new[] { "Q04" }, st2.AddQuestionPageIds);
             CollectionAssert.AreEqual(new[] { "Q03" }, st2.RemoveQuestionPageIds);

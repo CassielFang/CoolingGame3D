@@ -19,7 +19,9 @@ namespace FocusTest.EditorTools
     /// </summary>
     public static class SceneProjectionSetup
     {
-        private const string MaterialPath = "Assets/Art/Environment/Shadow/Projection/SceneProjectionShadow.mat";
+        private const string MaterialPath = "Assets/Art/Environment/Shadow/Projection/SceneProjectionCutout.mat";
+        private const string ShaderName = "CoolingGame/SceneProjectionCutout";
+        private const string LegacyMaterialPath = "Assets/Art/Environment/Shadow/Projection/SceneProjectionShadow.mat";
         private const string ProfilePath = "Assets/Data/SceneProjectionProfile.asset";
         private const string CatalogPath = "Assets/Art/ArtCatalog.asset";
         private const string SceneDataPath = "Assets/Resources/Cases/Chapter1/scenes.json";
@@ -70,7 +72,23 @@ namespace FocusTest.EditorTools
         public static void ConfigureAll()
         {
             PopulateBackgroundsAndSceneData();
+            MigrateProjectionAssets();
+        }
+
+        /// <summary>只重建场景投影资产与 Main 里的 Director，不碰背景美术目录。</summary>
+        public static void MigrateProjectionAssets()
+        {
             SceneProjectionProfile profile = CreateOrUpdateProjectionAssets();
+            if (profile == null)
+            {
+                return;
+            }
+
+            if (File.Exists(LegacyMaterialPath))
+            {
+                AssetDatabase.DeleteAsset(LegacyMaterialPath);
+            }
+
             InstallDirector(MainScenePath, profile);
             // FocusLab 是纯 UI 试炼场景，没有 KeyLight / TableEnvironment，也没有 3D 桌面；
             // 不在这里挂 Director，避免留下一个永远不工作的空组件（投影预览用菜单渲染五场景预览）。
@@ -85,10 +103,10 @@ namespace FocusTest.EditorTools
             EnsureFolder("Assets/Art/Environment/Shadow/Projection");
             EnsureFolder("Assets/Data");
 
-            Shader shader = Shader.Find("CoolingGame/SceneProjectionShadow");
+            Shader shader = Shader.Find(ShaderName);
             if (shader == null)
             {
-                Debug.LogError("[场景投影] 找不到着色器 CoolingGame/SceneProjectionShadow，先导入 Assets/Shaders/Focus。");
+                Debug.LogError("[场景投影] 找不到着色器 " + ShaderName + "，先导入 Assets/Shaders/Focus。");
                 return null;
             }
 
@@ -98,64 +116,55 @@ namespace FocusTest.EditorTools
                 material = new Material(shader);
                 AssetDatabase.CreateAsset(material, MaterialPath);
             }
-            else
-            {
-                material.shader = shader;
-            }
 
+            material.shader = shader;
             material.SetFloat("_Cutoff", 0.5f);
             material.SetFloat("_UseAlpha", 0f);
             material.SetFloat("_WhiteIsOpaque", 1f);
-            if (material.GetFloat("_Strength") <= 0f)
-                material.SetFloat("_Strength", 0.82f);
-            if (material.GetFloat("_Softness") <= 0f)
-                material.SetFloat("_Softness", 0.009f);
-            if (material.GetFloat("_LightResponse") <= 0f)
-                material.SetFloat("_LightResponse", 1f);
-            if (material.GetFloat("_KeyLightReferenceIntensity") <= 0f)
-                material.SetFloat("_KeyLightReferenceIntensity", 4f);
+            if (material.HasProperty("_Color"))
+            {
+                material.SetColor("_Color", new Color(0.85f, 0.92f, 1f, 1f));
+            }
+
             EditorUtility.SetDirty(material);
 
             SceneProjectionProfile profile = AssetDatabase.LoadAssetAtPath<SceneProjectionProfile>(ProfilePath);
-            bool created = profile == null;
-            if (created)
+            if (profile == null)
             {
                 profile = ScriptableObject.CreateInstance<SceneProjectionProfile>();
                 AssetDatabase.CreateAsset(profile, ProfilePath);
             }
 
-            // 已经存在的摆位是美术/设计师的成果，任何“生成配置”操作都不能覆盖它。
-            // 只有首次创建（或手工删掉资产后重建）时才写入默认示例摆位。
-            profile.ShadowMaterial = material;
-            if (!created)
-            {
-                if (profile.ReceiverHeight <= 0f)
-                    profile.ReceiverHeight = 0.012f;
-                if (profile.ShadowStrength <= 0f)
-                    profile.ShadowStrength = 0.82f;
-                if (profile.ShadowSoftness <= 0f)
-                    profile.ShadowSoftness = 0.3f;
-                if (profile.ShadowLightResponse <= 0f)
-                    profile.ShadowLightResponse = 1f;
-                if (profile.KeyLightReferenceIntensity <= 0f)
-                    profile.KeyLightReferenceIntensity = 4f;
-                if (profile.Scenes == null)
-                    profile.Scenes = new List<SceneProjectionProfile.SceneConfig>();
+            profile.CutoutMaterial = material;
 
+            // 版本号 0 是旧的“桌面乘法阴影贴图”配置，必须重建为剪影板数据；
+            // 版本号已达到当前版本的摆位是设计师成果，不覆盖。
+            if (profile.LayoutVersion >= SceneProjectionProfile.CurrentLayoutVersion
+                && profile.Scenes != null
+                && profile.Scenes.Count > 0)
+            {
+                if (profile.Scenes[0].Layers == null)
+                {
+                    profile.Scenes[0].Layers = new List<SceneProjectionProfile.Layer>();
+                }
+
+                ProjectionSceneAssetLibrary.EnsureProfileFolders(profile, true);
                 EditorUtility.SetDirty(profile);
-                Debug.Log("[场景投影] 保留现有摆位配置（" + profile.Scenes.Count + " 个地点）。");
+                Debug.Log("[场景投影] 保留现有剪影板摆位配置（" + profile.Scenes.Count + " 个地点）。");
                 return profile;
             }
 
-            profile.ReceiverHeight = 0.012f;
-            profile.ShadowStrength = 0.82f;
-            profile.ShadowSoftness = 0.3f;
-            profile.ShadowLightResponse = 1f;
-            profile.KeyLightReferenceIntensity = 4f;
+            profile.LayoutVersion = SceneProjectionProfile.CurrentLayoutVersion;
+            if (profile.Scenes == null)
+            {
+                profile.Scenes = new List<SceneProjectionProfile.SceneConfig>();
+            }
+
             profile.Scenes.Clear();
 
-            // 所有影子只摆在屏幕左上角的安全区（桌面坐标 x -1.60..-0.55，y 0.15..0.86），
-            // 右侧和下方留给玩家看牌、拖牌的中央区域。缩小后的素材保持原始宽高比。
+            // 以下坐标描述“影子最终落在桌面上的位置和大小”，生成器再按默认光位
+            // 反推出剪影板的位置与尺寸。所有影子仍只摆在屏幕左上角的安全区
+            // （桌面坐标 x -1.60..-0.55，y 0.15..0.86），右侧和下方留给看牌、拖牌。
 
             // S00 警察局·案件室：百叶窗作为左上角底纹，卷宗书堆、台灯、茶杯压在其上。
             profile.Scenes.Add(Scene(
@@ -203,6 +212,7 @@ namespace FocusTest.EditorTools
                 Cutout("S04-玫瑰彩窗剪影", "alpha_01_玫瑰彩窗.png", new Vector2(-0.72f, 0.62f), new Vector2(0.20f, 0.35f), 0f),
                 Cutout("S04-尖拱彩窗剪影", "alpha_02_尖拱彩窗.png", new Vector2(-1.37f, 0.33f), new Vector2(0.21f, 0.315f), 0f)));
 
+            ProjectionSceneAssetLibrary.EnsureProfileFolders(profile, true);
             EditorUtility.SetDirty(profile);
             return profile;
         }
@@ -216,6 +226,8 @@ namespace FocusTest.EditorTools
             {
                 SceneId = sceneId,
                 DisplayName = displayName,
+                LightPosition = new Vector3(-2.6f, 3f, 2.2f),
+                LightTarget = new Vector3(0f, 0f, 0.05f),
                 Layers = new List<SceneProjectionProfile.Layer>(layers)
             };
             return config;
@@ -225,10 +237,10 @@ namespace FocusTest.EditorTools
             string label,
             string fileName,
             bool whiteIsOpaque,
-            Vector2 position,
-            Vector2 size,
+            Vector2 shadowPosition,
+            Vector2 shadowSize,
             float rotation,
-            float height = 0.56f)
+            float legacyHeight = 0.56f)
         {
             Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(MaskFolder + fileName);
             if (texture == null)
@@ -236,27 +248,23 @@ namespace FocusTest.EditorTools
                 Debug.LogWarning("[场景投影] 找不到遮罩：" + MaskFolder + fileName);
             }
 
-            return new SceneProjectionProfile.Layer
+            return BoardFromShadow(new SceneProjectionProfile.Layer
             {
                 Label = label,
                 Mask = texture,
                 UseAlpha = false,
                 WhiteIsOpaque = whiteIsOpaque,
-                Cutoff = 0.5f,
-                TablePosition = position,
-                TableSize = size,
-                RotationDegrees = rotation,
-                Height = height
-            };
+                Cutoff = 0.5f
+            }, shadowPosition, shadowSize, rotation);
         }
 
         private static SceneProjectionProfile.Layer Cutout(
             string label,
             string fileName,
-            Vector2 position,
-            Vector2 size,
+            Vector2 shadowPosition,
+            Vector2 shadowSize,
             float rotation,
-            float height = 0.56f)
+            float legacyHeight = 0.56f)
         {
             Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(AlphaFolder + fileName);
             if (texture == null)
@@ -264,18 +272,104 @@ namespace FocusTest.EditorTools
                 Debug.LogWarning("[场景投影] 找不到透明抠图：" + AlphaFolder + fileName);
             }
 
-            return new SceneProjectionProfile.Layer
+            return BoardFromShadow(new SceneProjectionProfile.Layer
             {
                 Label = label,
                 Mask = texture,
                 UseAlpha = true,
                 WhiteIsOpaque = true,
-                Cutoff = 0.5f,
-                TablePosition = position,
-                TableSize = size,
-                RotationDegrees = rotation,
-                Height = height
-            };
+                Cutoff = 0.5f
+            }, shadowPosition, shadowSize, rotation);
+        }
+
+        /// <summary>
+        /// 按默认光位把“影子落点/大小”反推成竖直剪影板的中心、宽高与朝向。
+        /// 设光位 L、板中心高度 yB、影子中心 S：板中心 B = L + (1 - yB/L.y) * (S - L)，
+        /// 板宽 = 影子宽 * (1 - yB/L.y)，板高 = 影子纵深 * (L.y - yB) / 水平距离(L, S)。
+        /// </summary>
+        private static SceneProjectionProfile.Layer BoardFromShadow(
+            SceneProjectionProfile.Layer layer,
+            Vector2 shadowPosition,
+            Vector2 shadowSize,
+            float rotation)
+        {
+            Vector3 light = new Vector3(-2.6f, 3f, 2.2f);
+            float boardHeight = SceneProjectionProfile.DefaultBoardHeight;
+            Vector3 shadowCenter = new Vector3(shadowPosition.x, 0f, shadowPosition.y);
+            float t = 1f - boardHeight / light.y;
+            float horizontalDistance = Vector2.Distance(
+                new Vector2(light.x, light.z),
+                new Vector2(shadowCenter.x, shadowCenter.z));
+
+            layer.BoardPosition = light + (shadowCenter - light) * t;
+            layer.BoardSize = new Vector2(
+                Mathf.Max(0.02f, shadowSize.x * t),
+                Mathf.Max(0.02f, shadowSize.y * (light.y - boardHeight) / Mathf.Max(0.01f, horizontalDistance)));
+            layer.YawOffsetDegrees = rotation;
+            return layer;
+        }
+
+        private const string ProjectionLightName = "Projection Light";
+
+        private static Light EnsureProjectionLight()
+        {
+            GameObject lightObject = GameObject.Find(ProjectionLightName);
+            if (lightObject == null)
+            {
+                lightObject = new GameObject(ProjectionLightName);
+            }
+
+            Light light = lightObject.GetComponent<Light>();
+            if (light == null)
+            {
+                light = lightObject.AddComponent<Light>();
+            }
+
+            light.type = LightType.Spot;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.9f;
+            light.range = 9f;
+            light.spotAngle = 60f;
+            light.innerSpotAngle = 36f;
+            light.color = new Color(1f, 0.93f, 0.82f, 1f);
+            light.intensity = 2f;
+            return light;
+        }
+
+        private static LightType ToUnityLightType(SceneProjectionProfile.ProjectionLightKind kind)
+        {
+            switch (kind)
+            {
+                case SceneProjectionProfile.ProjectionLightKind.Point:
+                    return LightType.Point;
+                case SceneProjectionProfile.ProjectionLightKind.Directional:
+                    return LightType.Directional;
+                default:
+                    return LightType.Spot;
+            }
+        }
+
+        private static void ApplyLightPreview(Light light, SceneProjectionProfile.SceneConfig config)
+        {
+            light.type = ToUnityLightType(config.LightKind);
+            light.shadows = LightShadows.Soft;
+            light.color = config.LightColor;
+            light.intensity = Mathf.Max(0f, config.LightIntensity);
+            light.range = Mathf.Max(1f, config.LightRange);
+            light.spotAngle = Mathf.Clamp(config.SpotAngle, 5f, 179f);
+            light.innerSpotAngle = Mathf.Clamp(config.InnerSpotAngle, 1f, light.spotAngle - 1f);
+            light.shadowStrength = Mathf.Clamp01(config.ShadowStrength);
+
+            Vector3 direction = config.LightTarget - config.LightPosition;
+            if (direction.sqrMagnitude < 0.000001f)
+            {
+                return;
+            }
+
+            light.transform.position = config.LightPosition;
+            light.transform.rotation = Mathf.Abs(direction.normalized.y) > 0.9995f
+                ? Quaternion.LookRotation(direction.normalized, Vector3.forward)
+                : Quaternion.LookRotation(direction.normalized, Vector3.up);
         }
 
         private static void InstallDirector(string scenePath, SceneProjectionProfile profile)
@@ -309,13 +403,42 @@ namespace FocusTest.EditorTools
             Light keyLight = GameObject.Find("KeyLight") != null
                 ? GameObject.Find("KeyLight").GetComponent<Light>()
                 : Object.FindAnyObjectByType<Light>(FindObjectsInactive.Include);
+            Light projectionLight = EnsureProjectionLight();
             TableEnvironment environment =
                 Object.FindAnyObjectByType<TableEnvironment>(FindObjectsInactive.Include);
             SyncSceneDisplayNames(environment);
 
+            if (keyLight != null)
+            {
+                // KeyLight 恢复为最初的桌面主光；投影交给自己那一盏 Projection Light。
+                keyLight.transform.position = new Vector3(0f, 1.6f, -0.1f);
+                keyLight.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                keyLight.range = 4f;
+                keyLight.spotAngle = 120f;
+                keyLight.innerSpotAngle = 40f;
+                keyLight.cullingMask &= ~(1 << 2);
+            }
+
+            SceneProjectionProfile.SceneConfig preview = null;
+            if (profile.Scenes != null && profile.Scenes.Count > 0)
+            {
+                preview = profile.FindScene("S00") ?? profile.Scenes[0];
+            }
+
+            // 编辑模式打开 Main 时也能看到 S00 的摆位效果；运行时 Director 会按地点重新摆灯。
+            if (projectionLight != null && preview != null)
+            {
+                ApplyLightPreview(projectionLight, preview);
+            }
+
+            if (projectionLight != null)
+            {
+                projectionLight.cullingMask |= 1 << 2;
+            }
+
             var serialized = new SerializedObject(director);
             serialized.FindProperty("profile").objectReferenceValue = profile;
-            serialized.FindProperty("keyLight").objectReferenceValue = keyLight;
+            serialized.FindProperty("projectionLight").objectReferenceValue = projectionLight;
             serialized.FindProperty("environment").objectReferenceValue = environment;
             serialized.FindProperty("forcedSceneId").stringValue = "";
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -323,7 +446,7 @@ namespace FocusTest.EditorTools
             EditorUtility.SetDirty(director);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"[场景投影] 已安装到 {scenePath}（KeyLight={(keyLight != null)}, TableEnvironment={(environment != null)}）。");
+            Debug.Log($"[场景投影] 已安装到 {scenePath}（KeyLight={(keyLight != null)}, ProjectionLight={(projectionLight != null)}, TableEnvironment={(environment != null)}）。");
         }
 
         private static List<SceneProjectionDirector> FindDirectors(Scene scene)
